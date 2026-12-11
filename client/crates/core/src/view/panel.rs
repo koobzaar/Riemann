@@ -62,6 +62,7 @@ pub struct Track {
     /// Build slots no plan reaches yet.
     pub open_slots: usize,
     /// The Tear is next: "Next item · before Seraph's Embrace" and its name.
+    pub tear_for: Option<String>,
     pub tear_next: Option<(String, String)>,
     pub swaps: Option<((String, Tone), Vec<SwapRow>)>,
     pub footer: Footer,
@@ -70,11 +71,25 @@ pub struct Track {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "layout", rename_all = "snake_case")]
 pub enum Body {
-    Picker { required: Option<Labeled>, heading: String, hint: String, builds: Vec<BuildCard>, footer: Footer },
+    Picker { required: Option<Box<Labeled>>, heading: String, hint: String, builds: Vec<BuildCard>, footer: Footer },
     CoreComplete { heading: String, count: String, choices: Vec<(Tile, String)>, footer: Option<Footer> },
     Track(Box<Track>),
     Footer(Footer),
     Empty { text: String },
+}
+
+pub(super) fn preview(items: &Items) -> Option<Tile> {
+    if items.complete || !items.builds.is_empty() && !items.shop.first().is_some_and(|r| r.required) {
+        return None;
+    }
+    let steps = steps(items);
+    let row = steps
+        .iter()
+        .find(|(r, s)| r.id == TEAR_ID && *s != Step::Owned)
+        .or_else(|| steps.iter().find(|(_, s)| *s == Step::Next))
+        .map(|(row, _)| *row)
+        .or(items.shop.first())?;
+    Some(Tile { ledger: None, ..Tile::of(row) })
 }
 
 pub(super) fn body(items: &Items, locale: Locale) -> Body {
@@ -115,7 +130,7 @@ fn picker(items: &Items, footer: Footer, locale: Locale) -> Body {
         tile: Tile::of(first).step(Step::Next),
     });
     Body::Picker {
-        required,
+        required: required.map(Box::new),
         heading: locale.t("ui.pick").to_owned(),
         hint: locale.t("ui.pick_click").to_owned(),
         builds: items.builds.iter().enumerate().map(|(n, b)| build_card(n, b, locale)).collect(),
@@ -158,13 +173,16 @@ fn steps(items: &Items) -> Vec<(&ItemRow, Step)> {
     let next = items.shop.first().filter(|first| items.post_core || !first.variant_only);
     let owned: Vec<&ItemRow> = items.path.iter().filter(|r| r.owned).collect();
     let owned = &owned[owned.len().saturating_sub(target)..];
-    let later = items.path.iter().filter(|r| !r.owned && next.is_none_or(|n| n.id != r.id));
+    let later = items
+        .path
+        .iter()
+        .filter(|r| !r.owned && !owned.iter().any(|o| o.id == r.id) && next.is_none_or(|n| n.id != r.id));
     let core: Vec<&ItemRow> = owned.iter().copied().chain(next).chain(later).take(target).collect();
 
     let mut steps = Vec::with_capacity(core.len() + 1);
-    let tear = items.tear.as_ref().filter(|_| target <= CORE_ITEMS);
+    let tear = items.tear.as_ref();
     if let Some(tear) = tear.filter(|_| core.iter().any(|r| r.tear)) {
-        let state = if tear.owned || core.iter().any(|r| r.owned && r.tear) {
+        let state = if tear.owned {
             Step::Owned
         } else if next.is_some_and(|n| n.tear) {
             // Bought before the Legendary built from it.
@@ -229,8 +247,23 @@ fn track(items: &Items, footer: Footer, locale: Locale) -> Track {
         heading: (locale.t(heading_key).to_owned(), heading_tone),
         count: format!("{owned}/{target}"),
         target,
-        steps: steps.iter().map(|(row, step)| Tile::of(row).step(*step)).collect(),
+        steps: steps
+            .iter()
+            .map(|(row, step)| {
+                let mut tile = Tile::of(row).step(*step);
+                if *step == Step::Future && !tile.coin && !row.tear && tile.reason.is_empty() {
+                    tile.reason = locale
+                        .t(if items.selected_build.is_some() { "graph.route" } else { "graph.planned" })
+                        .to_owned();
+                }
+                if row.tear && *step == Step::Future && tile.reason.is_empty() {
+                    tile.reason = locale.t("graph.from_tear").to_owned();
+                }
+                tile
+            })
+            .collect(),
         open_slots: target.saturating_sub(legendaries),
+        tear_for: steps.iter().find(|(r, _)| r.tear && !r.owned).map(|(r, _)| r.name.clone()),
         tear_next,
         swaps: (!items.swaps.is_empty()).then(|| swaps(&items.swaps, locale)),
         footer,

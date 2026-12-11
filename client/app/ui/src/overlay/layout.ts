@@ -24,6 +24,16 @@ export function clampBar(at: DesignPoint, height: number, body = 0): DesignPoint
   };
 }
 
+/** Keep the build controls outside the offer, without overwriting the saved position. */
+export function besideOffer(at: DesignPoint, cards: readonly DesignRect[], minimized: boolean): DesignPoint {
+  if (!cards.length) return at;
+  const left = Math.min(...cards.map(c => c.left));
+  const right = Math.max(...cards.map(c => c.right));
+  const top = Math.min(...cards.map(c => c.top));
+  const x = at.x >= right ? at.x : Math.min(at.x, Math.max(0, left - PANEL_WIDTH - 10));
+  return { x, y: minimized ? Math.max(34, top - 16) : at.y };
+}
+
 export const LEDGER = { width: 400, pad: 14, title: 34, head: 24, line: 20, margin: 8 } as const;
 
 export interface FittedLedger {

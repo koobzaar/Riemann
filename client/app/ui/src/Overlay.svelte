@@ -2,8 +2,8 @@
   import { onMount } from "svelte";
   import { on, ready, send, snapshot, strings as loadStrings, type Cursor, type Strings } from "./lib/bridge";
   import type { DesignPoint, Info, View } from "./lib/types";
-  import Badge from "./overlay/Badge.svelte";
-  import { clampBar, DEFAULT_BAR, DESIGN_WIDTH, PANEL_ROOM, PANEL_WIDTH } from "./overlay/layout";
+  import Offers from "./overlay/Offers.svelte";
+  import { besideOffer, clampBar, DEFAULT_BAR, DESIGN_WIDTH, PANEL_ROOM, PANEL_WIDTH } from "./overlay/layout";
   import LedgerCard from "./overlay/LedgerCard.svelte";
   import Panel from "./overlay/Panel.svelte";
   import { contains, measured, remeasure, setPaused, setScale, stopMeasuring } from "./overlay/regions.svelte";
@@ -23,7 +23,9 @@
 
   const scale = $derived(innerWidth > 0 ? innerWidth / DESIGN_WIDTH : 1);
   const stage = $derived({ width: DESIGN_WIDTH, height: innerHeight / scale });
-  const at = $derived(clampBar(bar ?? info?.bar ?? DEFAULT_BAR, stage.height, body));
+  const saved = $derived(clampBar(bar ?? info?.bar ?? DEFAULT_BAR, stage.height, body));
+  const at = $derived(dragging || !view?.panel ? saved :
+    besideOffer(saved, view.badges.map(b => b.card), view.panel.minimized));
   const panelRect = $derived({
     left: at.x,
     top: at.y,
@@ -35,7 +37,7 @@
   const hovered = $derived.by(() => {
     const point = cursor;
     if (point === null || dragging || !view?.panel?.body) return null;
-    return measured.hovers.find(({ rect }) => contains(rect, point)) ?? null;
+    return measured.hovers.find(({ rect, info }) => info !== "card" && contains(rect, point)) ?? null;
   });
 
   function move(to: DesignPoint) {
@@ -78,7 +80,7 @@
         info ??= latest.info;
       })
       .catch((error: unknown) => console.error("snapshot", error));
-    // Only the panel holds clickable and hoverable pieces.
+    // Observe the interactive panel and the passive card targets together.
     const changes = new MutationObserver(remeasure);
     if (panelElement) {
       changes.observe(panelElement, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -111,15 +113,15 @@
 <svelte:window bind:innerWidth bind:innerHeight />
 
 <div class="stage" style:transform="scale({scale})" style:height="{stage.height}px">
-  {#if view}
-    {#each view.badges as badge, index (index)}<Badge {badge} />{/each}
-  {/if}
   <div bind:this={panelElement}>
+    {#if view?.badges.length}
+      <Offers badges={view.badges} {cursor} {stage} {strings} panel={view.panel?.body ? panelRect : null} />
+    {/if}
     {#if view?.panel}
-      <Panel panel={view.panel} {at} {scale} onmove={move} ondrop={drop} bind:body />
+      <Panel {strings} panel={view.panel} {at} {scale} onmove={move} ondrop={drop} bind:body />
     {/if}
   </div>
-  {#if hovered}
+  {#if hovered && hovered.info !== "card"}
     <LedgerCard info={hovered.info} piece={hovered.rect} panel={panelRect} {stage} {strings} />
   {/if}
 </div>

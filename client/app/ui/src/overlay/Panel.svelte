@@ -11,6 +11,7 @@
   // `onmove` gets the bar's wanted spot during a drag; `ondrop(true)` keeps where it is, `ondrop(false)` goes back.
   let {
     panel,
+    strings = {},
     at,
     scale,
     onmove,
@@ -18,6 +19,7 @@
     body = $bindable(0),
   }: {
     panel: PanelView;
+    strings?: Record<string,string>;
     at: DesignPoint;
     scale: number;
     onmove: (to: DesignPoint) => void;
@@ -98,7 +100,9 @@
       aria-expanded={!panel.minimized}
       {@attach clickable}
     >
-      {panel.bar}<span class="arrow">{panel.minimized ? "▸" : "▾"}</span>
+      {#if panel.preview}
+        <Tile tile={panel.preview} size={20} hover={false} /><span class="fit">{panel.preview.name}</span>
+      {:else}{panel.bar}{/if}<span class="arrow">{panel.minimized ? "▸" : "▾"}</span>
     </button>
     {#if panel.switch_build}
       <button class="switch" onclick={switchBuild} {@attach clickable}>{panel.switch_build}</button>
@@ -108,9 +112,9 @@
     {@const body = panel.body}
     <section class="panel" onanimationend={remeasure}>
       {#if body.layout === "track"}
-        <TrackBody track={body} />
+        <TrackBody track={body} {strings} />
       {:else if body.layout === "picker"}
-        <Picker required={body.required} heading={body.heading} hint={body.hint} builds={body.builds} footer={body.footer} />
+        <Picker {strings} required={body.required} heading={body.heading} hint={body.hint} builds={body.builds} footer={body.footer} />
       {:else if body.layout === "core_complete"}
         <Eyebrow label={body.heading} tone="gold" count={body.count} />
         {#each body.choices as [tile, reason], index (index)}
@@ -154,6 +158,11 @@
     cursor: pointer;
   }
   .toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 342px;
+    border-radius: 9px 9px 0 0;
     min-width: 130px;
     padding: 0 8px;
     background: var(--panel-bg);
@@ -161,13 +170,19 @@
     text-align: left;
     touch-action: none;
   }
+  .toggle[aria-expanded="false"] {
+    border-radius: 9px;
+    height: 24px;
+    align-self: end;
+  }
   .toggle:hover {
     color: var(--panel-text);
   }
   .arrow {
-    margin-left: 12px;
+    margin-left: auto;
   }
   .switch {
+    border-radius: 9px 9px 0 0;
     margin-left: 2px;
     padding: 0 8px;
     background: var(--card-fill);
@@ -181,7 +196,7 @@
     box-sizing: border-box;
     padding: 16px;
     border: 1px solid var(--panel-edge);
-    border-radius: 14px;
+    border-radius: 0 16px 16px 16px;
     background: var(--panel-bg);
     color: var(--panel-text);
     animation: rise 0.18s ease-out;

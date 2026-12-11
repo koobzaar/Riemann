@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { BadgeView } from "../lib/types";
+  import { cardHover } from "./regions.svelte";
   import MiniIcon from "./MiniIcon.svelte";
 
-  let { badge }: { badge: BadgeView } = $props();
+  let { badge, strings = {} }: { badge: BadgeView; strings?: Record<string,string> } = $props();
 
   const card = $derived(badge.card);
   const cardWidth = $derived(card.right - card.left);
@@ -12,6 +13,7 @@
 
 <div
   class="badge"
+  style:max-height="{Math.max(0, card.top-14)}px"
   class:first={badge.first}
   class:trap={badge.trap}
   style:left="{(card.left + card.right) / 2 - width / 2}px"
@@ -19,131 +21,76 @@
   style:width="{width}px"
 >
   <div class="head">
-    {#if badge.rank}<span class="rank tone-{badge.rank[1]}">{badge.rank[0]}</span>{/if}
-    <span class="value fit tone-{badge.value[1]}">{badge.value[0]}</span>
-    {#if badge.close_call}<span class="tie">{badge.close_call}</span>{/if}
+    {#if badge.rank}<b class:positive={badge.first && !badge.trap && !badge.close_call} class="tone-{badge.rank[1]}">{badge.rank[0]}</b>{/if}
+    {#if badge.close_call}<b class="tone-tie">{badge.close_call}</b>{/if}
+    <span class="fit tone-{badge.value[1]}">{badge.value[0]}</span>
   </div>
-  <div class="bar">
-    {#if badge.fill !== null}<div class="fill" style:width="{badge.fill * 100}%"></div>{/if}
-  </div>
-  {#if badge.stats}<div class="stats fit tone-{badge.stats[1]}">{badge.stats[0]}</div>{/if}
-  {#if badge.why.length > 0}
-    <ul class="why">
-      {#each badge.why as line, index (index)}
-        <li>
-          <MiniIcon url={line.icon_url} letter={line.letter} size={18} />
-          {#if line.value}<b class="tone-{line.tone}">{line.value}</b>{/if}
-          <span class="fit" class:muted={line.tone === "muted"}>{line.text}</span>
-        </li>
-      {/each}
-    </ul>
+  <strong class="fit">{badge.name}</strong>
+  {#if badge.why[0]}
+    {@const line = badge.why[0]}
+    <div class="why">
+      <MiniIcon url={line.icon_url} letter={line.letter} size={30} />
+      <span>{line.text}</span>
+      {#if line.value && !badge.evidence.power}<b class="tone-{line.tone}">{line.value}</b>{/if}
+    </div>
+  {/if}
+  {#if badge.stats}
+    <div class="stats">{strings["graph.wr"]}<b class="tone-{badge.stats[1]}">{badge.stats[0]}</b></div>
   {/if}
 </div>
-{#if badge.first}
-  <div
-    class="card-ring"
-    style:left="{card.left - 3}px"
-    style:top="{card.top - 3}px"
-    style:width="{cardWidth + 6}px"
-    style:height="{card.bottom - card.top + 6}px"
-    style:border-radius="{cardWidth * 0.15}px"
-  ></div>
-{/if}
+<div class="target" class:highlight={badge.first} style:left="{card.left}px" style:top="{card.top}px"
+  style:width="{cardWidth}px" style:height="{card.bottom-card.top}px" {@attach cardHover}>
+  {#if badge.first}<div class="card-ring" style:border-radius="{cardWidth * 0.12}px"></div>{/if}
+</div>
 
 <style>
   .badge {
     position: absolute;
     box-sizing: border-box;
     transform: translateY(-100%);
-    padding: 10px;
-    border: 1.5px solid var(--panel-edge);
-    border-radius: 10px;
-    background: var(--panel-bg);
+    background: #22242afc;
     color: var(--panel-text);
-  }
-  /* The first place keeps its gold even when it is also a popular trap. */
-  .trap {
-    border-color: var(--down);
+    --panel-text: #f6f7f9;
+    --muted: #c5c9d2;
+    --teal: #88e2ad;
+    --down: #ffaaa9;
+    --zero: #c5c9d2;
+    padding: 12px 15px;
+    border-radius: 15px;
+    font-size: 16px;
+    overflow: hidden;
+    animation: reveal .2s ease-out;
   }
   .first {
-    border-color: var(--gold);
+    background: var(--panel-bg);
+    --panel-text: #191b20;
+    --muted: #575e69;
+    --teal: #12683d;
+    --down: #a33336;
+    --zero: #606771;
   }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 20px;
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .rank {
-    flex: none;
-  }
-  .value {
-    flex: 1;
-    text-align: right;
-  }
-  .tie {
-    flex: none;
-    margin-left: -4px;
-    font-size: 12px;
-    color: var(--gold);
-  }
-  .first .tie {
-    color: var(--gold-hi);
-  }
-  .bar {
-    height: 6px;
-    margin-top: 8px;
-    border-radius: 3px;
-    background: var(--bar-track);
-    overflow: hidden;
-  }
-  .fill {
-    height: 100%;
-    border-radius: 3px;
-    background: var(--bar-fill);
-    transform-origin: left;
-    animation: grow 0.5s cubic-bezier(0.33, 1, 0.68, 1);
-  }
-  .first .fill {
-    background: var(--gold);
-  }
-  .stats {
-    height: 18px;
-    margin-top: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 18px;
-  }
-  .why {
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: 12px;
-  }
-  .why li {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 22px;
-  }
-  .why b {
-    flex: none;
-  }
-  .muted {
-    color: var(--muted);
-  }
-  .card-ring {
+  .trap .head b { color: var(--down); }
+  .positive { color: var(--teal); }
+  .head, .stats, .why { display: flex; align-items: center; gap: 7px; }
+  .head, .stats { font-size: 15px; }
+  .head b { white-space: nowrap; }
+  .head span, .stats b { margin-left: auto; }
+  strong { display: block; font-size: 19px; margin: 3px 0 6px; }
+  .why span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .why b { white-space: nowrap; }
+  .stats { margin-top: 6px; }
+  .stats b { font-size: 18px; }
+  .target { position: absolute; pointer-events: none; }
+  .card-ring { position: absolute; inset: -4px; border: 2px solid #fafafc; }
+  .highlight::before {
+    content: "";
     position: absolute;
-    box-sizing: border-box;
-    border: 3px solid var(--gold);
-    pointer-events: none;
-    animation: breathe 0.9s ease-in-out 0.5s 2;
+    top: -19px;
+    left: calc(50% - 7px);
+    width: 14px;
+    height: 14px;
+    background: var(--panel-bg);
+    transform: rotate(45deg);
   }
-  @keyframes grow {
-    from {
-      transform: scaleX(0);
-    }
-  }
+  @keyframes reveal { from { opacity: 0; } }
 </style>

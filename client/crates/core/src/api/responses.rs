@@ -144,6 +144,8 @@ pub struct ItemRecommendation {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct PlannedStep {
+    #[serde(default)]
+    pub evidence: Option<Evidence>,
     pub slot_index: u32,
     pub item_id: String,
 }

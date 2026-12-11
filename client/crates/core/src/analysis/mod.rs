@@ -4,6 +4,8 @@
 
 mod catalog;
 mod defense;
+mod evidence;
+pub use evidence::Evidence;
 mod items;
 mod offer;
 mod rows;

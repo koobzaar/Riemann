@@ -23,6 +23,7 @@ fn card(n: usize) -> DesignRect {
 
 fn badge(rank: usize, wr_delta: f64) -> Badge {
     Badge {
+        evidence: Default::default(),
         position: rank - 1,
         rank,
         name: format!("Augment {rank}"),
@@ -242,6 +243,8 @@ fn a_finished_core_keeps_its_footer_only_for_boots_or_defense() {
     assert_eq!((footer, choices.len()), (None, 2));
 
     panel.defense = Some(DefenseSummary {
+        summary: String::new(),
+        context: String::new(),
         line: "verdict".into(),
         chips: vec![chip("cloth_armor", true), chip("null_magic_mantle", false), chip("ruby_crystal", true)],
         ledger: Ledger { score: String::new(), sections: Vec::new() },

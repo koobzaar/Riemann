@@ -21,6 +21,7 @@ const MAX_AUGMENTS: usize = 4;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Badge {
+    pub evidence: super::Evidence,
     /// Card index, left to right.
     pub position: usize,
     pub rank: usize,
@@ -275,6 +276,12 @@ pub(super) fn augments(
             let top_percent = top_percent(rec.champion_rank, rec.champion_rank_total);
             let sampled = rec.score.effective_sample_size > 0.0;
             Badge {
+                evidence: super::evidence::evidence(
+                    rec,
+                    if offered.partial { None } else { ranked.recommendations.get(index + 1) },
+                    rows,
+                    &context.current_items,
+                ),
                 position: positions[rec.canonical_id.as_str()],
                 rank: index + 1,
                 name: rec.display_name.clone(),

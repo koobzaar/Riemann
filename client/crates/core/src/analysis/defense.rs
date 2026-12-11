@@ -20,6 +20,8 @@ pub struct DefenseChip {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DefenseSummary {
     pub line: String,
+    pub summary: String,
+    pub context: String,
     pub chips: Vec<DefenseChip>,
     pub ledger: Ledger,
 }
@@ -82,10 +84,36 @@ pub(super) fn summary(
             best: value == top || tie(top, value),
         })
         .collect();
+    let leader = if resist >= health { res_word } else { health_word };
+    let summary = if tie(resist, health) {
+        locale.tf("graph.tie", &[("a", res_word), ("b", health_word)])
+    } else if tie(defense.value_armor, defense.value_mr) && resist > health {
+        locale.tf("graph.tie", &[("a", word(Defense::Armor, locale)), ("b", word(Defense::MagicResist, locale))])
+    } else {
+        locale.tf("graph.best", &[("stat", leader)])
+    };
+    let ledger = defense_ledger(defense, stats, locale);
+    let (kind, own, effective) = if resistance == Defense::Armor {
+        (res_word, stats.map(|s| s.armor), defense.effective_armor)
+    } else {
+        (res_word, stats.map(|s| s.magic_resist), defense.effective_mr)
+    };
+    let number = |v: f64| locale.number(v, 1, Sign::Negative);
+    let before = own.map(|v| format!("{} → ", number(v))).unwrap_or_default();
+    let context = locale.tf(
+        "graph.pen",
+        &[
+            ("share", &locale.number(defense.physical_share * 100.0, 0, Sign::Negative)),
+            ("stat", kind),
+            ("value", &format!("{before}{}", number(effective))),
+        ],
+    );
     Some(DefenseSummary {
+        summary,
+        context,
         line: format!("{} · {verdict}", locale.t("defense.defense")),
         chips,
-        ledger: Ledger { score: String::new(), sections: defense_ledger(defense, stats, locale) },
+        ledger: Ledger { score: String::new(), sections: ledger },
     })
 }
 

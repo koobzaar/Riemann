@@ -5,9 +5,10 @@
     "footer": {
       "boots": {
         "kind": "compact",
-        "label": "botas",
+        "label": "Mais usada",
         "tile": {
           "coin": false,
+          "delta": 0.0004961738468729493,
           "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3020_class_t2_sorcerersshoes.png",
           "id": "sorcerer_s_shoes",
           "ledger": [
@@ -84,18 +85,17 @@
           ],
           "letter": "S",
           "name": "Sorcerer's Shoes",
+          "reason": "1.663 jogos",
           "ring": null,
           "step": null
         }
       },
       "choices": [
         {
-          "stat": [
-            "−5,4",
-            "tie"
-          ],
+          "stat": null,
           "tile": {
             "coin": false,
+            "delta": null,
             "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3102_mage_t3_bansheesveil.png",
             "id": "banshee_s_veil",
             "ledger": [
@@ -212,17 +212,16 @@
             ],
             "letter": "V",
             "name": "Véu da Banshee",
+            "reason": "+159% de dano antes de morrer",
             "ring": null,
             "step": null
           }
         },
         {
-          "stat": [
-            "−5,4",
-            "down"
-          ],
+          "stat": null,
           "tile": {
             "coin": false,
+            "delta": null,
             "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
             "id": "actualizer",
             "ledger": [
@@ -323,6 +322,7 @@
             ],
             "letter": "C",
             "name": "Concretizador",
+            "reason": "+147% de dano antes de morrer",
             "ring": null,
             "step": null
           }
@@ -335,11 +335,13 @@
             "ratio": "1,0×",
             "tile": {
               "coin": false,
+              "delta": null,
               "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1029_base_t1_clotharmor.png",
               "id": "cloth_armor",
               "ledger": null,
               "letter": "A",
               "name": "Armadura",
+              "reason": "",
               "ring": null,
               "step": null
             }
@@ -349,11 +351,13 @@
             "ratio": "1,1×",
             "tile": {
               "coin": false,
+              "delta": null,
               "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1033_base_t1_magicmantle.png",
               "id": "null_magic_mantle",
               "ledger": null,
               "letter": "R",
               "name": "RM",
+              "reason": "",
               "ring": "gold",
               "step": null
             }
@@ -363,17 +367,20 @@
             "ratio": "1,0×",
             "tile": {
               "coin": false,
+              "delta": null,
               "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1028_base_t1_rubycrystal.png",
               "id": "ruby_crystal",
               "ledger": null,
               "letter": "V",
               "name": "Vida",
+              "reason": "",
               "ring": null,
               "step": null
             }
           }
         ],
-        "label": "Defesa",
+        "context": "50% físico · RM após penetração 138,2 → 44,5",
+        "label": "RM dá mais proteção por ouro agora",
         "ledger": [
           "Defesa · RM > Vida (1,1×)",
           {
@@ -471,37 +478,20 @@
           }
         ]
       },
-      "or_label": "ou"
+      "or_label": "Alternativas para esta posição"
     },
     "heading": [
       "Núcleo da build",
       "muted"
     ],
     "hero": {
-      "games": "0 jogos",
-      "label": "Compre agora · com Inventor Apex",
-      "stat": [
-        "−5,4 pp",
-        "tie"
-      ],
-      "tie": [
-        {
-          "label": "≈ Empate técnico com",
-          "tile": {
-            "coin": false,
-            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3102_mage_t3_bansheesveil.png",
-            "id": "banshee_s_veil",
-            "ledger": null,
-            "letter": "V",
-            "name": "Véu da Banshee",
-            "ring": null,
-            "step": null
-          }
-        },
-        "−5,4"
-      ],
+      "games": null,
+      "label": "Próximo item · com Inventor Apex",
+      "stat": null,
+      "tie": null,
       "tile": {
         "coin": false,
+        "delta": null,
         "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
         "id": "zhonya_s_hourglass",
         "ledger": [
@@ -618,6 +608,7 @@
         ],
         "letter": "A",
         "name": "Ampulheta de Zhonya",
+        "reason": "+165% de dano antes de morrer",
         "ring": null,
         "step": "next"
       }
@@ -626,17 +617,32 @@
     "open_slots": 0,
     "steps": [
       {
+        "coin": true,
+        "delta": null,
+        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+        "id": "tear_of_the_goddess",
+        "ledger": null,
+        "letter": "L",
+        "name": "Lágrima da Deusa",
+        "reason": "",
+        "ring": null,
+        "step": "future"
+      },
+      {
         "coin": false,
+        "delta": null,
         "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
         "id": "rod_of_ages",
         "ledger": null,
         "letter": "B",
         "name": "Bastão das Eras",
+        "reason": "",
         "ring": null,
         "step": "owned"
       },
       {
         "coin": false,
+        "delta": null,
         "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
         "id": "zhonya_s_hourglass",
         "ledger": [
@@ -753,24 +759,29 @@
         ],
         "letter": "A",
         "name": "Ampulheta de Zhonya",
+        "reason": "+165% de dano antes de morrer",
         "ring": null,
         "step": "next"
       },
       {
         "coin": false,
-        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
-        "id": "rod_of_ages",
+        "delta": null,
+        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+        "id": "archangel_s_staff",
         "ledger": null,
-        "letter": "B",
-        "name": "Bastão das Eras",
+        "letter": "C",
+        "name": "Cajado do Arcanjo",
+        "reason": "Usa a Lágrima",
         "ring": null,
         "step": "future"
       }
     ],
     "swaps": null,
     "target": 3,
+    "tear_for": "Cajado do Arcanjo",
     "tear_next": null
   },
   "minimized": false,
+  "preview": null,
   "switch_build": "↺ Soltar rota"
 }

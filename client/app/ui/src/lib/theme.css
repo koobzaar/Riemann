@@ -25,6 +25,30 @@
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
+.stage {
+  --panel-bg: #fafafc;
+  --panel-edge: #ffffffb3;
+  --panel-text: #191b20;
+  --card-fill: #eceef1;
+  --hairline: #dcdfe5;
+  --icon-empty: #dfe2e8;
+  --gold: #282b31;
+  --gold-hi: #101216;
+  --silver: #858b95;
+  --muted: #575e69;
+  --teal: #12683d;
+  --down: #a33336;
+  --tear-fill: #e3ebf8;
+  --tear-text: #895209;
+  --bar-track: #dfe2e8;
+  --bar-fill: #848b96;
+  --zero: #606771;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.stage .panel, .stage .ledger, .stage aside, .stage .badge {
+  box-shadow: 0 6px 28px #080f1d38, 0 1px 4px #080f1d26;
+}
 .tone-up {
   color: var(--teal);
 }
@@ -71,5 +95,6 @@
   *::before,
   *::after {
     animation: none !important;
+    transition: none !important;
   }
 }

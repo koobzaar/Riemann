@@ -25,7 +25,9 @@ const AVOID_DELTA: f64 = -0.025;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BadgeView {
     pub card: DesignRect,
-    /// Gold plate and a ring around the card.
+    pub name: String,
+    pub evidence: crate::analysis::Evidence,
+    /// Highlight the top-ranked card.
     pub first: bool,
     /// A warning outline: a popular trap.
     pub trap: bool,
@@ -54,7 +56,10 @@ fn augment_badge(badge: &Badge, card: DesignRect, neutral: bool, locale: Locale)
         if badge.trap {
             (locale.t("ui.trap_aug").to_owned(), Tone::Down)
         } else if first {
-            (locale.t("ui.best_aug").to_owned(), Tone::Gold)
+            (
+                locale.t(if badge.evidence.power.is_some() { "graph.power" } else { "ui.best_aug" }).to_owned(),
+                Tone::Gold,
+            )
         } else if badge.wr_delta.is_some_and(|d| d <= AVOID_DELTA) {
             (locale.t("ui.avoid_aug").to_owned(), Tone::Down)
         } else {
@@ -80,10 +85,12 @@ fn augment_badge(badge: &Badge, card: DesignRect, neutral: bool, locale: Locale)
             }
             _ => Tone::Zero,
         };
-        (badge.stats.clone(), tone)
+        (badge.wr_delta.map(|d| locale.points(d)).unwrap_or_else(|| badge.stats.clone()), tone)
     });
     BadgeView {
         card,
+        name: badge.name.clone(),
+        evidence: badge.evidence.clone(),
         first,
         trap: badge.trap,
         rank,

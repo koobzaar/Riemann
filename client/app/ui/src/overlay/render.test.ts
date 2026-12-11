@@ -6,6 +6,7 @@ import test from "node:test";
 import { render } from "svelte/server";
 import type { BadgeView, PanelView, View } from "../lib/types.ts";
 import Badge from "./Badge.svelte";
+import Offers from "./Offers.svelte";
 import Panel from "./Panel.svelte";
 
 const fixture = <T>(name: string): T =>
@@ -36,6 +37,7 @@ test("a trap badge and its reasons render", () => {
   const badge: BadgeView = {
     ...fixture<View>("mayhem_offer").badges[1]!,
     trap: true,
+    evidence: { ...fixture<View>("mayhem_offer").badges[1]!.evidence, power: null },
     why: [{ code: "", icon_url: null, letter: "I", text: "Combina com Inventor Apex", tone: "up", value: "+0,16" }],
   };
   const html = render(Badge, { props: { badge } }).body;
@@ -68,4 +70,36 @@ test("a minimized panel draws only its bar", () => {
   assert.ok(html.includes(view.bar));
   assert.equal(count(html, /<button class="switch/), 0);
   assert.equal(count(html, /class="tile/), 0);
+});
+
+test("card hover reveals evidence while the default focus keeps only the item and margin", () => {
+  const { badges } = fixture<View>("mayhem_offer");
+  const best = badges.find(b => b.first)!;
+  const props = { badges, strings: {}, stage: { width: 1920, height: 1080 }, panel: null };
+  const idle = render(Offers, { props: { ...props, cursor: null } }).body;
+  assert.ok(idle.includes(best.evidence.item![0]) && idle.includes(best.evidence.margin!));
+  assert.ok(!idle.includes(best.evidence.interval!));
+  for (const b of badges) {
+    const cursor = { x: b.card.left + 1, y: b.card.top + 1 };
+    const hovered = render(Offers, { props: { ...props, cursor } }).body;
+    if (b.evidence.games && b.evidence.interval) {
+      assert.ok(hovered.includes(b.evidence.games) && hovered.includes(b.evidence.interval));
+    } else {
+      assert.ok(!hovered.includes(best.evidence.interval!) && !hovered.includes("null"));
+      assert.ok(hovered.includes(b.evidence.power![1]));
+    }
+    assert.equal(count(hovered, /<button/), 0);
+  }
+});
+
+test("the recorded route keeps the starter separate and compares defense after penetration", () => {
+  const view = fixture<PanelView>("mayhem_route");
+  const body = view.body;
+  assert.ok(body?.layout === "track");
+  const html = panel(view);
+  assert.ok(html.includes(body.tear_for!) && html.includes(body.steps[0]!.name));
+  assert.ok(html.includes(body.hero!.tile.reason));
+  for (const choice of body.footer.choices) assert.ok(html.includes(choice.tile.name));
+  assert.ok(html.includes(body.footer.defense!.context));
+  for (const chip of body.footer.defense!.chips) assert.ok(html.includes(chip.ratio));
 });

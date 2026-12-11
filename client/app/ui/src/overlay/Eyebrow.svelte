@@ -16,8 +16,8 @@
     gap: 8px;
     min-width: 0;
     height: 16px;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 600;
     line-height: 16px;
   }
   .count {

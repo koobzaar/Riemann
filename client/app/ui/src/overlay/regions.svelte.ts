@@ -12,7 +12,7 @@ export interface HoverInfo {
   letter: string;
 }
 
-export type Measured = MeasuredOf<HoverInfo>;
+export type Measured = MeasuredOf<HoverInfo | "card">;
 
 /** Raw: the list is only ever replaced, never changed in place. */
 class Measurements {
@@ -21,7 +21,7 @@ class Measurements {
 
 export const measured = new Measurements();
 
-const measurer = new Measurer<HTMLElement, HoverInfo>({
+const measurer = new Measurer<HTMLElement, HoverInfo | "card">({
   rect(element, scale) {
     const box = element.getBoundingClientRect();
     if (box.width === 0 || box.height === 0 || !(scale > 0)) return null;
@@ -39,6 +39,7 @@ export const setScale = (value: number) => measurer.setScale(value);
 export const setPaused = (value: boolean) => measurer.setPaused(value);
 export const remeasure = () => measurer.remeasure();
 export const stopMeasuring = () => measurer.stop();
+export const cardHover = (element: HTMLElement) => measurer.hover(element, "card");
 export const clickable = (element: HTMLElement) => measurer.click(element);
 export const hoverable = (info: HoverInfo | null) => (element: HTMLElement) =>
   info === null ? undefined : measurer.hover(element, info);

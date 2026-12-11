@@ -45,12 +45,24 @@ export interface Tile {
   icon: string | null;
   letter: string;
   coin: boolean;
+  reason: string;
+  delta: number | null;
   step: Step | null;
   ring: Tone | null;
   ledger: Titled | null;
 }
 
 export interface BadgeView {
+  name: string;
+  evidence: {
+    standing: string | null;
+    games: string | null;
+    interval: string | null;
+    chance: string | null;
+    margin: string | null;
+    item: [string, string | null] | null;
+    power: [number, string] | null;
+  };
   card: DesignRect;
   first: boolean;
   trap: boolean;
@@ -86,6 +98,7 @@ export interface DefenseChip {
 }
 
 export interface DefenseRow {
+  context: string;
   label: string;
   chips: DefenseChip[];
   ledger: Titled;
@@ -134,6 +147,7 @@ export interface Track {
   target: number;
   steps: Tile[];
   open_slots: number;
+  tear_for: string | null;
   tear_next: [label: string, name: string] | null;
   swaps: [Toned, SwapRow[]] | null;
   footer: Footer;
@@ -149,6 +163,7 @@ export type Body =
 export interface PanelView {
   bar: string;
   minimized: boolean;
+  preview: Tile | null;
   switch_build: string | null;
   body: Body | null;
 }

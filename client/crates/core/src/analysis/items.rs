@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::{
     AnalysisError, Current, Work,
     defense::{DefenseSummary, summary},
-    rows::{ItemRow, RowMaker, TEAR_ID, built_from_tear},
+    rows::{ItemRow, RowMaker, TEAR_ID, tear_available},
     same_snapshot,
 };
 use crate::{
@@ -221,10 +221,27 @@ fn sections(
         shop.planned_path
             .iter()
             .filter(|s| selected_active || s.slot_index as usize <= CORE_ITEMS)
-            .map(|s| rows.item(&s.item_id))
+            .map(|s| {
+                let mut row = rows.item(&s.item_id);
+                if !row.tear {
+                    row.reason = match s.evidence {
+                        Some(crate::api::Evidence::Slot) => {
+                            rows.locale.tf("graph.slot", &[("slot", &s.slot_index.to_string())])
+                        }
+                        Some(crate::api::Evidence::AllFallback) => rows.locale.t("graph.all").to_owned(),
+                        Some(crate::api::Evidence::Pivot) => rows.locale.t("flow.build_synergy").to_owned(),
+                        _ => String::new(),
+                    };
+                }
+                row
+            })
             .collect()
     };
-    let path = owned.into_iter().chain(planned).collect();
+    let path: Vec<_> = owned.into_iter().chain(planned).collect();
+    let needs_tear = tear_available(
+        inventory,
+        shop_rows.first().into_iter().chain(&path).filter(|row| !row.owned).map(|row| row.id.as_str()),
+    );
 
     let boots_rows = boots.as_ref().map(|b| most_played_boots(b, rows)).unwrap_or_default();
     let matchup_boot = boots
@@ -244,14 +261,22 @@ fn sections(
         .into_iter()
         .map(|b| BuildOption {
             items: b.item_ids.iter().map(|id| rows.item(id)).collect(),
-            starters: b.starter_item_ids.iter().map(|id| rows.item(id)).collect(),
+            starters: b
+                .starter_item_ids
+                .iter()
+                .filter(|id| {
+                    !inventory.contains(id)
+                        && (id.as_str() != TEAR_ID || tear_available(inventory, b.item_ids.iter().map(String::as_str)))
+                })
+                .map(|id| rows.item(id))
+                .collect(),
             fits: b.fits_chosen_augments,
             score: b.total_score,
             source: b.source,
         })
         .collect();
     let tear = rows.sells_tear().then(|| ItemRow {
-        owned: inventory.iter().any(|id| id == TEAR_ID || built_from_tear(id)),
+        owned: !needs_tear && inventory.iter().any(|id| id == TEAR_ID || super::rows::built_from_tear(id)),
         ..rows.item(TEAR_ID)
     });
     let selected_build = (!selected.is_empty() && selected_active).then(|| selected.to_vec());

@@ -3,6 +3,7 @@ import test from "node:test";
 import type { WhyLine, WhySection } from "../lib/types.ts";
 import {
   BAR_HEIGHT,
+  besideOffer,
   clampBar,
   DEFAULT_BAR,
   fitLedger,
@@ -82,4 +83,12 @@ test("the default panel clears the HUD", () => {
       panel.right <= left * 3 || right * 3 <= panel.left || panel.bottom <= top * 3 || bottom * 3 <= panel.top;
     assert.ok(apart, name);
   }
+});
+
+test("a saved bar clears the left focus panel and the game cards during an offer", () => {
+  const cards = [{ left: 429, right: 753, top: 192, bottom: 723 }];
+  const saved = { x: 560, y: 306 };
+  const at = besideOffer(saved, cards, true);
+  assert.ok(at.x + PANEL_WIDTH < cards[0]!.left && at.y < cards[0]!.top);
+  assert.deepEqual(besideOffer(saved, [], true), saved);
 });

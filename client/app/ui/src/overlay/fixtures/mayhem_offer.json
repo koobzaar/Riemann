@@ -8,14 +8,30 @@
         "top": 192.0
       },
       "close_call": null,
+      "evidence": {
+        "chance": null,
+        "games": "12.198 jogos efetivos",
+        "interval": "Faixa de 90% de vitórias · −1,9 pp a −0,4 pp",
+        "item": [
+          "Cajado do Arcanjo",
+          "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png"
+        ],
+        "margin": "+2,3% de poder vs. ADAPte-se",
+        "power": [
+          0.1938296192476052,
+          "+19%"
+        ],
+        "standing": "Nº 24 de 104 neste campeão"
+      },
       "fill": 0.76,
       "first": true,
+      "name": "Inteligência Essencial",
       "rank": [
-        "⚠ ARMADILHA",
+        "⚠ Armadilha popular",
         "down"
       ],
       "stats": [
-        "−1,1 pp · 12.198 jogos",
+        "−1,1 pp",
         "down"
       ],
       "trap": true,
@@ -50,10 +66,26 @@
         "top": 192.0
       },
       "close_call": null,
+      "evidence": {
+        "chance": null,
+        "games": null,
+        "interval": null,
+        "item": [
+          "Capuz da Morte de Rabadon",
+          "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3089_mage_t3_deathcap.png"
+        ],
+        "margin": "+17% de poder vs. Inventor Apex",
+        "power": [
+          0.1710103534320555,
+          "+17%"
+        ],
+        "standing": null
+      },
       "fill": null,
       "first": false,
+      "name": "ADAPte-se",
       "rank": [
-        "2ª OPÇÃO",
+        "#2 Alternativa",
         "plain"
       ],
       "stats": null,
@@ -89,14 +121,30 @@
         "top": 192.0
       },
       "close_call": null,
+      "evidence": {
+        "chance": null,
+        "games": "4.369 jogos efetivos",
+        "interval": "Faixa de 90% de vitórias · −4,0 pp a −1,6 pp",
+        "item": [
+          "Concretizador",
+          "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png"
+        ],
+        "margin": null,
+        "power": [
+          0.0,
+          "0,0%"
+        ],
+        "standing": "Nº 53 de 104 neste campeão"
+      },
       "fill": 0.49,
       "first": false,
+      "name": "Inventor Apex",
       "rank": [
-        "✕ EVITAR",
+        "Pouca sinergia",
         "down"
       ],
       "stats": [
-        "−2,8 pp · 4.369 jogos",
+        "−2,8 pp",
         "down"
       ],
       "trap": false,
@@ -120,6 +168,7 @@
     "bar": "Build",
     "body": null,
     "minimized": true,
+    "preview": null,
     "switch_build": null
   }
 }

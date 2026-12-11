@@ -53,6 +53,7 @@ pub struct DefenseChipView {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DefenseRow {
+    pub context: String,
     pub label: String,
     pub chips: Vec<DefenseChipView>,
     /// Hovering the row shows this, titled by the verdict line.
@@ -92,15 +93,16 @@ pub(super) fn footer(items: &Items, locale: Locale) -> Footer {
         .into_iter()
         .map(|row| Choice {
             tile: Tile::of(row),
-            stat: row.stats.as_ref().map(|s| (s.value.clone(), delta_tone(row, tied_with == Some(row.id.as_str())))),
+            stat: row.stats.as_ref().map(|s| (s.points.clone(), delta_tone(row, tied_with == Some(row.id.as_str())))),
         })
         .collect();
     Footer {
-        or_label: locale.t("ui.or").to_owned(),
+        or_label: locale.t(if items.shop.len() == 2 { "graph.single" } else { "graph.alts" }).to_owned(),
         choices,
         boots: boots(items, locale),
         defense: items.defense.as_ref().map(|d| DefenseRow {
-            label: locale.t("ui.defense").to_owned(),
+            label: d.summary.clone(),
+            context: d.context.clone(),
             chips: d
                 .chips
                 .iter()
@@ -122,7 +124,7 @@ fn boots(items: &Items, locale: Locale) -> Boots {
     let Some(first) = items.boots.first() else {
         return Boots::None;
     };
-    let label = locale.t("ui.boots").to_owned();
+    let label = locale.t("ui.stat_boots").to_owned();
     match &items.matchup_boot {
         Some(matchup) => Boots::Split {
             lines: [("ui.stat_boots", first), ("ui.matchup_boots", matchup)]

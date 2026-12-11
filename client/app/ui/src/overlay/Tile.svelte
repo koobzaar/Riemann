@@ -65,14 +65,14 @@
     font-size: max(10px, calc(var(--size) * 0.3));
   }
   .future img {
-    filter: saturate(0.35) brightness(0.5);
+    filter: saturate(0.88);
   }
   .future .letter {
     color: var(--muted);
   }
   .ring {
     position: absolute;
-    inset: -5px;
+    inset: -3px;
     border: 2px solid var(--ring);
     border-radius: 9px;
     pointer-events: none;
@@ -80,9 +80,7 @@
   .coin .ring {
     border-radius: 50%;
   }
-  .next .ring {
-    animation: breathe 0.9s ease-in-out 2;
-  }
+  .next .ring { border-width: 1.5px; }
   .check {
     position: absolute;
     right: -8px;

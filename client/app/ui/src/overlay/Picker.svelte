@@ -7,12 +7,13 @@
   import Tile from "./Tile.svelte";
 
   let {
+    strings = {},
     required,
     heading,
     hint,
     builds,
     footer,
-  }: { required: Labeled | null; heading: string; hint: string; builds: BuildCard[]; footer: FooterData } = $props();
+  }: { strings?: Record<string,string>; required: Labeled | null; heading: string; hint: string; builds: BuildCard[]; footer: FooterData } = $props();
 
   function select(build: BuildCard) {
     send({ kind: "select_build", ids: build.ids }).then((refused) => refused && console.error(refused));
@@ -38,13 +39,14 @@
       <span class="tag tone-{build.tag[1]}">{build.tag[0]}</span>
     </span>
     <span class="items">
+      {#if build.starters.length}<span class="starter">{strings["graph.start"]}</span>{/if}
       {#each build.starters as starter, at (at)}
         <Tile tile={starter} size={34} />
         {#if at < build.starters.length - 1 || build.items.length > 0}<span class="link short"></span>{/if}
       {/each}
       {#each build.items as item, at (at)}
         {#if at > 0}<span class="link"></span>{/if}
-        <Tile tile={item} size={44} />
+        <Tile tile={item} size={build.items.length > 3 || build.starters.length ? 32 : 44} />
       {/each}
     </span>
   </button>
@@ -114,6 +116,7 @@
     align-items: center;
     padding: 4px 3px 0;
   }
+  .starter { max-width: 68px; font-size: 12px; margin-right: 6px; }
   .link {
     flex: none;
     width: 14px;

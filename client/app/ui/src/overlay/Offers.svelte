@@ -1,0 +1,113 @@
+<script lang="ts">
+  import type { BadgeView, DesignPoint, DesignRect } from "../lib/types";
+  import type { Stage } from "./layout";
+  import { contains } from "./regions.svelte";
+  import Badge from "./Badge.svelte";
+  import MiniIcon from "./MiniIcon.svelte";
+
+  let { badges, cursor, strings, stage, panel }: {
+    badges: BadgeView[];
+    cursor: DesignPoint | null;
+    strings: Record<string,string>;
+    stage: Stage;
+    panel: DesignRect | null;
+  } = $props();
+
+  const hovered = $derived(badges.find(b => cursor && contains(b.card, cursor)));
+  const focus = $derived(hovered ?? badges.find(b => b.first));
+  const top = $derived(Math.min(...badges.map(b => b.card.top)));
+  const left = $derived(Math.min(...badges.map(b => b.card.left)));
+  const right = $derived(Math.max(...badges.map(b => b.card.right)));
+  const width = $derived(Math.min(330, left - 48, stage.width - right - 48));
+  const pivot = $derived(focus?.evidence.item && !focus.why[0]?.text.includes(focus.evidence.item[0]) ? focus.evidence.item : null);
+  const peak = $derived(Math.max(...badges.map(b => Math.abs(b.evidence.power?.[0] ?? 0))));
+</script>
+
+{#each badges as badge (badge.card.left)}
+  <Badge {badge} {strings} />
+{/each}
+{#if focus && width >= 200}
+  {@const e = focus.evidence}
+  <div class="sides" style:top="{top}px" style:--size="{width}px" style:--room="{stage.height-top-12}px">
+    {#key focus.name}
+      {#if (!panel || panel.left >= left) && (pivot || e.margin)}
+        <aside style:right="{stage.width-left+20}px">
+          {#if pivot}
+            <small>{strings["graph.suggest"]}</small>
+            <div class="item"><MiniIcon url={pivot[1]} letter={pivot[0]} size={44} />{pivot[0]}</div>
+          {/if}
+          {#if e.margin}
+            {#if pivot}<hr />{/if}
+            <b class:tied={focus.close_call}>{strings["graph.compare"]}</b>
+            <p>{e.margin}</p>
+          {/if}
+        </aside>
+      {/if}
+      {#if hovered && (!panel || panel.right <= right) && (e.games || e.standing || e.power || focus.why.length > 1)}
+        <aside style:left="{right+20}px">
+          {#if e.standing}<small>{e.standing}</small>{/if}
+          {#if e.games}<div class="sample">{e.games}</div>{/if}
+          {#if e.interval}<p>{e.interval}</p>{/if}
+          {#if e.chance}<p>{e.chance}</p>{/if}
+          {#if peak && e.power}
+            <hr />
+            <b>{strings["graph.damage"]}</b>
+            {#each badges as other (other.card.left)}
+              {#if other.evidence.power}
+                {@const [value, text] = other.evidence.power}
+                <div class="bar" class:active={other === focus}>
+                  <span class="fit">{other.name}</span>
+                  <span class="track"><i class:loss={value < 0} style:width="{100*Math.abs(value)/peak}%"></i></span>
+                  <b>{text}</b>
+                </div>
+              {/if}
+            {/each}
+          {/if}
+          {#each focus.why.slice(1) as line, i (i)}
+            {#if (!e.item || !line.text.includes(e.item[0])) && !(focus.trap && line.value === focus.stats?.[0])}
+              <p>{line.text} <b class="tone-{line.tone}">{line.value}</b></p>
+            {/if}
+          {/each}
+        </aside>
+      {/if}
+    {/key}
+  </div>
+{/if}
+
+<style>
+  .sides { position: absolute; left: 0; right: 0; pointer-events: none; }
+  aside {
+    position: absolute;
+    width: var(--size);
+    max-height: var(--room);
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 20px;
+    border-radius: 17px;
+    background: var(--panel-bg);
+    color: var(--panel-text);
+    font-size: 17px;
+    animation: enter .18s ease-out;
+  }
+  small, p { color: var(--muted); font-size: 16px; }
+  p { margin: 9px 0 0; }
+  .sample, .item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 24px/1.14 Georgia, serif;
+    margin-top: 9px;
+    letter-spacing: -.6px;
+  }
+  hr { border: none; border-top: 1px solid var(--hairline); margin: 18px 0; }
+  .tied { color: var(--tear-text); }
+  .bar { display: grid; grid-template-columns: 1fr 25% 52px; gap: 6px; align-items: center; margin-top: 12px; font-size: 15px; }
+  .bar b { text-align: right; }
+  .track, i { display: block; height: 7px; border-radius: 5px; background: var(--hairline); }
+  i { background: var(--silver); transform-origin: left; animation: grow .25s ease-out; }
+  .active { font-weight: 700; }
+  .active i { background: var(--gold); }
+  .bar .loss { background: var(--down); }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes grow { from { transform: scaleX(0); } }
+</style>

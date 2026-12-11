@@ -21,6 +21,8 @@ pub enum Step {
 pub struct Tile {
     pub id: String,
     pub name: String,
+    pub reason: String,
+    pub delta: Option<f64>,
     pub icon: Option<String>,
     /// Drawn when there is no icon.
     pub letter: String,
@@ -37,6 +39,8 @@ impl Tile {
         Self {
             id: row.id.clone(),
             name: row.name.clone(),
+            reason: row.reason.clone(),
+            delta: row.stats.as_ref().map(|s| s.delta),
             icon: row.icon.clone(),
             letter: first_letter(&row.name),
             coin: row.id == TEAR_ID,

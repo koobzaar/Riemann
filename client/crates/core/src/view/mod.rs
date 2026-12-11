@@ -65,6 +65,7 @@ impl DesignRect {
 pub struct PanelView {
     pub bar: String,
     pub minimized: bool,
+    pub preview: Option<Tile>,
     /// The player picked a Core build: a button returns to the picker.
     pub switch_build: Option<String>,
     /// Absent while minimized.
@@ -92,6 +93,7 @@ pub fn compose(analysis: &Analysis, cards: &[Rect], client: Size, minimized: boo
     let panel = analysis.items.as_ref().map(|items| PanelView {
         bar: locale.t("ui.build_bar").to_owned(),
         minimized,
+        preview: if minimized { panel::preview(items) } else { None },
         switch_build: (!minimized && items.selected_build.is_some()).then(|| {
             let key = if items.path.iter().any(|item| item.owned) { "ui.release_build" } else { "ui.switch_build" };
             locale.t(key).to_owned()

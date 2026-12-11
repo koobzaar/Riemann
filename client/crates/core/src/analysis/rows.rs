@@ -21,6 +21,19 @@ const TEAR_ITEMS: [&str; 8] = [
     "diadem_of_songs",
 ];
 
+pub(super) fn tear_available<'a>(inventory: &[String], needs: impl Iterator<Item = &'a str>) -> bool {
+    if inventory.iter().any(|id| id == TEAR_ID || TEAR_ITEMS.iter().step_by(2).any(|base| id == base)) {
+        return false;
+    }
+    needs.filter(|id| built_from_tear(id)).any(|id| {
+        TEAR_ITEMS
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .any(|pair| pair.contains(&id) && !inventory.iter().any(|owned| pair.contains(&owned.as_str())))
+    })
+}
+
 pub(super) fn built_from_tear(id: &str) -> bool {
     TEAR_ITEMS.contains(&id)
 }
@@ -128,7 +141,8 @@ impl<'a> RowMaker<'a> {
             .enumerate()
             .map(|(index, rec)| {
                 let other = if index == 0 { recs.get(1) } else { recs.first() }.copied();
-                let close_call = index == 0 && rec.score.is_bias_robust_on_means == Some(false);
+                let close_call =
+                    index == 0 && rec.score.power_score.is_none() && rec.score.is_bias_robust_on_means == Some(false);
                 let tie_with = other
                     .filter(|_| close_call)
                     .map(|o| Box::new(self.with_stats(self.item_named(&o.item_id, &o.display_name), o)));
@@ -140,6 +154,21 @@ impl<'a> RowMaker<'a> {
                     sections: item_ledger(rec, other, index + 1, inferred_slot_index, self.locale, &self.names()),
                 };
                 ItemRow {
+                    reason: if let Some(power) = rec.score.power_score {
+                        self.locale.tf("graph.power_gain", &[("value", &percent(self.locale, power, Sign::Always))])
+                    } else if let Some(term) = rec
+                        .score
+                        .reasons
+                        .iter()
+                        .filter(|t| t.delta_logit != 0.0)
+                        .max_by(|a, b| a.delta_logit.abs().total_cmp(&b.delta_logit.abs()))
+                    {
+                        crate::why::phrase(term, self.locale, &self.names()).0
+                    } else if rec.score.effective_sample_size > 0.0 {
+                        self.locale.games(rec.score.effective_sample_size)
+                    } else {
+                        String::new()
+                    },
                     close_call,
                     augment: rec
                         .augment_id
@@ -163,7 +192,7 @@ impl<'a> RowMaker<'a> {
             points: self.locale.points(delta),
             games: self.locale.games(sample),
         };
-        ItemRow { stats: Some(stats), ..row }
+        ItemRow { stats: (sample > 0.0 && delta.is_finite()).then_some(stats), ..row }
     }
 }
 
@@ -173,6 +202,16 @@ mod tests {
 
     use super::*;
     use crate::testing::fixture;
+
+    #[test]
+    fn another_tear_waits_for_transformation_and_a_different_upgrade() {
+        let needed = |held: &str, target: &str| tear_available(&[held.to_owned()], [target].into_iter());
+        assert!(!needed(TEAR_ID, "manamune"));
+        assert!(!needed("archangel_s_staff", "manamune"));
+        assert!(!needed("seraph_s_embrace", "archangel_s_staff"));
+        assert!(needed("seraph_s_embrace", "manamune"));
+        assert!(needed("muramana", "winter_s_approach"));
+    }
 
     #[test]
     fn an_item_a_chosen_augment_asks_for_names_that_augment() {
