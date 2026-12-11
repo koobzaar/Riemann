@@ -1,0 +1,238 @@
+//! What the engine hands out: the overlay view, the controls window, the capture rate and the
+//! language of the titles to read, each sent only when it changed.
+
+use riemann_vision::{Blocked, MAYHEM, Profile, Rect, Size};
+use serde::Serialize;
+
+use super::{Effect, Engine};
+use crate::{
+    analysis::OfferStatus,
+    api::{AugmentBindings, GameMode},
+    game::MatchError,
+    i18n::Locale,
+    view::{View, compose},
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Status {
+    WaitingMatch,
+    LiveUnavailable,
+    Match(MatchError),
+    Blocked(Blocked),
+    BackendUnavailable,
+    Offer(OfferStatus),
+    Recommendations,
+    NoLegendary(String),
+    NoAugment(String),
+    SharedAugment(String),
+}
+
+impl Status {
+    fn text(&self, locale: Locale) -> String {
+        let key = match self {
+            Self::WaitingMatch => "status.waiting_match",
+            Self::LiveUnavailable => "status.live_unavailable",
+            Self::Match(error) => error.status_key(),
+            Self::Blocked(Blocked::Incomplete) => "status.incomplete_panel",
+            Self::Blocked(Blocked::ItemSelection) => "status.item_selection",
+            Self::Blocked(Blocked::UnsupportedLayout) => "status.unsupported_layout",
+            Self::BackendUnavailable => "status.backend_unavailable",
+            Self::Offer(OfferStatus::Ready) => "status.offer_ready",
+            Self::Offer(OfferStatus::SomeUnreadable) => "status.some_unreadable",
+            Self::Offer(OfferStatus::CheckTitles) => "status.check_titles",
+            Self::Recommendations => "status.recommendations",
+            Self::NoLegendary(text) => return locale.tf("status.no_legendary", &[("text", text)]),
+            Self::NoAugment(text) => return locale.tf("status.no_augment", &[("text", text)]),
+            Self::SharedAugment(text) => return locale.tf("status.shared_augment", &[("text", text)]),
+        };
+        locale.t(key).to_owned()
+    }
+}
+
+/// What the capture thread grabs for: a grab carries the match it was ordered in, so one that
+/// started before a new match in the same window is not read as that match's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CaptureOrder {
+    pub rate: CaptureRate,
+    pub game: u64,
+}
+
+/// How often the capture thread grabs, and which card layouts it looks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptureRate {
+    Off,
+    Idle(GameMode),
+    /// A selection panel is up: cards change fast.
+    Panel(GameMode),
+}
+
+impl CaptureRate {
+    pub fn mode(self) -> Option<GameMode> {
+        match self {
+            Self::Off => None,
+            Self::Idle(mode) | Self::Panel(mode) => Some(mode),
+        }
+    }
+
+    pub fn profiles(self) -> &'static [Profile] {
+        match self {
+            Self::Off => &[],
+            Self::Idle(GameMode::AramMayhem) | Self::Panel(GameMode::AramMayhem) => MAYHEM,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Controls {
+    pub status: String,
+    pub mode: Option<GameMode>,
+    pub champion: Option<String>,
+    pub cards: Vec<OfferedCard>,
+    pub chosen: Vec<String>,
+    pub weapon: Option<String>,
+    pub overlay: bool,
+    pub confirm_mayhem: bool,
+    pub locale: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OfferedCard {
+    /// The card's identity on screen, as a string: JavaScript numbers cannot hold it.
+    #[serde(serialize_with = "as_text")]
+    pub card: u64,
+    /// The resolved name; `None` needs a correction.
+    pub name: Option<String>,
+    /// What was read or typed on it when it resolved to nothing.
+    pub read: Option<String>,
+}
+
+fn as_text<S: serde::Serializer>(card: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(card)
+}
+
+pub(super) struct Outputs {
+    view_key: ViewKey,
+    /// Composed only when its inputs changed.
+    view: Option<View>,
+    controls: Controls,
+    capture: CaptureOrder,
+    reading: Locale,
+}
+
+/// Everything the view is composed from. Most events change none of it, and comparing it
+/// costs far less than composing the view.
+#[derive(Debug, PartialEq)]
+struct ViewKey {
+    /// Counts every change to the analysis shown.
+    shown: u64,
+    client: Option<Size>,
+    minimized: bool,
+    cards: Vec<Rect>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Sent {
+    view_key: Option<ViewKey>,
+    view: Option<View>,
+    controls: Option<Controls>,
+    capture: Option<CaptureOrder>,
+    reading: Option<Locale>,
+}
+
+impl Sent {
+    pub(super) fn diff(&mut self, outputs: Outputs, out: &mut Vec<Effect>) {
+        let Outputs { view_key, view, controls, capture, reading } = outputs;
+        self.view_key = Some(view_key);
+        // A new analysis with the same content draws nothing new.
+        if let Some(view) = view.filter(|view| self.view.as_ref() != Some(view)) {
+            out.push(Effect::Render(Box::new(view.clone())));
+            self.view = Some(view);
+        }
+        if self.controls.as_ref() != Some(&controls) {
+            out.push(Effect::Controls(controls.clone()));
+            self.controls = Some(controls);
+        }
+        if self.capture != Some(capture) {
+            out.push(Effect::Capture(capture));
+            self.capture = Some(capture);
+        }
+        if self.reading != Some(reading) {
+            out.push(Effect::Reading(reading));
+            self.reading = Some(reading);
+        }
+    }
+}
+
+impl Engine {
+    pub(super) fn outputs(&self) -> Outputs {
+        let session = &self.session;
+        let view_key = ViewKey {
+            shown: self.shown_changes,
+            client: session.screen.client,
+            minimized: session.minimized,
+            cards: session.screen.offer.iter().flat_map(|o| o.cards.iter().map(|c| c.bounds)).collect(),
+        };
+        let view = (self.sent.view_key.as_ref() != Some(&view_key)).then(|| self.view(&view_key));
+        Outputs { view_key, view, controls: self.controls(), capture: self.capture_order(), reading: self.reading() }
+    }
+
+    fn view(&self, key: &ViewKey) -> View {
+        match (&self.session.shown, key.client) {
+            (Some(analysis), Some(client)) => compose(analysis, &key.cards, client, key.minimized),
+            _ => View::default(),
+        }
+    }
+
+    fn controls(&self) -> Controls {
+        let session = &self.session;
+        let backend = self.locale.backend();
+        let catalog = self.catalog.as_deref();
+        let screen = &session.screen;
+        Controls {
+            status: self.status.text(self.locale),
+            mode: session.game.as_ref().map(|g| g.mode),
+            champion: session.game.as_ref().map(|g| g.alias.clone()),
+            cards: screen
+                .offer
+                .iter()
+                .flat_map(|o| &o.cards)
+                .map(|card| {
+                    let card = card.fingerprint();
+                    OfferedCard {
+                        card,
+                        name: screen.titles.get(&card).map(|(_, name)| name.clone()),
+                        read: screen.read.get(&card).cloned(),
+                    }
+                })
+                .collect(),
+            chosen: session
+                .chosen
+                .iter()
+                .map(|id| catalog.map_or_else(|| id.clone(), |c| c.augment_name(id, backend)))
+                .collect(),
+            weapon: match &session.binding {
+                Some(AugmentBindings::Locked { weapon_of_destiny_item_id: id }) => {
+                    Some(catalog.map_or_else(|| id.clone(), |c| c.item_name(id, backend)))
+                }
+                Some(AugmentBindings::Auto | AugmentBindings::SoldOrUnknown) | None => None,
+            },
+            overlay: self.overlay,
+            confirm_mayhem: self.confirm_mayhem,
+            locale: self.locale.code(),
+        }
+    }
+
+    fn capture_order(&self) -> CaptureOrder {
+        CaptureOrder { rate: self.capture_rate(), game: self.matches }
+    }
+
+    fn capture_rate(&self) -> CaptureRate {
+        let screen = &self.session.screen;
+        let Some(game) = self.session.game.as_ref().filter(|_| self.focused()) else { return CaptureRate::Off };
+        if screen.offer.is_some() || matches!(screen.blocked, Some(Blocked::Incomplete | Blocked::ItemSelection)) {
+            CaptureRate::Panel(game.mode)
+        } else {
+            CaptureRate::Idle(game.mode)
+        }
+    }
+}

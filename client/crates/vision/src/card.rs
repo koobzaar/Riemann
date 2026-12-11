@@ -1,0 +1,190 @@
+//! Offered cards, their title signatures, and how an offer stays the same offer.
+
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::Arc,
+};
+
+use crate::{
+    frame::{FrameError, image_bytes},
+    geometry::Rect,
+};
+
+/// Share of differing title pixels (over their union) below which two crops are the same
+/// title. Distinct titles in the recorded Mayhem frames differ by at least 0.70; glow and
+/// animation flicker on one title stays far below this.
+pub const SAME_TITLE_DISTANCE: f64 = 0.25;
+
+/// A card title crop, packed RGB.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Title {
+    width: usize,
+    height: usize,
+    rgb: Vec<u8>,
+}
+
+impl Title {
+    pub fn new(width: usize, height: usize, rgb: Vec<u8>) -> Result<Self, FrameError> {
+        let needed = image_bytes(width, height, 3)?;
+        if rgb.len() != needed {
+            return Err(FrameError::ShortBuffer { width, height, needed, actual: rgb.len() });
+        }
+        Ok(Self { width, height, rgb })
+    }
+
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
+    pub fn height(&self) -> usize {
+        self.height
+    }
+
+    pub fn rgb(&self) -> &[u8] {
+        &self.rgb
+    }
+}
+
+/// The bright title text (gray ≥ 165), one bit per pixel.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Mask {
+    width: usize,
+    height: usize,
+    bits: Vec<u64>,
+}
+
+impl Mask {
+    pub(crate) fn from_fn(width: usize, height: usize, lit: impl Fn(usize, usize) -> bool) -> Self {
+        let mut bits = vec![0u64; (width * height).div_ceil(64)];
+        for y in 0..height {
+            for x in 0..width {
+                if lit(x, y) {
+                    let index = y * width + x;
+                    bits[index / 64] |= 1 << (index % 64);
+                }
+            }
+        }
+        Self { width, height, bits }
+    }
+
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
+    pub fn height(&self) -> usize {
+        self.height
+    }
+
+    /// Whether `(x, y)` is lit; false outside the mask.
+    pub fn get(&self, x: usize, y: usize) -> bool {
+        if x >= self.width || y >= self.height {
+            return false;
+        }
+        let index = y * self.width + x;
+        self.bits[index / 64] >> (index % 64) & 1 == 1
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.bits.iter().all(|word| *word == 0)
+    }
+
+    fn fingerprint(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    /// 0.0 for identical masks, 1.0 for disjoint or differently shaped ones.
+    pub fn distance(&self, other: &Self) -> f64 {
+        if (self.width, self.height) != (other.width, other.height) {
+            return 1.0;
+        }
+        let (mut union, mut differ) = (0u32, 0u32);
+        for (a, b) in self.bits.iter().zip(&other.bits) {
+            union += (a | b).count_ones();
+            differ += (a ^ b).count_ones();
+        }
+        if union == 0 { 0.0 } else { f64::from(differ) / f64::from(union) }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Card {
+    /// Client pixels.
+    pub bounds: Rect,
+    pub title: Arc<Title>,
+    mask: Arc<Mask>,
+    fingerprint: u64,
+}
+
+impl Card {
+    pub fn new(bounds: Rect, title: Title, mask: Mask) -> Self {
+        let fingerprint = mask.fingerprint();
+        Self { bounds, title: Arc::new(title), mask: Arc::new(mask), fingerprint }
+    }
+
+    pub fn mask(&self) -> &Mask {
+        &self.mask
+    }
+
+    /// Identity of the title text, stable across frames of the same card.
+    pub fn fingerprint(&self) -> u64 {
+        self.fingerprint
+    }
+
+    pub fn title_distance(&self, other: &Self) -> f64 {
+        if self.fingerprint == other.fingerprint { 0.0 } else { self.mask.distance(&other.mask) }
+    }
+}
+
+impl PartialEq for Card {
+    fn eq(&self, other: &Self) -> bool {
+        self.bounds == other.bounds && self.fingerprint == other.fingerprint && self.title == other.title
+    }
+}
+
+impl Eq for Card {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Offer {
+    pub cards: Vec<Card>,
+}
+
+/// What makes two offers the same: every card's title identity, in order.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OfferKey {
+    pub fingerprints: Vec<u64>,
+}
+
+impl Offer {
+    pub fn key(&self) -> OfferKey {
+        OfferKey { fingerprints: self.cards.iter().map(|c| c.fingerprint()).collect() }
+    }
+}
+
+/// Keeps each previous card whose title only flickered (glow, animation), so the offer key,
+/// the ranking and the badges hold until a real change. A kept card listed in `refresh` (its
+/// title did not resolve) keeps its identity but takes the new crop: the first crop of an
+/// offer can catch the reveal's light sweep, and reading only that image would leave the card
+/// without a badge until the offer closes.
+pub fn stabilize(previous: Option<&Offer>, offer: Offer, refresh: &[u64]) -> Offer {
+    let Some(previous) = previous else { return offer };
+    if previous.cards.len() != offer.cards.len() {
+        return offer;
+    }
+    let cards = previous
+        .cards
+        .iter()
+        .zip(offer.cards)
+        .map(|(old, new)| {
+            if old.bounds != new.bounds || old.title_distance(&new) >= SAME_TITLE_DISTANCE {
+                new
+            } else if refresh.contains(&old.fingerprint) {
+                Card { title: new.title, ..old.clone() }
+            } else {
+                old.clone()
+            }
+        })
+        .collect();
+    Offer { cards }
+}

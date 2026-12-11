@@ -1,0 +1,102 @@
+//! What the overlay draws, decided in Rust and sent whole to the web UI, which only lays it
+//! out. Positions are in design pixels: the client area scaled to 1920 wide.
+
+mod badge;
+mod footer;
+mod panel;
+#[cfg(test)]
+mod tests;
+mod tile;
+
+pub use badge::BadgeView;
+pub use footer::{Boots, BootsLine, Choice, DefenseChipView, DefenseRow, Footer};
+pub use panel::{Body, BuildCard, Hero, Labeled, SwapRow, Track};
+use riemann_vision::{Rect, Size};
+use serde::{Deserialize, Serialize};
+pub use tile::{Step, Tile};
+
+use crate::analysis::Analysis;
+
+pub const DESIGN_WIDTH: f64 = 1920.0;
+
+/// A point on the design stage, the 1920-wide canvas the pages lay out.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DesignPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl DesignPoint {
+    /// The client pixel `(dx, dy)` of a client of `client` size.
+    pub fn of(dx: i32, dy: i32, client: Size) -> Self {
+        let scale = DESIGN_WIDTH / f64::from(client.width.max(1));
+        Self { x: f64::from(dx) * scale, y: f64::from(dy) * scale }
+    }
+
+    /// A finite point on the stage, or `None` for one the stage cannot hold.
+    pub fn on_stage(self) -> Option<Self> {
+        let clamp = |v: f64| v.is_finite().then(|| v.clamp(0.0, DESIGN_WIDTH));
+        Some(Self { x: clamp(self.x)?, y: clamp(self.y)? })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DesignRect {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
+impl DesignRect {
+    pub fn contains(self, point: DesignPoint) -> bool {
+        (self.left..self.right).contains(&point.x) && (self.top..self.bottom).contains(&point.y)
+    }
+
+    /// A client-pixel rectangle on a client of `client` size.
+    pub fn of(rect: Rect, client: Size) -> Self {
+        let scale = DESIGN_WIDTH / f64::from(client.width.max(1));
+        let at = |v: i32| f64::from(v) * scale;
+        Self { left: at(rect.left), top: at(rect.top), right: at(rect.right), bottom: at(rect.bottom) }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PanelView {
+    pub bar: String,
+    pub minimized: bool,
+    /// The player picked a Core build: a button returns to the picker.
+    pub switch_build: Option<String>,
+    /// Absent while minimized.
+    pub body: Option<Body>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+pub struct View {
+    pub badges: Vec<BadgeView>,
+    pub panel: Option<PanelView>,
+}
+
+impl View {
+    pub fn is_empty(&self) -> bool {
+        self.badges.is_empty() && self.panel.is_none()
+    }
+}
+
+/// `cards`: the offered cards' client rectangles, left to right. Written in the analysis'
+/// language, so a view never mixes two.
+pub fn compose(analysis: &Analysis, cards: &[Rect], client: Size, minimized: bool) -> View {
+    let locale = analysis.locale;
+    let design: Vec<DesignRect> = cards.iter().map(|card| DesignRect::of(*card, client)).collect();
+    let badges = analysis.offered.as_ref().map(|offered| badge::badges(offered, &design, locale)).unwrap_or_default();
+    let panel = analysis.items.as_ref().map(|items| PanelView {
+        bar: locale.t("ui.build_bar").to_owned(),
+        minimized,
+        switch_build: (!minimized && items.selected_build.is_some()).then(|| {
+            let key = if items.path.iter().any(|item| item.owned) { "ui.release_build" } else { "ui.switch_build" };
+            locale.t(key).to_owned()
+        }),
+        body: (!minimized).then(|| panel::body(items, locale)),
+    });
+    View { badges, panel }
+}

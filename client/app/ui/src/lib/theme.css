@@ -1,0 +1,75 @@
+/* The overlay's palette (designed at 1920 px wide). */
+:root {
+  --panel-bg: #010a13;
+  --panel-edge: #22272e;
+  --panel-text: #f0e6d2;
+  --card-fill: #0f1e2b;
+  --hairline: #1e2328;
+  --icon-empty: #1e2328;
+  --gold: #c8aa6e;
+  --gold-hi: #f2d893;
+  --silver: #5b5a56;
+  --muted: #a09b8c;
+  --teal: #0ac8b9;
+  --down: #e8875b;
+  --tear-fill: #2b7fc4;
+  --tear-text: #5ab8f0;
+  --bar-track: #1c232c;
+  --bar-fill: #6c7480;
+  --zero: #6e6a60;
+
+  --window-bg: #14181f;
+  --window-fg: #e6e1d6;
+  --window-muted: #9aa3ad;
+
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.tone-up {
+  color: var(--teal);
+}
+.tone-down {
+  color: var(--down);
+}
+.tone-zero {
+  color: var(--zero);
+}
+.tone-tie {
+  color: var(--tear-text);
+}
+.tone-muted {
+  color: var(--muted);
+}
+.tone-plain {
+  color: var(--panel-text);
+}
+.tone-gold {
+  color: var(--gold);
+}
+.tone-bright {
+  color: var(--gold-hi);
+}
+.tone-silver {
+  color: var(--silver);
+}
+
+.fit {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}

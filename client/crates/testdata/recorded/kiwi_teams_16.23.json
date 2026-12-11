@@ -1,0 +1,357 @@
+{
+ "gameData": {
+  "gameMode": "KIWI",
+  "gameTime": 746.8506469726562,
+  "mapName": "Map12",
+  "mapNumber": 12
+ },
+ "activePlayer": {
+  "riotId": "Fixture player#TEST",
+  "currentGold": 350.54736328125,
+  "championStats": {
+   "armor": 134.6925048828125,
+   "magicResist": 138.19325256347656,
+   "maxHealth": 3610.26708984375,
+   "critChance": 0.0
+  }
+ },
+ "allPlayers": [
+  {
+   "riotId": "Player 1#TEST",
+   "rawChampionName": "game_character_displayname_Akali",
+   "team": "ORDER",
+   "isDead": true,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 1058,
+     "slot": 0
+    },
+    {
+     "itemID": 3146,
+     "slot": 1
+    },
+    {
+     "itemID": 4645,
+     "slot": 2
+    },
+    {
+     "itemID": 1058,
+     "slot": 3
+    },
+    {
+     "itemID": 3020,
+     "slot": 5
+    }
+   ]
+  },
+  {
+   "riotId": "Player 2#TEST",
+   "rawChampionName": "game_character_displayname_Karthus",
+   "team": "ORDER",
+   "isDead": false,
+   "level": 16,
+   "items": [
+    {
+     "itemID": 2503,
+     "slot": 0
+    },
+    {
+     "itemID": 3040,
+     "slot": 1
+    },
+    {
+     "itemID": 4645,
+     "slot": 2
+    },
+    {
+     "itemID": 1052,
+     "slot": 3
+    },
+    {
+     "itemID": 1027,
+     "slot": 4
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 3#TEST",
+   "rawChampionName": "game_character_displayname_Jax",
+   "team": "ORDER",
+   "isDead": false,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 2510,
+     "slot": 0
+    },
+    {
+     "itemID": 3161,
+     "slot": 1
+    },
+    {
+     "itemID": 3053,
+     "slot": 2
+    },
+    {
+     "itemID": 3047,
+     "slot": 3
+    },
+    {
+     "itemID": 1029,
+     "slot": 4
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 4#TEST",
+   "rawChampionName": "game_character_displayname_Jinx",
+   "team": "ORDER",
+   "isDead": false,
+   "level": 16,
+   "items": [
+    {
+     "itemID": 3006,
+     "slot": 0
+    },
+    {
+     "itemID": 1036,
+     "slot": 1
+    },
+    {
+     "itemID": 3031,
+     "slot": 3
+    },
+    {
+     "itemID": 3094,
+     "slot": 4
+    },
+    {
+     "itemID": 3032,
+     "slot": 5
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Fixture player#TEST",
+   "rawChampionName": "game_character_displayname_LeeSin",
+   "team": "ORDER",
+   "isDead": false,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 3177,
+     "slot": 0
+    },
+    {
+     "itemID": 1001,
+     "slot": 1
+    },
+    {
+     "itemID": 6692,
+     "slot": 2
+    },
+    {
+     "itemID": 6610,
+     "slot": 3
+    },
+    {
+     "itemID": 3156,
+     "slot": 4
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 6#TEST",
+   "rawChampionName": "game_character_displayname_Caitlyn",
+   "team": "CHAOS",
+   "isDead": false,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 6676,
+     "slot": 0
+    },
+    {
+     "itemID": 3008,
+     "slot": 1
+    },
+    {
+     "itemID": 2031,
+     "slot": 2
+    },
+    {
+     "itemID": 6699,
+     "slot": 3
+    },
+    {
+     "itemID": 3031,
+     "slot": 4
+    },
+    {
+     "itemID": 2020,
+     "slot": 5
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 7#TEST",
+   "rawChampionName": "game_character_displayname_Jayce",
+   "team": "CHAOS",
+   "isDead": false,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 6699,
+     "slot": 0
+    },
+    {
+     "itemID": 3158,
+     "slot": 1
+    },
+    {
+     "itemID": 6676,
+     "slot": 2
+    },
+    {
+     "itemID": 1037,
+     "slot": 3
+    },
+    {
+     "itemID": 126697,
+     "slot": 4
+    },
+    {
+     "itemID": 3133,
+     "slot": 5
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 8#TEST",
+   "rawChampionName": "game_character_displayname_Ziggs",
+   "team": "CHAOS",
+   "isDead": true,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 2031,
+     "slot": 0
+    },
+    {
+     "itemID": 2503,
+     "slot": 1
+    },
+    {
+     "itemID": 3020,
+     "slot": 2
+    },
+    {
+     "itemID": 4645,
+     "slot": 3
+    },
+    {
+     "itemID": 1058,
+     "slot": 4
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 9#TEST",
+   "rawChampionName": "game_character_displayname_Gangplank",
+   "team": "CHAOS",
+   "isDead": true,
+   "level": 16,
+   "items": [
+    {
+     "itemID": 3508,
+     "slot": 0
+    },
+    {
+     "itemID": 6676,
+     "slot": 1
+    },
+    {
+     "itemID": 3031,
+     "slot": 2
+    },
+    {
+     "itemID": 3035,
+     "slot": 3
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  },
+  {
+   "riotId": "Player 10#TEST",
+   "rawChampionName": "game_character_displayname_Thresh",
+   "team": "CHAOS",
+   "isDead": false,
+   "level": 15,
+   "items": [
+    {
+     "itemID": 3084,
+     "slot": 0
+    },
+    {
+     "itemID": 3047,
+     "slot": 1
+    },
+    {
+     "itemID": 3083,
+     "slot": 2
+    },
+    {
+     "itemID": 1057,
+     "slot": 3
+    },
+    {
+     "itemID": 1031,
+     "slot": 4
+    },
+    {
+     "itemID": 1028,
+     "slot": 5
+    },
+    {
+     "itemID": 220013,
+     "slot": 6
+    }
+   ]
+  }
+ ],
+ "events": {
+  "Events": []
+ }
+}

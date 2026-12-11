@@ -1,0 +1,413 @@
+{
+  "bar": "Build",
+  "body": {
+    "builds": [
+      {
+        "ids": [
+          "rod_of_ages",
+          "archangel_s_staff",
+          "actualizer"
+        ],
+        "items": [
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+            "id": "rod_of_ages",
+            "ledger": null,
+            "letter": "B",
+            "name": "Bastão das Eras",
+            "ring": "gold",
+            "step": null
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+            "id": "archangel_s_staff",
+            "ledger": null,
+            "letter": "C",
+            "name": "Cajado do Arcanjo",
+            "ring": null,
+            "step": "future"
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+            "id": "actualizer",
+            "ledger": null,
+            "letter": "C",
+            "name": "Concretizador",
+            "ring": null,
+            "step": "future"
+          }
+        ],
+        "name": "Bastão das Eras",
+        "starters": [
+          {
+            "coin": true,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+            "id": "tear_of_the_goddess",
+            "ledger": null,
+            "letter": "L",
+            "name": "Lágrima da Deusa",
+            "ring": null,
+            "step": null
+          }
+        ],
+        "tag": [
+          "mais jogada · +0,21",
+          "gold"
+        ]
+      },
+      {
+        "ids": [
+          "archangel_s_staff",
+          "rod_of_ages",
+          "actualizer"
+        ],
+        "items": [
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+            "id": "archangel_s_staff",
+            "ledger": null,
+            "letter": "C",
+            "name": "Cajado do Arcanjo",
+            "ring": "silver",
+            "step": null
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+            "id": "rod_of_ages",
+            "ledger": null,
+            "letter": "B",
+            "name": "Bastão das Eras",
+            "ring": null,
+            "step": "future"
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+            "id": "actualizer",
+            "ledger": null,
+            "letter": "C",
+            "name": "Concretizador",
+            "ring": null,
+            "step": "future"
+          }
+        ],
+        "name": "Cajado do Arcanjo",
+        "starters": [
+          {
+            "coin": true,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+            "id": "tear_of_the_goddess",
+            "ledger": null,
+            "letter": "L",
+            "name": "Lágrima da Deusa",
+            "ring": null,
+            "step": null
+          }
+        ],
+        "tag": [
+          "alternativa · −0,46",
+          "muted"
+        ]
+      },
+      {
+        "ids": [
+          "zhonya_s_hourglass",
+          "rod_of_ages",
+          "archangel_s_staff"
+        ],
+        "items": [
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
+            "id": "zhonya_s_hourglass",
+            "ledger": null,
+            "letter": "A",
+            "name": "Ampulheta de Zhonya",
+            "ring": "silver",
+            "step": null
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+            "id": "rod_of_ages",
+            "ledger": null,
+            "letter": "B",
+            "name": "Bastão das Eras",
+            "ring": null,
+            "step": "future"
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+            "id": "archangel_s_staff",
+            "ledger": null,
+            "letter": "C",
+            "name": "Cajado do Arcanjo",
+            "ring": null,
+            "step": "future"
+          }
+        ],
+        "name": "Ampulheta de Zhonya",
+        "starters": [
+          {
+            "coin": true,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+            "id": "tear_of_the_goddess",
+            "ledger": null,
+            "letter": "L",
+            "name": "Lágrima da Deusa",
+            "ring": null,
+            "step": null
+          }
+        ],
+        "tag": [
+          "Build Riemann · −0,08",
+          "muted"
+        ]
+      }
+    ],
+    "footer": {
+      "boots": {
+        "kind": "named",
+        "label": "botas",
+        "tile": {
+          "coin": false,
+          "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3020_class_t2_sorcerersshoes.png",
+          "id": "sorcerer_s_shoes",
+          "ledger": [
+            "Sorcerer's Shoes",
+            {
+              "score": "+9,8%",
+              "sections": [
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+                      "letter": "B",
+                      "text": "Com Bastão das Eras",
+                      "tone": "up",
+                      "value": "+9,8%"
+                    }
+                  ],
+                  "title": "Poder",
+                  "total": "+9,8%"
+                },
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Margem sobre o 2º (Passos de Mercúrio)",
+                      "tone": "down",
+                      "value": "−3,5%"
+                    }
+                  ],
+                  "title": "Confiança",
+                  "total": ""
+                },
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Win rate · 1.663 jogos",
+                      "tone": "zero",
+                      "value": "0,00"
+                    },
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "0,0 pp · IC90 −0,07 a +0,07 · prior 0,00",
+                      "tone": "muted",
+                      "value": ""
+                    }
+                  ],
+                  "title": "Estatística",
+                  "total": "0,00"
+                },
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Sem avisos",
+                      "tone": "muted",
+                      "value": ""
+                    }
+                  ],
+                  "title": "Contexto (não muda o score)",
+                  "total": ""
+                }
+              ]
+            }
+          ],
+          "letter": "S",
+          "name": "Sorcerer's Shoes",
+          "ring": null,
+          "step": null
+        }
+      },
+      "choices": [],
+      "defense": {
+        "chips": [
+          {
+            "best": false,
+            "ratio": "1,0×",
+            "tile": {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1029_base_t1_clotharmor.png",
+              "id": "cloth_armor",
+              "ledger": null,
+              "letter": "A",
+              "name": "Armadura",
+              "ring": null,
+              "step": null
+            }
+          },
+          {
+            "best": true,
+            "ratio": "1,1×",
+            "tile": {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1033_base_t1_magicmantle.png",
+              "id": "null_magic_mantle",
+              "ledger": null,
+              "letter": "R",
+              "name": "RM",
+              "ring": "gold",
+              "step": null
+            }
+          },
+          {
+            "best": false,
+            "ratio": "1,0×",
+            "tile": {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1028_base_t1_rubycrystal.png",
+              "id": "ruby_crystal",
+              "ledger": null,
+              "letter": "V",
+              "name": "Vida",
+              "ring": null,
+              "step": null
+            }
+          }
+        ],
+        "label": "Defesa",
+        "ledger": [
+          "Defesa · RM > Vida (1,1×)",
+          {
+            "score": "",
+            "sections": [
+              {
+                "lines": [
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "Físico",
+                    "tone": "plain",
+                    "value": "50%"
+                  },
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "Mágico",
+                    "tone": "plain",
+                    "value": "50%"
+                  }
+                ],
+                "title": "Dano inimigo",
+                "total": ""
+              },
+              {
+                "lines": [
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "Armadura",
+                    "tone": "plain",
+                    "value": "134,7 → 57,5"
+                  },
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "RM",
+                    "tone": "plain",
+                    "value": "138,2 → 44,5"
+                  }
+                ],
+                "title": "Resistência efetiva",
+                "total": ""
+              },
+              {
+                "lines": [
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "Vida",
+                    "tone": "plain",
+                    "value": "1,00×"
+                  },
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "Armadura",
+                    "tone": "plain",
+                    "value": "0,99×"
+                  },
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "RM",
+                    "tone": "up",
+                    "value": "1,09×"
+                  }
+                ],
+                "title": "Valor por ouro (Vida = 1)",
+                "total": ""
+              },
+              {
+                "lines": [
+                  {
+                    "code": "",
+                    "icon_url": null,
+                    "letter": "",
+                    "text": "Zed",
+                    "tone": "plain",
+                    "value": "18 Letalidade"
+                  }
+                ],
+                "title": "Penetração",
+                "total": ""
+              }
+            ]
+          }
+        ]
+      },
+      "or_label": "ou"
+    },
+    "heading": "Escolha a build pelo 1º item",
+    "hint": "clique para abrir",
+    "layout": "picker",
+    "required": null
+  },
+  "minimized": false,
+  "switch_build": null
+}

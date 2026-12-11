@@ -1,0 +1,221 @@
+//! One analysis: from the engine's snapshot of the match and screen (`Work`) to everything the
+//! overlay shows (`Analysis`), through the backend and the title reader. Runs on a worker
+//! thread; `Current::check` stops it as soon as the engine has moved on.
+
+mod catalog;
+mod defense;
+mod items;
+mod offer;
+mod rows;
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
+
+pub use catalog::Catalog;
+pub use defense::{DefenseChip, DefenseSummary};
+pub use items::CORE_ITEMS;
+pub use items::{BuildOption, Items, LastItems, SellSwap};
+pub use offer::{BackendFailure, Badge, CardTitle, OfferStatus, Offered};
+pub use rows::{ItemRow, Ledger, Stats, TEAR_ID};
+
+use crate::{
+    api::{AugmentBindings, Context},
+    game::{Match, MatchError},
+    i18n::Locale,
+    rules::DisplayState,
+    source::{Backend, SourceError, TitleReader},
+};
+
+/// A card of the offer on screen, with what is already known of its title.
+#[derive(Debug, Clone, PartialEq)]
+pub enum WorkCard {
+    /// Resolved by an earlier analysis of the same card: `(id, name)`, not read again.
+    Known(String, String),
+    /// The title the player typed, used instead of the image.
+    Corrected(String),
+    Unread(Arc<riemann_vision::Title>),
+    /// A text the backend refused for good: not asked again until it or the catalog changes.
+    Refused(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkOffer {
+    pub cards: Vec<WorkCard>,
+}
+
+/// Everything an analysis depends on, copied out of the engine.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Work {
+    pub revision: u64,
+    pub game: Match,
+    pub offer: Option<WorkOffer>,
+    /// The player's language, for every text the client writes.
+    pub locale: Locale,
+    /// The language of the titles on screen, for resolving what OCR read.
+    pub reading: Locale,
+    pub chosen: Vec<String>,
+    pub binding: Option<AugmentBindings>,
+    pub display: DisplayState,
+    pub selected_core_build: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Analysis {
+    pub revision: u64,
+    pub catalog: Arc<crate::api::LiveMapping>,
+    /// The language its texts were written in: the view writes the rest in the same one.
+    pub locale: Locale,
+    pub offered: Option<Offered>,
+    pub items: Option<Items>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AnalysisError {
+    #[error(transparent)]
+    Source(#[from] SourceError),
+    #[error(transparent)]
+    Match(#[from] MatchError),
+    #[error("the backend answered for another catalog snapshot")]
+    SnapshotChanged,
+    #[error("superseded by a newer state")]
+    Stale,
+}
+
+/// What an analysis runs against. Cheap to clone into the worker thread.
+#[derive(Clone)]
+pub struct Analyzer {
+    pub backend: Arc<dyn Backend>,
+    pub reader: Arc<dyn TitleReader>,
+    pub catalog: Arc<Catalog>,
+    pub last_items: Arc<LastItems>,
+    /// The engine's revision; a different value means this work is stale.
+    pub revision: Arc<AtomicU64>,
+}
+
+impl std::fmt::Debug for Analyzer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Analyzer").field("revision", &self.revision).finish_non_exhaustive()
+    }
+}
+
+/// Whether the work is still the engine's latest.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Current<'a> {
+    revision: &'a AtomicU64,
+    wanted: u64,
+}
+
+impl Current<'_> {
+    pub(crate) fn check(self) -> Result<(), AnalysisError> {
+        if self.revision.load(Ordering::Acquire) == self.wanted { Ok(()) } else { Err(AnalysisError::Stale) }
+    }
+}
+
+/// Starts `job` on a named thread of `scope`, which ends with it. An analysis starts a few
+/// (one per card to read, the Build panel's pools) and the engine runs at most two analyses at
+/// once. A system that refuses a thread fails the analysis, which is asked again, not the app.
+fn spawn<'scope, T: Send + 'scope>(
+    scope: &'scope std::thread::Scope<'scope, '_>,
+    name: &str,
+    job: impl FnOnce() -> T + Send + 'scope,
+) -> Result<std::thread::ScopedJoinHandle<'scope, T>, AnalysisError> {
+    std::thread::Builder::new()
+        .name(format!("analysis {name}"))
+        .spawn_scoped(scope, job)
+        .map_err(|error| AnalysisError::Source(SourceError::Unavailable(format!("analysis thread: {error}"))))
+}
+
+/// A scoped job's result; a panic in it is a bug and continues as the caller's panic.
+fn join<T>(job: std::thread::ScopedJoinHandle<'_, T>) -> T {
+    job.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) fn same_snapshot(expected: &str, got: &str) -> Result<(), AnalysisError> {
+    if expected == got { Ok(()) } else { Err(AnalysisError::SnapshotChanged) }
+}
+
+impl Analyzer {
+    pub fn run(&self, work: &Work) -> Result<Analysis, AnalysisError> {
+        let mapping = self.catalog.current(self.backend.as_ref(), work.game.mode)?;
+        let result = self.analyze(work, &mapping);
+        if matches!(result, Err(AnalysisError::SnapshotChanged)) {
+            self.catalog.forget_if_cached(&mapping);
+        }
+        result
+    }
+
+    fn synced_since(&self, mapping: &crate::api::LiveMapping) -> bool {
+        let health = self.backend.health().ok().and_then(|h| h.snapshot_id);
+        health.is_some_and(|snapshot| !snapshot.is_empty() && snapshot != mapping.snapshot_id)
+    }
+
+    fn analyze(&self, work: &Work, mapping: &Arc<crate::api::LiveMapping>) -> Result<Analysis, AnalysisError> {
+        let current = Current { revision: &self.revision, wanted: work.revision };
+        current.check()?;
+        let context = match request_context(work, mapping) {
+            // The backend may have synced the patch since this catalog was downloaded: a changed
+            // snapshot, so the engine resolves the cards again and the next try downloads the
+            // new catalog. Nothing else asks the backend while this fails.
+            Err(MatchError::CatalogMissing) if self.synced_since(mapping) => {
+                return Err(AnalysisError::SnapshotChanged);
+            }
+            context => context?,
+        };
+        let rows = rows::RowMaker::new(mapping, work.locale);
+        let backend = self.backend.as_ref();
+        let reader = self.reader.as_ref();
+        let wants_items = work.display != DisplayState::Hidden;
+        let item_context = wants_items.then(|| items::item_context(work, &context, mapping));
+        let rank_offer =
+            || work.offer.as_ref().map(|offer| offer::augments(offer, work, &context, &rows, backend, reader, current));
+        let build_panel = || {
+            item_context
+                .as_ref()
+                .map(|item_context| self.last_items.sections(work, item_context, mapping, &rows, backend, current))
+        };
+        // Ranking the cards and the Build panel are independent requests: in parallel, the
+        // slower of the two sets the latency instead of their sum.
+        let (offered, items) = if work.offer.is_some() && wants_items {
+            std::thread::scope(|scope| {
+                let offered = spawn(scope, "offer", rank_offer);
+                let items = build_panel();
+                (offered.map_or_else(|error| Some(Err(error)), join), items)
+            })
+        } else {
+            (rank_offer(), build_panel())
+        };
+        let offered = offered.transpose()?;
+        let items = items.transpose()?;
+        current.check()?;
+        Ok(Analysis { revision: work.revision, catalog: Arc::clone(mapping), locale: work.locale, offered, items })
+    }
+}
+
+/// The request fields every recommendation shares.
+fn request_context(work: &Work, mapping: &crate::api::LiveMapping) -> Result<Context, MatchError> {
+    let (champion_id, current_items) = work.game.scoring_context(mapping)?;
+    // Without a binding the player set, the backend infers it from the inventory.
+    let augment_bindings = work
+        .chosen
+        .iter()
+        .any(|a| a == "weapon_of_destiny")
+        .then(|| work.binding.clone().unwrap_or(AugmentBindings::Auto));
+    Ok(Context {
+        mode: work.game.mode,
+        champion_id,
+        chosen_augments: work.chosen.clone(),
+        current_items,
+        locale: work.locale.backend().to_owned(),
+        observed_crit_chance: work.game.crit,
+        augment_bindings,
+        enemies: None,
+        allies: None,
+        player_stats: None,
+        current_gold: None,
+    })
+}

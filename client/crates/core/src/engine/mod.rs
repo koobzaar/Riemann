@@ -1,0 +1,398 @@
+//! The overlay's state machine. A pure reducer: the app feeds it what the threads observed
+//! (`Event`) with the time, and executes what it returns (`Effect`). It never blocks, never
+//! does IO, and owns every rule about when to analyze and what to show.
+
+mod command;
+mod event;
+mod game;
+mod output;
+mod screen;
+#[cfg(test)]
+mod tests;
+
+use std::{collections::HashMap, sync::Arc};
+
+use riemann_vision::{Blocked, Offer, Size};
+
+use self::output::Status;
+pub use self::{
+    event::{Capture, Command, Effect, Event, Window},
+    output::{CaptureOrder, CaptureRate, Controls, OfferedCard},
+};
+use crate::{
+    analysis::{Analysis, BackendFailure, Work, WorkCard, WorkOffer},
+    api::{AugmentBindings, LiveMapping},
+    game::{CritUnit, Match},
+    i18n::Locale,
+    rules::{BuyWindow, DisplayState},
+};
+
+/// A match survives a Live Client outage this long.
+const DISCONNECT_GRACE_S: f64 = 10.0;
+/// An analysis that failed is tried again after this.
+const RETRY_S: f64 = 1.0;
+/// A card whose title did not resolve is read again from a newer frame after this.
+const UNREADABLE_RETRY_S: f64 = 0.5;
+/// A panel that turns incomplete (a tooltip over a title) keeps its badges this long.
+const INCOMPLETE_GRACE_S: f64 = 2.0;
+/// A failed grab keeps what is shown while the last good frame is this recent.
+const SAMPLE_MAX_AGE_S: f64 = 0.75;
+/// While something is shown, the backend is asked this often whether its catalog changed.
+const HEALTH_EVERY_S: f64 = 1.0;
+/// A new reading this far behind the last one is a new match.
+const CLOCK_REWIND_S: f64 = 5.0;
+const MAX_CHOSEN: usize = 4;
+/// A new state starts its analysis while a stale one still waits on the network, instead of
+/// queueing behind it; the stale one stops at its next check.
+const MAX_IN_FLIGHT: usize = 2;
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+enum FirstLegendary {
+    #[default]
+    Unseen,
+    Known(String),
+    /// First seen together with others: the purchase order is unknown.
+    Unknown,
+}
+
+#[derive(Debug, Default)]
+struct Screen {
+    client: Option<Size>,
+    offer: Option<Offer>,
+    blocked: Option<Blocked>,
+    incomplete_since: Option<f64>,
+    seen_at: Option<f64>,
+    /// Card titles by fingerprint: resolved ones are not read again.
+    titles: HashMap<u64, (String, String)>,
+    corrections: HashMap<u64, String>,
+    /// What was last read or typed on a card left without a title, for the player to correct.
+    read: HashMap<u64, String>,
+    /// Texts the backend refused for good, by card: asked again only once they or the catalog
+    /// change.
+    refused: HashMap<u64, String>,
+    unreadable: Vec<u64>,
+}
+
+#[derive(Debug, Default)]
+struct Session {
+    game: Option<Match>,
+    first_legendary: FirstLegendary,
+    chosen: Vec<String>,
+    binding: Option<AugmentBindings>,
+    selected_core_build: Option<Vec<String>>,
+    buy_window: BuyWindow,
+    auto_open: Option<bool>,
+    minimized: bool,
+    opening_done: bool,
+    display: DisplayState,
+    screen: Screen,
+    submitted: Option<u64>,
+    retry_at: Option<f64>,
+    shown: Option<Box<Analysis>>,
+}
+
+#[derive(Debug)]
+pub struct Engine {
+    locale: Locale,
+    crit_unit: Option<CritUnit>,
+    confirm_mayhem: bool,
+    overlay: bool,
+    window: Option<Window>,
+    disconnected_at: Option<f64>,
+    catalog: Option<Arc<LiveMapping>>,
+    /// The snapshot a health check answered after the catalog was dropped: its download is on
+    /// the way, so the same answer does not drop it again.
+    awaited: Option<String>,
+    revision: u64,
+    /// Revisions being analyzed.
+    in_flight: Vec<u64>,
+    forget_catalog: bool,
+    health: (bool, f64),
+    status: Status,
+    session: Session,
+    /// Counts changes to `session.shown`, across matches: part of the view's key.
+    shown_changes: u64,
+    /// Counts the matches: a grab ordered in an earlier one is not read.
+    matches: u64,
+    /// Counts backend changes: a health answer from an earlier backend is not read.
+    backends: u64,
+    sent: output::Sent,
+}
+
+impl Engine {
+    /// `crit_unit`: how the game source reports crit chance (`None`: unknown, not sent).
+    /// `overlay`: the player's saved switch, in force before the first event.
+    pub fn new(locale: Locale, crit_unit: Option<CritUnit>, overlay: bool) -> Self {
+        Self {
+            locale,
+            crit_unit,
+            confirm_mayhem: false,
+            overlay,
+            window: None,
+            disconnected_at: None,
+            catalog: None,
+            awaited: None,
+            revision: 0,
+            in_flight: Vec::with_capacity(MAX_IN_FLIGHT),
+            forget_catalog: false,
+            health: (false, f64::NEG_INFINITY),
+            status: Status::WaitingMatch,
+            session: Session::default(),
+            shown_changes: 0,
+            matches: 0,
+            backends: 0,
+            sent: output::Sent::default(),
+        }
+    }
+
+    /// The analysis worker compares this with the work it runs and stops when it moved on.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn handle(&mut self, event: Event, now: f64) -> Vec<Effect> {
+        match event {
+            Event::Window(window) => self.on_window(window),
+            Event::Game(read) => self.on_game(read, now),
+            Event::Capture(game, capture) => self.on_capture(game, capture, now),
+            Event::Analyzed(revision, result) => self.on_analyzed(revision, result, now),
+            Event::Health(asked, snapshot) => self.on_health(asked, snapshot),
+            Event::Command(command) => self.on_command(command),
+            Event::ReaderReady => self.on_reader_ready(),
+            Event::Tick => {}
+        }
+        let mut effects = Vec::new();
+        self.step(now, &mut effects);
+        self.sent.diff(self.outputs(), &mut effects);
+        effects
+    }
+
+    /// The language of the titles on screen.
+    fn reading(&self) -> Locale {
+        self.window.and_then(|w| w.language).unwrap_or(self.locale)
+    }
+
+    fn focused(&self) -> bool {
+        self.window.is_some_and(|w| w.focused) && self.disconnected_at.is_none() && self.overlay
+    }
+
+    /// A new state: running work is stale. `hide` also drops what is shown.
+    fn invalidate(&mut self, hide: bool) {
+        self.revision += 1;
+        if hide {
+            self.show(None);
+        }
+    }
+
+    fn show(&mut self, analysis: Option<Box<Analysis>>) {
+        self.session.shown = analysis;
+        self.shown_changes += 1;
+    }
+
+    /// The backend's catalog changed: the next analysis downloads it, and the titles resolved
+    /// with the old one are resolved again (an id may have moved).
+    fn drop_catalog(&mut self) {
+        self.catalog = None;
+        self.forget_catalog = true;
+        self.session.screen.forget_titles();
+        self.invalidate(false);
+    }
+
+    /// A new match: the first analysis brings its catalog, from the analyzer's cache when one
+    /// was downloaded before.
+    fn reset(&mut self) {
+        self.session = Session::default();
+        self.matches += 1;
+        self.catalog = None;
+        self.awaited = None;
+        self.shown_changes += 1;
+        self.confirm_mayhem = false;
+        self.invalidate(true);
+    }
+
+    fn on_window(&mut self, window: Option<Window>) {
+        let reading = self.reading();
+        if window.map(|w| w.id) != self.window.map(|w| w.id) {
+            self.reset();
+        }
+        self.window = window;
+        if self.reading() != reading {
+            self.invalidate(false);
+        }
+    }
+
+    /// Titles that failed while the reader loaded, or with the last language's, read again now.
+    fn on_reader_ready(&mut self) {
+        if !self.session.screen.unreadable.is_empty() {
+            self.invalidate(false);
+        }
+    }
+
+    /// A backend that answers with another snapshot than the catalog in use re-synced.
+    /// What is shown keeps its catalog until the new one arrives: the comparison is with the
+    /// catalog in use, else the one on its way.
+    fn on_health(&mut self, asked: u64, snapshot: Option<String>) {
+        self.health.0 = false;
+        if asked != self.backends {
+            return;
+        }
+        let Some(answered) = snapshot.filter(|s| !s.is_empty()) else { return };
+        let in_use = self.catalog.as_ref().map(|c| c.snapshot_id.as_str()).or(self.awaited.as_deref());
+        match in_use {
+            Some(in_use) if in_use != answered => self.drop_catalog(),
+            Some(_) => return,
+            // Dropped already (another backend, a snapshot that changed mid-analysis): the
+            // analysis queued then brings it.
+            None => {}
+        }
+        self.awaited = Some(answered);
+    }
+
+    fn on_analyzed(&mut self, revision: u64, result: Result<Box<Analysis>, crate::analysis::AnalysisError>, now: f64) {
+        use crate::analysis::AnalysisError as E;
+        self.in_flight.retain(|r| *r != revision);
+        if revision != self.revision || !self.focused() || self.session.screen.client.is_none() {
+            return;
+        }
+        // Capture stalled: the screen may have changed since this analysis started.
+        if self.session.screen.seen_at.is_none_or(|at| now - at > SAMPLE_MAX_AGE_S) {
+            self.session.retry_at = Some(now + RETRY_S);
+            return;
+        }
+        let analysis = match result {
+            Ok(analysis) => analysis,
+            Err(E::Stale) => return,
+            Err(E::Match(error)) => return self.failed(Status::Match(error), now),
+            Err(E::SnapshotChanged) => {
+                self.catalog = None;
+                self.session.screen.forget_titles();
+                return self.failed(Status::BackendUnavailable, now);
+            }
+            Err(E::Source(error)) => {
+                self.status = Status::BackendUnavailable;
+                // A broken answer would break again: the next state asks.
+                if BackendFailure::of(&error) == BackendFailure::Retry {
+                    self.session.retry_at = Some(now + RETRY_S);
+                }
+                return;
+            }
+        };
+        let first_catalog = self.catalog.is_none();
+        self.catalog = Some(Arc::clone(&analysis.catalog));
+        self.awaited = None;
+        // The match's first reading came before any catalog: its Legendaries are known now.
+        if first_catalog && self.learn_first_legendary() {
+            self.invalidate(false);
+        }
+        self.screen_learns(&analysis, now);
+        self.items_learn(&analysis);
+        self.status = match &analysis.offered {
+            Some(offered) if offered.backend.is_some() => {
+                if offered.backend == Some(BackendFailure::Retry) {
+                    let due = now + RETRY_S;
+                    self.session.retry_at = Some(self.session.retry_at.map_or(due, |at| at.min(due)));
+                }
+                Status::BackendUnavailable
+            }
+            Some(offered) => Status::Offer(offered.status),
+            None => Status::Recommendations,
+        };
+        if analysis.offered.is_some() || analysis.items.is_some() {
+            self.show(Some(analysis));
+        }
+    }
+
+    fn failed(&mut self, status: Status, now: f64) {
+        self.status = status;
+        self.session.retry_at = Some(now + RETRY_S);
+    }
+
+    /// Close Mayhem's opening picker after a purchase or an unpinned shop ranking.
+    fn items_learn(&mut self, analysis: &Analysis) {
+        let Some(items) = &analysis.items else { return };
+        let session = &mut self.session;
+        let mayhem = session.game.as_ref().is_some_and(|g| g.mode == crate::api::GameMode::AramMayhem);
+        if !session.opening_done
+            && mayhem
+            && items.display == DisplayState::Shop
+            && items.builds.is_empty()
+            && (items.selected_build.is_none() || items.path.iter().any(|item| item.owned))
+        {
+            session.opening_done = true;
+            self.refresh_display(false);
+        }
+        let session = &mut self.session;
+        if items.selected_build.is_none() {
+            session.selected_core_build = None;
+        }
+    }
+
+    fn step(&mut self, now: f64, effects: &mut Vec<Effect>) {
+        if self.disconnected_at.is_some_and(|at| now - at >= DISCONNECT_GRACE_S) {
+            self.apply_match(None);
+        }
+        if !self.focused() || self.session.game.is_none() {
+            self.clear_screen();
+        }
+        let (pending, last) = self.health;
+        if self.session.shown.is_some() && !pending && now - last >= HEALTH_EVERY_S {
+            self.health = (true, now);
+            effects.push(Effect::CheckHealth(self.backends));
+        }
+        if std::mem::take(&mut self.forget_catalog) {
+            effects.push(Effect::ForgetCatalog);
+        }
+        if let Some(work) = self.due_work(now) {
+            self.in_flight.push(self.revision);
+            self.session.submitted = Some(self.revision);
+            self.session.retry_at = None;
+            effects.push(Effect::Analyze(Box::new(work)));
+        }
+    }
+
+    fn due_work(&self, now: f64) -> Option<Work> {
+        let session = &self.session;
+        let game = session.game.as_ref()?;
+        session.screen.client?;
+        let wanted = session.screen.offer.is_some() || session.display != DisplayState::Hidden;
+        let due = session.submitted != Some(self.revision) || session.retry_at.is_some_and(|at| now >= at);
+        let busy = self.in_flight.contains(&self.revision) || self.in_flight.len() >= MAX_IN_FLIGHT;
+        if busy || !self.focused() || !wanted || !due {
+            return None;
+        }
+        let screen = &session.screen;
+        let offer = screen.offer.as_ref().map(|offer| WorkOffer {
+            cards: offer
+                .cards
+                .iter()
+                .map(|card| {
+                    let fingerprint = card.fingerprint();
+                    if let Some((id, name)) = screen.titles.get(&fingerprint) {
+                        WorkCard::Known(id.clone(), name.clone())
+                    } else if let Some(text) = screen.refused.get(&fingerprint) {
+                        WorkCard::Refused(text.clone())
+                    } else if let Some(text) = screen.corrections.get(&fingerprint) {
+                        WorkCard::Corrected(text.clone())
+                    } else {
+                        WorkCard::Unread(Arc::clone(&card.title))
+                    }
+                })
+                .collect(),
+        });
+        Some(Work {
+            revision: self.revision,
+            game: game.clone(),
+            offer,
+            locale: self.locale,
+            reading: self.reading(),
+            chosen: session.chosen.clone(),
+            binding: session.binding.clone(),
+            display: session.display,
+            selected_core_build: session.selected_core_build.clone(),
+        })
+    }
+}
+
+fn locked(item: String) -> AugmentBindings {
+    AugmentBindings::Locked { weapon_of_destiny_item_id: item }
+}

@@ -1,0 +1,912 @@
+{
+  "badges": [
+    {
+      "bar": false,
+      "card": {
+        "bottom": 708.0,
+        "left": 798.0,
+        "right": 1122.0,
+        "top": 180.0
+      },
+      "close_call": "· empate",
+      "fill": null,
+      "first": true,
+      "rank": [
+        "1",
+        "gold"
+      ],
+      "stats": null,
+      "trap": false,
+      "value": [
+        "Fenda Dimensional",
+        "bright"
+      ],
+      "why": []
+    },
+    {
+      "bar": false,
+      "card": {
+        "bottom": 708.0,
+        "left": 1152.0,
+        "right": 1476.0,
+        "top": 180.0
+      },
+      "close_call": null,
+      "fill": null,
+      "first": false,
+      "rank": [
+        "2",
+        "plain"
+      ],
+      "stats": null,
+      "trap": false,
+      "value": [
+        "Manto da Noite Estrelada",
+        "plain"
+      ],
+      "why": []
+    },
+    {
+      "bar": false,
+      "card": {
+        "bottom": 708.0,
+        "left": 444.0,
+        "right": 768.0,
+        "top": 180.0
+      },
+      "close_call": null,
+      "fill": null,
+      "first": false,
+      "rank": [
+        "3",
+        "plain"
+      ],
+      "stats": null,
+      "trap": false,
+      "value": [
+        "Promessa Empírea",
+        "plain"
+      ],
+      "why": []
+    }
+  ],
+  "panel": {
+    "bar": "Build",
+    "body": {
+      "builds": [
+        {
+          "ids": [
+            "rod_of_ages",
+            "archangel_s_staff",
+            "actualizer"
+          ],
+          "items": [
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+              "id": "rod_of_ages",
+              "ledger": null,
+              "letter": "B",
+              "name": "Bastão das Eras",
+              "ring": "gold",
+              "step": null
+            },
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+              "id": "archangel_s_staff",
+              "ledger": null,
+              "letter": "C",
+              "name": "Cajado do Arcanjo",
+              "ring": null,
+              "step": "future"
+            },
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+              "id": "actualizer",
+              "ledger": null,
+              "letter": "C",
+              "name": "Concretizador",
+              "ring": null,
+              "step": "future"
+            }
+          ],
+          "name": "Bastão das Eras",
+          "starters": [
+            {
+              "coin": true,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+              "id": "tear_of_the_goddess",
+              "ledger": null,
+              "letter": "L",
+              "name": "Lágrima da Deusa",
+              "ring": null,
+              "step": null
+            }
+          ],
+          "tag": [
+            "mais jogada · +0,21",
+            "gold"
+          ]
+        },
+        {
+          "ids": [
+            "archangel_s_staff",
+            "rod_of_ages",
+            "actualizer"
+          ],
+          "items": [
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+              "id": "archangel_s_staff",
+              "ledger": null,
+              "letter": "C",
+              "name": "Cajado do Arcanjo",
+              "ring": "silver",
+              "step": null
+            },
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+              "id": "rod_of_ages",
+              "ledger": null,
+              "letter": "B",
+              "name": "Bastão das Eras",
+              "ring": null,
+              "step": "future"
+            },
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+              "id": "actualizer",
+              "ledger": null,
+              "letter": "C",
+              "name": "Concretizador",
+              "ring": null,
+              "step": "future"
+            }
+          ],
+          "name": "Cajado do Arcanjo",
+          "starters": [
+            {
+              "coin": true,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+              "id": "tear_of_the_goddess",
+              "ledger": null,
+              "letter": "L",
+              "name": "Lágrima da Deusa",
+              "ring": null,
+              "step": null
+            }
+          ],
+          "tag": [
+            "alternativa · −0,46",
+            "muted"
+          ]
+        },
+        {
+          "ids": [
+            "zhonya_s_hourglass",
+            "archangel_s_staff",
+            "rod_of_ages"
+          ],
+          "items": [
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
+              "id": "zhonya_s_hourglass",
+              "ledger": null,
+              "letter": "A",
+              "name": "Ampulheta de Zhonya",
+              "ring": "silver",
+              "step": null
+            },
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+              "id": "archangel_s_staff",
+              "ledger": null,
+              "letter": "C",
+              "name": "Cajado do Arcanjo",
+              "ring": null,
+              "step": "future"
+            },
+            {
+              "coin": false,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+              "id": "rod_of_ages",
+              "ledger": null,
+              "letter": "B",
+              "name": "Bastão das Eras",
+              "ring": null,
+              "step": "future"
+            }
+          ],
+          "name": "Ampulheta de Zhonya",
+          "starters": [
+            {
+              "coin": true,
+              "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3070_all_t1_tearofthegoddess.png",
+              "id": "tear_of_the_goddess",
+              "ledger": null,
+              "letter": "L",
+              "name": "Lágrima da Deusa",
+              "ring": null,
+              "step": null
+            }
+          ],
+          "tag": [
+            "Build Riemann · +0,06",
+            "muted"
+          ]
+        }
+      ],
+      "footer": {
+        "boots": {
+          "kind": "named",
+          "label": "botas",
+          "tile": {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3020_class_t2_sorcerersshoes.png",
+            "id": "sorcerer_s_shoes",
+            "ledger": [
+              "Sorcerer's Shoes",
+              {
+                "score": "0,00",
+                "sections": [
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Win rate · 1.663 jogos",
+                        "tone": "zero",
+                        "value": "0,00"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "0,0 pp · IC90 −0,07 a +0,07 · prior 0,00",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Estatística",
+                    "total": "0,00"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Nenhum efeito mecânico nesta partida",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Mecânica",
+                    "total": "0,00"
+                  },
+                  {
+                    "lines": [],
+                    "title": "Total",
+                    "total": "0,00 + 0,00 = 0,00"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Margem sobre o 2º (Passos de Mercúrio)",
+                        "tone": "up",
+                        "value": "+0,01"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Viés possível da amostra",
+                        "tone": "plain",
+                        "value": "±0,08"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Margem menor que o viés: empate técnico",
+                        "tone": "tie",
+                        "value": "≈"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Faixa de sensibilidade do score",
+                        "tone": "plain",
+                        "value": "−0,15 a +0,15"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem fonte secundária",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Confiança",
+                    "total": ""
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem avisos",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Contexto (não muda o score)",
+                    "total": ""
+                  }
+                ]
+              }
+            ],
+            "letter": "S",
+            "name": "Sorcerer's Shoes",
+            "ring": null,
+            "step": null
+          }
+        },
+        "choices": [],
+        "defense": {
+          "chips": [
+            {
+              "best": false,
+              "ratio": "1,0×",
+              "tile": {
+                "coin": false,
+                "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1029_base_t1_clotharmor.png",
+                "id": "cloth_armor",
+                "ledger": null,
+                "letter": "A",
+                "name": "Armadura",
+                "ring": null,
+                "step": null
+              }
+            },
+            {
+              "best": true,
+              "ratio": "1,1×",
+              "tile": {
+                "coin": false,
+                "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1033_base_t1_magicmantle.png",
+                "id": "null_magic_mantle",
+                "ledger": null,
+                "letter": "R",
+                "name": "RM",
+                "ring": "gold",
+                "step": null
+              }
+            },
+            {
+              "best": false,
+              "ratio": "1,0×",
+              "tile": {
+                "coin": false,
+                "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/1028_base_t1_rubycrystal.png",
+                "id": "ruby_crystal",
+                "ledger": null,
+                "letter": "V",
+                "name": "Vida",
+                "ring": null,
+                "step": null
+              }
+            }
+          ],
+          "label": "Defesa",
+          "ledger": [
+            "Defesa · RM > Vida (1,1×)",
+            {
+              "score": "",
+              "sections": [
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Físico",
+                      "tone": "plain",
+                      "value": "50%"
+                    },
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Mágico",
+                      "tone": "plain",
+                      "value": "50%"
+                    }
+                  ],
+                  "title": "Dano inimigo",
+                  "total": ""
+                },
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Armadura",
+                      "tone": "plain",
+                      "value": "57,5"
+                    },
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "RM",
+                      "tone": "plain",
+                      "value": "44,5"
+                    }
+                  ],
+                  "title": "Resistência efetiva",
+                  "total": ""
+                },
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Vida",
+                      "tone": "plain",
+                      "value": "1,00×"
+                    },
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Armadura",
+                      "tone": "plain",
+                      "value": "0,99×"
+                    },
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "RM",
+                      "tone": "up",
+                      "value": "1,09×"
+                    }
+                  ],
+                  "title": "Valor por ouro (Vida = 1)",
+                  "total": ""
+                },
+                {
+                  "lines": [
+                    {
+                      "code": "",
+                      "icon_url": null,
+                      "letter": "",
+                      "text": "Zed",
+                      "tone": "plain",
+                      "value": "18 Letalidade"
+                    }
+                  ],
+                  "title": "Penetração",
+                  "total": ""
+                }
+              ]
+            }
+          ]
+        },
+        "or_label": "ou",
+        "prismatic": [
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
+            "id": "zhonya_s_hourglass",
+            "ledger": [
+              "Ampulheta de Zhonya",
+              {
+                "score": "0,19",
+                "sections": [
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Win rate na partida toda · 281 jogos",
+                        "tone": "down",
+                        "value": "−0,04"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "−1,0 pp · IC90 −0,17 a +0,09 · prior 0,00",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Estatística",
+                    "total": "−0,04"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "I",
+                        "text": "Combina com Inventor Apex",
+                        "tone": "up",
+                        "value": "+0,16"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Aceleração de item 100 corta 50,0% da recarga",
+                        "tone": "up",
+                        "value": "+0,07"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Defesa contra este time",
+                        "tone": "up",
+                        "value": "+0,01"
+                      }
+                    ],
+                    "title": "Mecânica",
+                    "total": "+0,24"
+                  },
+                  {
+                    "lines": [],
+                    "title": "Total",
+                    "total": "−0,04 + 0,24 = 0,19"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Margem sobre o 2º (Concretizador)",
+                        "tone": "zero",
+                        "value": "0,00"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Viés possível da amostra",
+                        "tone": "plain",
+                        "value": "±0,08"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Margem menor que o viés: empate técnico",
+                        "tone": "tie",
+                        "value": "≈"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Faixa de sensibilidade do score",
+                        "tone": "plain",
+                        "value": "−0,02 a +0,40"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem fonte secundária",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Confiança",
+                    "total": ""
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Recarga efetiva 60,0 s",
+                        "tone": "muted",
+                        "value": ""
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "I",
+                        "text": "Augment que mais levanta o item: Inventor Apex",
+                        "tone": "muted",
+                        "value": ""
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem avisos",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Contexto (não muda o score)",
+                    "total": ""
+                  }
+                ]
+              }
+            ],
+            "letter": "A",
+            "name": "Ampulheta de Zhonya",
+            "ring": null,
+            "step": null
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+            "id": "actualizer",
+            "ledger": [
+              "Concretizador",
+              {
+                "score": "0,19",
+                "sections": [
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Win rate na partida toda · 1.695 jogos",
+                        "tone": "up",
+                        "value": "+0,03"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "+0,8 pp · IC90 −0,04 a +0,10 · prior 0,00",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Estatística",
+                    "total": "+0,03"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "I",
+                        "text": "Combina com Inventor Apex",
+                        "tone": "up",
+                        "value": "+0,16"
+                      }
+                    ],
+                    "title": "Mecânica",
+                    "total": "+0,16"
+                  },
+                  {
+                    "lines": [],
+                    "title": "Total",
+                    "total": "0,03 + 0,16 = 0,19"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Diferença para o 1º (Ampulheta de Zhonya)",
+                        "tone": "zero",
+                        "value": "0,00"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Viés possível da amostra",
+                        "tone": "plain",
+                        "value": "±0,08"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Faixa de sensibilidade do score",
+                        "tone": "plain",
+                        "value": "+0,04 a +0,34"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem fonte secundária",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Confiança",
+                    "total": ""
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "I",
+                        "text": "Augment que mais levanta o item: Inventor Apex",
+                        "tone": "muted",
+                        "value": ""
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem avisos",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Contexto (não muda o score)",
+                    "total": ""
+                  }
+                ]
+              }
+            ],
+            "letter": "C",
+            "name": "Concretizador",
+            "ring": null,
+            "step": null
+          },
+          {
+            "coin": false,
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6655_mage_t4_ludenstempest.png",
+            "id": "luden_s_echo",
+            "ledger": [
+              "Eco de Luden",
+              {
+                "score": "0,03",
+                "sections": [
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Win rate na partida toda · 119 jogos",
+                        "tone": "up",
+                        "value": "+0,03"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "+0,7 pp · IC90 −0,12 a +0,18 · prior 0,00",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Estatística",
+                    "total": "+0,03"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Nenhum efeito mecânico nesta partida",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Mecânica",
+                    "total": "0,00"
+                  },
+                  {
+                    "lines": [],
+                    "title": "Total",
+                    "total": "0,03 + 0,00 = 0,03"
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Diferença para o 1º (Ampulheta de Zhonya)",
+                        "tone": "down",
+                        "value": "−0,17"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Viés possível da amostra",
+                        "tone": "plain",
+                        "value": "±0,08"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Margem menor que o viés: empate técnico",
+                        "tone": "tie",
+                        "value": "≈"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Faixa de sensibilidade do score",
+                        "tone": "plain",
+                        "value": "−0,20 a +0,26"
+                      },
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem fonte secundária",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Confiança",
+                    "total": ""
+                  },
+                  {
+                    "lines": [
+                      {
+                        "code": "",
+                        "icon_url": null,
+                        "letter": "",
+                        "text": "Sem avisos",
+                        "tone": "muted",
+                        "value": ""
+                      }
+                    ],
+                    "title": "Contexto (não muda o score)",
+                    "total": ""
+                  }
+                ]
+              }
+            ],
+            "letter": "E",
+            "name": "Eco de Luden",
+            "ring": null,
+            "step": null
+          }
+        ],
+        "prismatic_label": "prismáticos"
+      },
+      "heading": "Escolha a build pelo 1º item",
+      "hint": "clique para abrir",
+      "layout": "picker",
+      "required": null
+    },
+    "minimized": false,
+    "switch_build": null
+  }
+}

@@ -1,0 +1,32 @@
+[package]
+name = "riemann-sources"
+description = "Pluggable inputs of the Riemann client: game state, screen frames, title OCR and the recommender backend."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+riemann-core.workspace = true
+riemann-vision.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3.6", default-features = false, features = ["rustls", "json", "gzip"] }
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+xcap = "0.9"
+windows = { version = "0.101", features = [
+    "Foundation",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Security_Cryptography",
+    "Storage_Streams",
+] }
+
+[dev-dependencies]
+riemann-testdata.workspace = true
+
+[lints]
+workspace = true

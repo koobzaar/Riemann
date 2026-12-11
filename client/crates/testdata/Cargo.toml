@@ -1,0 +1,14 @@
+[package]
+name = "riemann-testdata"
+description = "Recorded data for the tests of the other crates: frames and a Live Client reading from real matches."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+png = "0.18"
+
+[lints]
+workspace = true

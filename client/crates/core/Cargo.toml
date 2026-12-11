@@ -1,0 +1,22 @@
+[package]
+name = "riemann-core"
+description = "Pure domain of the Riemann client: API types, match parsing, rules, texts, view model and engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+riemann-vision.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+riemann-testdata.workspace = true
+
+[lints]
+workspace = true

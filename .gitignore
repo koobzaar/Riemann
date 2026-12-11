@@ -1,0 +1,25 @@
+.worktrees/
+.venv/
+/.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+*.db
+*.sqlite
+*.sqlite3
+.explore/
+.headless/
+dist/
+build/
+*.egg-info/
+
+# Local Riot Live Client CA (runtime file)
+riotgames.pem
+
+# Raw Live Client captures (contain Riot IDs)
+captures/
+
+# Local adapter disk caches
+opgg_pages/
+aramgg_pages/

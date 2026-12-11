@@ -1,0 +1,145 @@
+# Architecture of the Riemann Windows client
+
+How the client is built and why. [AGENTS.md](AGENTS.md) has the rules, the commands and the
+setup; this file has the design. The backend (a private Python/FastAPI service) is a separate
+program that the client reaches over HTTP only.
+
+## What it does
+
+During a League of Legends match the client reads the game state from the Live Client Data API,
+watches the screen for an augment offer, reads the card titles with Windows OCR, asks
+the backend to rank the cards and the next items, and draws badges over the cards and a Build
+panel beside them. Everything the player sees is decided in Rust; two web pages only lay it out.
+
+## Crates
+
+```
+vision  ←  core  ←  sources  ←  app
+```
+
+| Crate | Owns | Never does |
+| --- | --- | --- |
+| `riemann-vision` | pixels: the card profiles of each mode, the probe band, panel inspection, title crops and their signatures, the OCR input image | know about the game or do IO |
+| `riemann-core` | the domain: backend API types, match parsing, rules, i18n, the "why" texts, the view model, the engine and the analysis over the source traits | IO of its own, OS calls |
+| `riemann-sources` | the outside world behind `core::source` traits: HTTP backend, Live Client, screen grab, Windows OCR, the game's language from its settings file | decide anything |
+| `riemann-app` | the Tauri app: runtime threads, Win32 window tracking, settings, the overlay and controls windows, the tray | game rules |
+| `riemann-testdata` | frames and Live Client readings recorded in real matches, for the other crates' tests | ship |
+
+`core` and `vision` are pure, so every rule is tested with plain values: the engine is driven by
+hand-made events and a hand-driven clock, the analysis by recorded backend responses, vision by
+recorded frames.
+
+## Sources are plug-ins
+
+`core::source` has one small synchronous trait per input:
+
+| Trait | Job | Implementations |
+| --- | --- | --- |
+| `GameSource` | the Live Client `allgamedata` document | `LiveClient` (`https://127.0.0.1:2999`, Riot's CA embedded), `FixtureGame` (a JSON file, read on every poll) |
+| `FrameSource` | an RGBA region of the screen, in physical virtual-desktop pixels | `Screen` (GDI through `xcap`) |
+| `TitleReader` | a card title image to text | `WindowsOcr` (`Windows.Media.Ocr`, in process) |
+| `Backend` | the recommender HTTP API | `HttpBackend` (one keep-alive agent) |
+
+`sources::registry` is the only code that names a concrete source. Adding one is a file and a
+variant there; removing one deletes both.
+
+## Threads
+
+Each input runs on its own named thread and turns what it sees into an `Event` on one bounded
+channel. One engine thread owns all state.
+
+| Thread | Rate | Work |
+| --- | --- | --- |
+| `tracker` | 30 Hz | finds the League window, places the overlay on its client area, reads the game's language once per window, hit-tests the cursor against the page's regions |
+| `game` | 1 s in a match, 2 s otherwise | reads the Live Client |
+| `capture` | off, 4 Hz, 8 Hz while a panel is up | grabs the probe band, then the card area once the band shows a panel; discards a grab when the window moved, lost focus or was covered |
+| `engine` | per event, 10 Hz tick | `Engine::handle(Event, now) -> Vec<Effect>`, a pure reducer |
+| `analysis-0`, `analysis-1` | per `Work` | resolve titles and ask the backend for rankings |
+| `health` | 1 Hz while something is shown | the backend's catalog snapshot |
+| `ocr-load` | at start and when the titles' language changes | builds and warms the OCR reader for it |
+| `settings` | per change | saves the settings file, then tells the engine and the pages |
+
+The engine never waits: work goes to the analysis workers through a latest-wins slot (a new
+`Work` replaces one nobody started, and the replaced one is answered as stale), and the other
+effects go to slots, a non-blocking send or the pages' bridge. Every `Work`
+carries the engine's revision; the app stores the current revision in an atomic after every
+event, the analysis checks it between steps and stops early, and an answer for an old revision
+is dropped. Two analyses can run at once, so a new state never waits behind a stale one stuck
+on the network.
+
+## From a frame to a badge
+
+1. `capture` sends `Capture::Seen { client, panel }`, where `panel` is what `vision` found: an
+   offer with its cards, a blocked state (the reveal animation, an item selection), or nothing.
+2. The engine keeps each card's title by its signature, so a card already read is never read
+   again and a title the player corrected stays with that card, not its position.
+3. On a new offer the engine emits `Effect::Analyze(Work)`. The analysis reads each unread title
+   (OCR takes ~3 ms a title), resolves it from the cached catalog when it is exactly one name,
+   else through `/v1/resolve/augment` or `/v1/resolve/item`, and asks `/v1/recommend/augments` and `/v1/recommend/items` in
+   parallel.
+4. The engine composes a `View`: every text already written in the player's language, every
+   rectangle in design pixels. It emits the view only when it changed.
+5. The overlay page lays the view out. It holds no game logic.
+
+The catalog (`/v1/catalog/live-mapping`, ~120 KB) is cached per game mode and dropped when
+`/health` reports another snapshot, a ranking names one, or the backend address changes.
+Analyses that miss it at once each download it (the one begun last is kept), and a new match
+of the other mode downloads that mode's catalog, so a snapshot is usually downloaded once per
+mode but can be downloaded more.
+
+## Windows and pages
+
+- **Overlay.** A transparent, undecorated, always-on-top, never-focused window over the game's
+  client area, excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`), so neither our capture
+  nor a stream sees it. It is click-through except over the rectangles the page reports as
+  clickable (the Build bar, the build picker); hovering never takes the mouse: the tracker sends
+  the cursor position only while it is over a reported hover rectangle, and the page opens the
+  ledger. The window is built visible and never hidden, because showing a capture-excluded
+  window again resets the exclusion; it shows nothing by rendering an empty view. It stays one
+  pixel wide until the page calls `overlay_ready`, and every page load shrinks it again: a page that
+  fails to load (a browser error page) never covers the game.
+- **Controls.** A normal window opened from the tray: match status, the offered titles, each in
+  a field to correct (empty when the OCR could not read it), chosen augments, Weapon of Destiny, the overlay switch, the language
+  and the backend address. Closing it hides it.
+- **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a 1920-pixel
+  design stage scaled to the window; the engine sends card bounds already in design pixels.
+  Pages get events (`view`, `controls`, `info`, `ocr`, `cursor`) and call five commands
+  (`snapshot`, `strings`, `send`, `regions`, `drag`). Item icons load from CommunityDragon,
+  the only remote host the content security policy allows.
+
+## Two languages
+
+The **player's** language (the settings, else Windows) writes every text. The **game's**
+language (`globals.locale` in the Riot client settings beside the game) is the one the card
+titles are in: the OCR reader and the title resolution use it, and until a game is found the
+player's language stands in. A player on an English Windows playing a Portuguese client gets
+Portuguese titles read correctly and English badges.
+
+Every player-visible string is in `locales/<code>.json`, with a `_meta` block for the backend
+locale, the OCR language and the number format. `build.rs` embeds and checks every file, so a new
+language is one file.
+
+## Decisions
+
+- **No `unsafe`, no FFI of our own.** OS access goes through safe APIs: Tauri, `winsafe`,
+  `xcap`, and the WinRT projections of the `windows` crate.
+- **Windows OCR, not Tesseract.** On the recorded titles it reads every settled title exactly in
+  ~3 ms; the Tesseract CLI took ~1.1 s and misread the reveal frames. Nothing to install
+  beyond the OCR pack of the game's language. One engine runs one read at a time
+  (`RecognizeAsync` refuses a second), so reads take turns; a read that timed out keeps the
+  turn until Windows finishes it.
+- **GDI capture.** Windows Graphics Capture cost ~64 ms a grab here; DXGI duplication gives no
+  frame while the screen is still and needs raw D3D calls. The band is small (20–36 k pixels, 80–140 KB), so
+  GDI stays until a measurement in a match says otherwise.
+- **Exact titles skip the network.** A title that reads exactly as one catalog name (letters
+  and digits, case-insensitive) resolves locally, unless a longer name starts with it.
+- **Backend timeouts** are 1 s on loopback and 2.5 s remote; the Live Client gets 0.8 s.
+  Pooled connections idle for 4 s are dropped before the server closes them.
+- **Robust against the backend's growth.** Unknown enum values from a newer backend map to a
+  neutral variant instead of failing the whole response.
+
+## Install
+
+`npx tauri build` makes one per-user NSIS installer (about 4.4 MiB) with the WebView2
+bootstrapper embedded. No Python, no certificate, no admin rights. The settings file lives in
+`%LOCALAPPDATA%\Riemann\settings.json`.

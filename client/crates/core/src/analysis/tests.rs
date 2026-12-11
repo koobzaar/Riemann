@@ -1,0 +1,413 @@
+//! Analyses against the recorded backend, checking what the client asked and showed.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
+
+use riemann_vision::Title;
+
+use super::*;
+use crate::{
+    api::{BuildSource, GameMode, ItemPool},
+    testing::{ItemsAnswer, Reader, Recorded, Rewritten},
+};
+
+fn ryze(items: Vec<u32>) -> Match {
+    Match {
+        mode: GameMode::AramMayhem,
+        alias: "ryze".into(),
+        items,
+        crit: None,
+        clock: 900.0,
+        is_dead: false,
+        gold: 2600.4,
+        enemies: None,
+        allies: None,
+        stats: None,
+    }
+}
+
+fn work(game: Match) -> Work {
+    Work {
+        revision: 7,
+        game,
+        offer: None,
+        locale: Locale::get("pt_br"),
+        reading: Locale::get("pt_br"),
+        chosen: Vec::new(),
+        binding: None,
+        display: DisplayState::Shop,
+        selected_core_build: None,
+    }
+}
+
+fn analyzer(backend: Arc<impl Backend + 'static>) -> Analyzer {
+    reading(backend, "")
+}
+
+/// An analyzer whose OCR reads every card as `text`.
+fn reading(backend: Arc<impl Backend + 'static>, text: &str) -> Analyzer {
+    Analyzer {
+        backend,
+        reader: Arc::new(Reader { text: text.to_owned(), ..Reader::default() }),
+        catalog: Arc::new(Catalog::default()),
+        last_items: Arc::default(),
+        revision: Arc::new(AtomicU64::new(7)),
+    }
+}
+
+/// Seraph's Embrace, Rod of Ages, Rabadon's Deathcap and three components.
+const FULL_CORE: [u32; 6] = [3040, 6657, 3089, 1027, 1052, 2022];
+
+#[test]
+fn a_finished_core_asks_for_the_rest_of_the_build() {
+    let backend = Arc::new(Recorded::default());
+    let analyzer = analyzer(Arc::clone(&backend));
+    let analysis = analyzer.run(&work(ryze(FULL_CORE.to_vec()))).expect("recorded responses");
+    let items = analysis.items.expect("the Build panel is open");
+
+    let requests = backend.requests();
+    let shop = requests.iter().find(|r| r["item_pool"] == "shop").expect("shop asked");
+    assert_eq!((shop["continue_after_core"].as_bool(), shop["plan_depth"].as_u64()), (Some(true), Some(3)));
+    assert_eq!(shop["current_gold"], 2600, "whole gold");
+    let boots = requests.iter().find(|r| r["item_pool"] == "boots").expect("no boots owned: boots asked");
+    assert_eq!(boots["top_k"], 50);
+
+    assert!(items.post_core && !items.complete);
+    assert_eq!(items.target_items, 6, "no boots owned");
+    let path: Vec<(&str, bool)> = items.path.iter().map(|r| (r.id.as_str(), r.owned)).collect();
+    assert_eq!(
+        path,
+        [
+            ("seraph_s_embrace", true),
+            ("rod_of_ages", true),
+            ("rabadon_s_deathcap", true),
+            ("riftmaker", false),
+            ("cosmic_drive", false),
+            ("shadowflame", false),
+        ]
+    );
+    assert_eq!(items.shop[0].reason, "Continuação da build");
+    assert!(items.shop[0].ledger.is_some());
+    let boots: Vec<(&str, &str)> = items.boots.iter().take(2).map(|r| (r.id.as_str(), r.reason.as_str())).collect();
+    assert_eq!(boots, [("sorcerer_s_shoes", "1.663 jogos"), ("mercury_s_treads", "1.142 jogos")], "most played first");
+    assert!(items.defense.is_some());
+    assert!(items.tear.as_ref().is_some_and(|t| t.owned), "Seraph's is built from the Tear");
+
+    analyzer.run(&work(ryze(FULL_CORE.to_vec()))).expect("second analysis");
+    assert_eq!(backend.mapping_calls.load(Ordering::SeqCst), 1, "the catalog is fetched once per snapshot");
+    assert_eq!(backend.requests().len(), requests.len(), "the same Build panel is not asked for again");
+}
+
+#[test]
+fn an_answer_for_another_snapshot_drops_the_catalog() {
+    let backend = Arc::new(Recorded { resynced: true, ..Recorded::default() });
+    let analyzer = analyzer(backend);
+    let result = analyzer.run(&work(ryze(FULL_CORE.to_vec())));
+    assert!(matches!(result, Err(AnalysisError::SnapshotChanged)), "{result:?}");
+    assert!(analyzer.catalog.cached(GameMode::AramMayhem).is_none());
+}
+
+#[test]
+fn stale_work_stops_before_asking_for_rankings() {
+    let backend = Arc::new(Recorded::default());
+    let analyzer = analyzer(Arc::clone(&backend));
+    analyzer.revision.store(8, Ordering::Release);
+    assert!(matches!(analyzer.run(&work(ryze(FULL_CORE.to_vec()))), Err(AnalysisError::Stale)));
+    assert!(backend.requests().is_empty());
+}
+
+fn known(id: &str, name: &str) -> WorkCard {
+    WorkCard::Known(id.to_owned(), name.to_owned())
+}
+
+fn typed(text: &str) -> WorkCard {
+    WorkCard::Corrected(text.to_owned())
+}
+
+fn unread() -> WorkCard {
+    WorkCard::Unread(Arc::new(Title::new(1, 1, vec![255; 3]).expect("sized")))
+}
+
+#[test]
+fn augment_badges_land_on_their_cards() {
+    let backend = Arc::new(Recorded::default());
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    w.offer = Some(WorkOffer {
+        cards: vec![known("adapt", "ADAPte-se"), typed("Inventor Apex"), known("big_brain", "Inteligência Essencial")],
+    });
+    let offered = analyzer(backend).run(&w).expect("recorded responses").offered.expect("an augment offer");
+    assert_eq!(offered.status, OfferStatus::Ready);
+    assert_eq!(offered.titles[1].as_ref().map(|t| t.0.as_str()), Some("apex_inventor"));
+    let placed: Vec<(usize, usize)> = offered.badges.iter().map(|b| (b.rank, b.position)).collect();
+    // The recorded ranking is big_brain, adapt, apex_inventor.
+    assert_eq!(placed, [(1, 2), (2, 0), (3, 1)]);
+}
+
+#[test]
+fn an_augment_the_backend_refuses_keeps_its_text_and_the_others_rank() {
+    let backend = Arc::new(Rewritten { refused: &["Inventor Apexx"], ..Rewritten::items(Box::new(|_| None)) });
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    let cards =
+        vec![known("adapt", "ADAPte-se"), typed("Inventor Apexx"), known("big_brain", "Inteligência Essencial")];
+    w.offer = Some(WorkOffer { cards });
+    let offered = analyzer(Arc::clone(&backend)).run(&w).expect("an analysis").offered.expect("an augment offer");
+    assert_eq!(
+        (offered.backend, &offered.failed[..]),
+        (Some(BackendFailure::Broken), &[(1, BackendFailure::Broken)][..])
+    );
+    assert_eq!(offered.read, [None, Some("Inventor Apexx".into()), None], "the player corrects what was typed");
+    let placed: Vec<(usize, usize)> = offered.badges.iter().map(|b| (b.rank, b.position)).collect();
+    assert_eq!(placed, [(1, 2), (2, 0)], "the cards that resolved still rank");
+
+    let asked = backend.recorded.resolve_calls.load(Ordering::SeqCst);
+    if let Some(offer) = w.offer.as_mut() {
+        offer.cards[1] = WorkCard::Refused("Inventor Apexx".into());
+    }
+    let again = analyzer(Arc::clone(&backend)).run(&w).expect("an analysis").offered.expect("an augment offer");
+    assert_eq!(backend.recorded.resolve_calls.load(Ordering::SeqCst), asked, "a refused text is not sent again");
+    assert_eq!((again.failed, again.read), (offered.failed, offered.read));
+}
+
+#[test]
+fn the_same_title_twice_is_not_ranked() {
+    let backend = Arc::new(Recorded::default());
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    w.offer =
+        Some(WorkOffer { cards: vec![known("adapt", "ADAPte-se"), known("adapt", "ADAPte-se"), typed("Cora sem do")] });
+    let offered = analyzer(backend).run(&w).expect("no ranking asked").offered.expect("an augment offer");
+    assert_eq!(offered.status, OfferStatus::CheckTitles);
+    assert!(offered.badges.is_empty());
+    assert_eq!(offered.titles[2], None, "below the resolver's confidence");
+}
+
+#[test]
+fn a_title_read_exactly_in_the_game_language_needs_no_backend() {
+    let backend = Arc::new(Recorded::default());
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    w.reading = Locale::get("en_us");
+    w.offer =
+        Some(WorkOffer { cards: vec![unread(), known("adapt", "ADAPt"), known("apex_inventor", "Apex Inventor")] });
+    let offered = reading(Arc::clone(&backend), "BIG  BRAIN").run(&w).expect("recorded").offered.expect("an offer");
+    assert_eq!(offered.titles[0], Some(("big_brain".to_owned(), "Big Brain".to_owned())), "the catalog's name");
+    assert_eq!(backend.resolve_calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_title_typed_in_the_player_language_resolves_while_the_game_shows_another() {
+    let backend = Arc::new(Recorded::default());
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    w.reading = Locale::get("en_us");
+    w.offer =
+        Some(WorkOffer { cards: vec![typed("Inteligência Essencial"), typed("ADAPte-se"), typed("inventor apex")] });
+    let offered = analyzer(Arc::clone(&backend)).run(&w).expect("recorded").offered.expect("an offer");
+    assert!(offered.titles.iter().all(Option::is_some), "{:?}", offered.titles);
+    assert_eq!(offered.status, OfferStatus::Ready);
+}
+
+#[test]
+fn an_augment_already_chosen_is_a_misread_card_not_an_offer() {
+    let backend = Arc::new(Recorded::default());
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    w.chosen = vec!["adapt".into()];
+    w.offer = Some(WorkOffer {
+        cards: vec![known("adapt", "ADAPte-se"), typed("Inventor Apex"), known("big_brain", "Inteligência Essencial")],
+    });
+    let offered = analyzer(backend).run(&w).expect("no ranking asked").offered.expect("an augment offer");
+    assert_eq!(offered.status, OfferStatus::CheckTitles);
+    assert!(offered.badges.is_empty());
+}
+
+#[test]
+fn owned_boots_are_not_asked_for_again() {
+    const BERSERKERS_GREAVES: u32 = 3006;
+    let backend = Arc::new(Recorded::default());
+    let items = analyzer(Arc::clone(&backend))
+        .run(&work(ryze(vec![6657, BERSERKERS_GREAVES])))
+        .expect("recorded responses")
+        .items
+        .expect("the Build panel is open");
+    assert!(backend.requests().iter().all(|r| r["item_pool"] != "boots"));
+    assert!(items.boots.is_empty());
+}
+
+#[test]
+fn a_typed_title_the_backend_cannot_answer_now_is_asked_again() {
+    let backend = Rewritten { resolve_down: true, ..Rewritten::items(Box::new(|_| None)) };
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    let cards =
+        vec![known("adapt", "ADAPte-se"), typed("Inventor Apexx"), known("big_brain", "Inteligência Essencial")];
+    w.offer = Some(WorkOffer { cards });
+    let offered = analyzer(Arc::new(backend)).run(&w).expect("an analysis").offered.expect("an augment offer");
+    assert_eq!(offered.backend, Some(BackendFailure::Retry), "asked again soon");
+    assert_eq!(offered.failed, [(1, BackendFailure::Retry)]);
+    assert_eq!(offered.read, [None, Some("Inventor Apexx".into()), None], "the player corrects what was typed");
+    let resolved: Vec<bool> = offered.titles.iter().map(Option::is_some).collect();
+    assert_eq!(resolved, [true, false, true], "the titles that resolved without the backend stay");
+}
+
+#[test]
+fn the_matchup_boots_show_apart_only_when_they_are_not_the_most_played() {
+    let boots_with = |matchup: &'static str| -> ItemsAnswer {
+        Box::new(move |request| {
+            (request.item_pool == ItemPool::Boots).then(|| {
+                let mut recorded: serde_json::Value = crate::testing::fixture("items_boots");
+                recorded["matchup_boot"] =
+                    serde_json::json!({"item_id": matchup, "reason_code": "marksmen", "count": 2});
+                Ok(serde_json::from_value(recorded).expect("still the contract"))
+            })
+        })
+    };
+    let panel = |matchup: &'static str| {
+        let backend = Rewritten::items(boots_with(matchup));
+        analyzer(Arc::new(backend)).run(&work(ryze(vec![6657]))).expect("recorded").items.expect("the Build panel")
+    };
+    let apart = panel("plated_steelcaps").matchup_boot.expect("the enemy team asks for other boots");
+    assert_eq!(apart.id, "plated_steelcaps");
+    assert!(apart.reason.contains('2'), "{}", apart.reason);
+    assert_eq!(panel("sorcerer_s_shoes").matchup_boot, None, "the most played already are those");
+}
+
+#[test]
+fn a_picked_core_build_is_sent_even_after_the_first_legendary() {
+    let picked = vec!["rod_of_ages".to_owned(), "archangel_s_staff".to_owned(), "actualizer".to_owned()];
+    let sent = |items: Vec<u32>| {
+        let backend = Arc::new(Recorded::default());
+        let mut w = work(ryze(items));
+        w.selected_core_build = Some(picked.clone());
+        let analysis = analyzer(Arc::clone(&backend)).run(&w).expect("recorded");
+        let shop = backend.requests().into_iter().find(|r| r["item_pool"] == "shop").expect("shop asked");
+        (shop.get("selected_core_build").cloned(), analysis.items.expect("the Build panel"))
+    };
+    let (before, items) = sent(vec![1058]);
+    assert_eq!(before, Some(serde_json::json!(picked)));
+    let sources: Vec<BuildSource> = items.builds.iter().map(|b| b.source).collect();
+    assert_eq!(sources, [BuildSource::Popular, BuildSource::Popular, BuildSource::Riemann]);
+    let (after, _) = sent(vec![6657]);
+    assert_eq!(after, Some(serde_json::json!(picked)), "the backend still receives the route after a purchase");
+}
+
+#[test]
+fn weapon_of_destiny_unbound_is_inferred_from_the_inventory() {
+    let backend = Arc::new(Recorded::default());
+    let mut w = work(ryze(vec![6657]));
+    w.chosen = vec!["weapon_of_destiny".into()];
+    analyzer(Arc::clone(&backend)).run(&w).expect("recorded");
+    let shop = backend.requests().into_iter().find(|r| r["item_pool"] == "shop").expect("shop asked");
+    assert_eq!(shop["augment_bindings"]["weapon_of_destiny_state"], "auto");
+}
+
+#[test]
+fn an_older_catalog_without_item_classes_asks_for_the_shop_alone_and_owns_nothing() {
+    let backend = Arc::new(Rewritten { mapping: |m| m.item_classes.clear(), ..Rewritten::items(Box::new(|_| None)) });
+    let items = analyzer(Arc::clone(&backend)).run(&work(ryze(vec![6657]))).expect("recorded").items.expect("panel");
+    let pools: Vec<serde_json::Value> = backend.recorded.requests().iter().map(|r| r["item_pool"].clone()).collect();
+    assert_eq!(pools, ["shop"], "no boots: owned boots cannot be told apart");
+    assert!(items.path.iter().all(|r| !r.owned), "no Legendary can be told apart either");
+}
+
+#[test]
+fn boots_take_a_slot_of_the_build_and_five_legendaries_with_boots_finish_it() {
+    let backend = Arc::new(Recorded::default());
+    let analyzer = analyzer(Arc::clone(&backend));
+    let with_boots = analyzer.run(&work(ryze(vec![3040, 6657, 3089, 3020, 1052, 2022]))).expect("recorded");
+    let items = with_boots.items.expect("the Build panel");
+    assert!(items.post_core && !items.complete);
+    assert_eq!((items.target_items, items.path.len()), (5, 5), "one slot is the boots'");
+
+    let full = analyzer.run(&work(ryze(vec![3040, 6657, 3089, 3157, 4645, 3020]))).expect("recorded");
+    let items = full.items.expect("the Build panel");
+    assert!(items.complete && items.shop.is_empty(), "nothing left to buy");
+}
+
+#[test]
+fn the_build_panel_is_reused_across_passive_gold_and_stat_noise_but_not_across_a_real_change() {
+    let backend = Arc::new(Recorded::default());
+    let analyzer = analyzer(Arc::clone(&backend));
+    let mut w = work(ryze(vec![6657]));
+    w.game.stats =
+        Some(crate::api::PlayerStats { armor: 60.2, magic_resist: 40.0, max_health: 2000.0, basic_attack: None });
+    let asked = |w: &Work| {
+        let before = backend.requests().len();
+        let items = analyzer.run(w).expect("recorded").items.expect("the Build panel");
+        (backend.requests().len() > before, items.display)
+    };
+    assert_eq!(asked(&w), (true, DisplayState::Shop));
+    w.game.gold += 5.0;
+    w.game.stats.as_mut().expect("stats").armor = 60.7;
+    w.display = DisplayState::Chip;
+    assert_eq!(asked(&w), (false, DisplayState::Chip), "a second later, minimized");
+    w.game.stats.as_mut().expect("stats").armor = 61.0;
+    assert_eq!(asked(&w), (true, DisplayState::Chip), "a whole point of Armor");
+    analyzer.catalog.forget();
+    assert!(asked(&w).0, "another backend, under the same snapshot id");
+
+    (w.game.items, w.game.gold) = (vec![3040, 6657, 3089, 3157, 4645], 3000.0);
+    asked(&w);
+    w.game.gold = 3299.0;
+    assert!(!asked(&w).0, "within the same 300 gold");
+    w.game.gold = 3300.0;
+    assert!(asked(&w).0, "a full build sells and swaps by 300 gold");
+}
+
+#[test]
+fn a_catalog_without_the_match_s_items_is_downloaded_again_once_the_backend_synced() {
+    let backend = Arc::new(Rewritten {
+        mapping: |m| {
+            m.items.remove(&6657);
+        },
+        ..Rewritten::items(Box::new(|_| None))
+    });
+    let analyzer = analyzer(Arc::clone(&backend));
+    let missing = |analyzer: &Analyzer| {
+        matches!(analyzer.run(&work(ryze(vec![6657]))), Err(AnalysisError::Match(MatchError::CatalogMissing)))
+    };
+    assert!(missing(&analyzer) && missing(&analyzer));
+    assert_eq!(backend.recorded.mapping_calls.load(Ordering::SeqCst), 1, "not synced yet: the same catalog");
+    backend.synced.store(true, Ordering::SeqCst);
+    let resynced = analyzer.run(&work(ryze(vec![6657])));
+    assert!(matches!(resynced, Err(AnalysisError::SnapshotChanged)), "the titles resolved before are dropped too");
+    missing(&analyzer);
+    assert_eq!(backend.recorded.mapping_calls.load(Ordering::SeqCst), 2, "synced: downloaded again");
+}
+
+#[test]
+fn only_a_failure_that_may_pass_is_asked_again() {
+    use BackendFailure::{Broken, Retry};
+    use SourceError as S;
+    let cases = [
+        (S::Status(404), Broken),
+        (S::Status(422), Broken),
+        (S::Status(408), Retry),
+        (S::Status(429), Retry),
+        (S::Status(503), Retry),
+        (S::Status(500), Retry),
+        (S::Timeout, Retry),
+        (S::Unavailable("refused".into()), Retry),
+        (S::Invalid("broken".into()), Broken),
+    ];
+    for (error, failure) in cases {
+        assert_eq!(BackendFailure::of(&error), failure, "{error}");
+    }
+}
+
+#[test]
+fn a_late_snapshot_change_does_not_drop_a_newer_catalog() {
+    let catalog = Catalog::default();
+    let backend = Recorded::default();
+    let old = catalog.current(&backend, GameMode::AramMayhem).expect("downloaded");
+    catalog.forget();
+    let newer = catalog.current(&backend, GameMode::AramMayhem).expect("downloaded again");
+    catalog.forget_if_cached(&old);
+    assert!(catalog.cached(GameMode::AramMayhem).is_some_and(|cached| Arc::ptr_eq(&cached, &newer)));
+    catalog.forget_if_cached(&newer);
+    assert!(catalog.cached(GameMode::AramMayhem).is_none());
+}

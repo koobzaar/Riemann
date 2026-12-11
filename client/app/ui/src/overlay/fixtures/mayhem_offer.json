@@ -1,0 +1,125 @@
+{
+  "badges": [
+    {
+      "card": {
+        "bottom": 723.0,
+        "left": 1167.0,
+        "right": 1491.0,
+        "top": 192.0
+      },
+      "close_call": null,
+      "fill": 0.76,
+      "first": true,
+      "rank": [
+        "⚠ ARMADILHA",
+        "down"
+      ],
+      "stats": [
+        "−1,1 pp · 12.198 jogos",
+        "down"
+      ],
+      "trap": true,
+      "value": [
+        "+19% de poder",
+        "bright"
+      ],
+      "why": [
+        {
+          "code": "",
+          "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+          "letter": "B",
+          "text": "Com Bastão das Eras",
+          "tone": "up",
+          "value": "+19%"
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Armadilha popular",
+          "tone": "down",
+          "value": "−1,1 pp"
+        }
+      ]
+    },
+    {
+      "card": {
+        "bottom": 723.0,
+        "left": 429.0,
+        "right": 753.0,
+        "top": 192.0
+      },
+      "close_call": null,
+      "fill": null,
+      "first": false,
+      "rank": [
+        "2ª OPÇÃO",
+        "plain"
+      ],
+      "stats": null,
+      "trap": false,
+      "value": [
+        "+17% de poder",
+        "muted"
+      ],
+      "why": [
+        {
+          "code": "",
+          "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+          "letter": "B",
+          "text": "Com Bastão das Eras",
+          "tone": "up",
+          "value": "+17%"
+        },
+        {
+          "code": "",
+          "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3089_mage_t3_deathcap.png",
+          "letter": "C",
+          "text": "Abre build: Capuz da Morte de Rabadon",
+          "tone": "plain",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "card": {
+        "bottom": 723.0,
+        "left": 798.0,
+        "right": 1122.0,
+        "top": 192.0
+      },
+      "close_call": null,
+      "fill": 0.49,
+      "first": false,
+      "rank": [
+        "✕ EVITAR",
+        "down"
+      ],
+      "stats": [
+        "−2,8 pp · 4.369 jogos",
+        "down"
+      ],
+      "trap": false,
+      "value": [
+        "0,0% de poder",
+        "muted"
+      ],
+      "why": [
+        {
+          "code": "",
+          "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+          "letter": "C",
+          "text": "Abre build: Concretizador",
+          "tone": "plain",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "bar": "Build",
+    "body": null,
+    "minimized": true,
+    "switch_build": null
+  }
+}

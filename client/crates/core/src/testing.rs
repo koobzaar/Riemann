@@ -1,0 +1,176 @@
+//! Test doubles shared by the analysis and engine tests: a backend answering with responses
+//! recorded from the real one (`scripts/record-api-fixtures.ps1`), the same with some answers
+//! rewritten, and a title reader.
+
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+};
+
+use riemann_vision::Gray;
+use serde_json::Value;
+
+use crate::{
+    api::{
+        AugmentsRequest, AugmentsResponse, GameMode, Health, ItemPool, ItemsRequest, ItemsResponse, LiveMapping,
+        ResolveRequest, Resolved,
+    },
+    source::{Backend, SourceError, TitleReader},
+};
+
+pub fn fixture<T: serde::de::DeserializeOwned>(name: &str) -> T {
+    let path = format!("{}/tests/fixtures/api/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).expect("recorded fixture")).expect("matches the contract")
+}
+
+#[derive(Default)]
+pub struct Recorded {
+    pub items: Mutex<Vec<Value>>,
+    pub mapping_calls: AtomicUsize,
+    pub resolve_calls: AtomicUsize,
+    /// Answers item requests for another catalog snapshot (a backend re-sync mid-analysis).
+    pub resynced: bool,
+}
+
+impl Recorded {
+    pub fn requests(&self) -> Vec<Value> {
+        self.items.lock().expect("unpoisoned").clone()
+    }
+}
+
+impl Backend for Recorded {
+    fn health(&self) -> Result<Health, SourceError> {
+        Ok(fixture("health"))
+    }
+
+    fn mapping(&self, _: GameMode) -> Result<LiveMapping, SourceError> {
+        self.mapping_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(fixture("live_mapping_aram_mayhem"))
+    }
+
+    /// An augment named exactly as in the recorded catalog, in the request's language only
+    /// (every language for `auto`), as the backend filters.
+    fn resolve_augment(&self, request: &ResolveRequest<'_>) -> Result<Resolved, SourceError> {
+        self.resolve_calls.fetch_add(1, Ordering::SeqCst);
+        let mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
+        let found = match request.locale {
+            "auto" => mapping.augment_named(request.text).ok().map(|id| (id, request.text.to_owned())),
+            locale => mapping.augment_titled(locale, request.text),
+        };
+        let mut resolved: Resolved = fixture("resolve_augment_unresolved");
+        if let Some((id, name)) = found {
+            resolved.display_name = Some(name);
+            resolved.canonical_id = Some(id);
+            resolved.resolved = true;
+        }
+        Ok(resolved)
+    }
+
+    fn items(&self, request: &ItemsRequest<'_>) -> Result<ItemsResponse, SourceError> {
+        let body = serde_json::to_value(request).expect("serializable");
+        self.items.lock().expect("unpoisoned").push(body);
+        let name = match request.item_pool {
+            ItemPool::Boots => "items_boots",
+            ItemPool::Shop if request.continue_after_core => "items_post_core",
+            ItemPool::Shop => "items_opening",
+            ItemPool::All => {
+                return Err(SourceError::Unavailable("not recorded".into()));
+            }
+        };
+        let mut response: ItemsResponse = fixture(name);
+        if self.resynced {
+            response.snapshot_id = "snap_newer".into();
+        }
+        Ok(response)
+    }
+
+    fn augments(&self, _: &AugmentsRequest<'_>) -> Result<AugmentsResponse, SourceError> {
+        Ok(fixture("augments"))
+    }
+}
+
+pub type ItemsAnswer = Box<dyn Fn(&ItemsRequest<'_>) -> Option<Result<ItemsResponse, SourceError>> + Send + Sync>;
+
+/// The recorded backend with its catalog rewritten by `mapping` and some item answers rewritten
+/// by `items` (`None` keeps the recorded one).
+pub struct Rewritten {
+    pub recorded: Recorded,
+    pub mapping: fn(&mut LiveMapping),
+    pub items: ItemsAnswer,
+    /// Titles the catalog does not name exactly time out.
+    pub resolve_down: bool,
+    /// Texts any resolve refuses with a 422, as the backend refuses a request it cannot take.
+    pub refused: &'static [&'static str],
+    /// Health names a newer snapshot: the backend synced since.
+    pub synced: AtomicBool,
+}
+
+impl Rewritten {
+    pub fn items(items: ItemsAnswer) -> Self {
+        Self {
+            recorded: Recorded::default(),
+            mapping: |_| {},
+            items,
+            resolve_down: false,
+            refused: &[],
+            synced: AtomicBool::new(false),
+        }
+    }
+}
+
+impl Backend for Rewritten {
+    fn health(&self) -> Result<Health, SourceError> {
+        if self.synced.load(Ordering::SeqCst) {
+            return Ok(Health { snapshot_id: Some("snap_newer".into()) });
+        }
+        self.recorded.health()
+    }
+
+    fn mapping(&self, mode: GameMode) -> Result<LiveMapping, SourceError> {
+        let mut mapping = self.recorded.mapping(mode)?;
+        (self.mapping)(&mut mapping);
+        Ok(mapping)
+    }
+
+    fn resolve_augment(&self, request: &ResolveRequest<'_>) -> Result<Resolved, SourceError> {
+        if self.refused.contains(&request.text) {
+            self.recorded.resolve_calls.fetch_add(1, Ordering::SeqCst);
+            return Err(SourceError::Status(422));
+        }
+        if self.resolve_down {
+            return Err(SourceError::Timeout);
+        }
+        self.recorded.resolve_augment(request)
+    }
+
+    fn items(&self, request: &ItemsRequest<'_>) -> Result<ItemsResponse, SourceError> {
+        (self.items)(request).unwrap_or_else(|| self.recorded.items(request))
+    }
+
+    /// The recorded ranking of the augments asked for.
+    fn augments(&self, request: &AugmentsRequest<'_>) -> Result<AugmentsResponse, SourceError> {
+        let mut ranked = self.recorded.augments(request)?;
+        ranked.recommendations.retain(|r| request.offered_augments.contains(&r.canonical_id));
+        Ok(ranked)
+    }
+}
+
+/// Reads every card as the same text and counts the reads.
+#[derive(Default)]
+pub struct Reader {
+    pub text: String,
+    pub reads: AtomicUsize,
+}
+
+impl Reader {
+    pub fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
+    }
+}
+
+impl TitleReader for Reader {
+    fn read(&self, _: &Gray) -> Result<String, SourceError> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        Ok(self.text.clone())
+    }
+}

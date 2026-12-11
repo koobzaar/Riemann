@@ -1,0 +1,117 @@
+//! What the pages ask of Rust. Errors are locale keys the page shows translated.
+
+use std::{collections::HashMap, sync::atomic::Ordering};
+
+use riemann_core::{
+    engine::Command,
+    i18n::Locale,
+    view::{DesignPoint, DesignRect},
+};
+use serde::Deserialize;
+use tauri::State;
+
+use super::{App, Change, bridge::Snapshot};
+use crate::settings::backend_url;
+
+/// The latest outputs, for a page that loads after they were emitted.
+#[tauri::command]
+pub fn snapshot(app: State<'_, App>) -> Snapshot {
+    app.bridge.snapshot()
+}
+
+/// The current locale's strings, for the pages' fixed labels.
+#[tauri::command]
+pub fn strings(app: State<'_, App>) -> HashMap<&'static str, &'static str> {
+    app.locale().strings()
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum UiCommand {
+    Overlay {
+        on: bool,
+    },
+    TogglePanel,
+    ConfirmMayhem {
+        on: bool,
+    },
+    /// The player's reading of the title of a card, named as `OfferedCard::card` gives it.
+    Correct {
+        card: String,
+        text: String,
+    },
+    Chosen {
+        texts: Vec<String>,
+    },
+    Bind {
+        text: String,
+    },
+    SelectBuild {
+        ids: Vec<String>,
+    },
+    ClearBuild,
+    Locale {
+        code: String,
+    },
+    Backend {
+        url: String,
+        #[serde(default)]
+        key: String,
+    },
+    /// The Build bar's new spot, in design px.
+    Bar {
+        x: f64,
+        y: f64,
+    },
+}
+
+/// Never waits: the engine and the settings worker take it from a queue.
+#[tauri::command]
+pub fn send(app: State<'_, App>, command: UiCommand) -> Result<(), &'static str> {
+    match command {
+        UiCommand::Overlay { on } => app.apply(Change::Overlay(on)),
+        UiCommand::TogglePanel => app.send(Command::TogglePanel),
+        UiCommand::ConfirmMayhem { on } => app.send(Command::ConfirmMayhem(on)),
+        UiCommand::Correct { card, text } => {
+            app.send(Command::Correct { card: card.parse().map_err(|_| "error.card")?, text })
+        }
+        UiCommand::Chosen { texts } => app.send(Command::Chosen(texts)),
+        UiCommand::Bind { text } => app.send(Command::Bind(text)),
+        UiCommand::SelectBuild { ids } => app.send(Command::SelectBuild(ids)),
+        UiCommand::ClearBuild => app.send(Command::ClearBuild),
+        UiCommand::Locale { code } if code.is_empty() || Locale::available().any(|(known, _)| known == code) => {
+            app.apply(Change::Locale(code))
+        }
+        UiCommand::Locale { .. } => Err("error.locale"),
+        UiCommand::Backend { url, key } => {
+            app.apply(Change::Backend(backend_url(&url).ok_or("error.backend_url")?, key.trim().to_owned()))
+        }
+        UiCommand::Bar { x, y } => app.apply(Change::Bar(DesignPoint { x, y }.on_stage().ok_or("error.bar")?)),
+    }
+}
+
+/// The overlay page's regions, in design px: the mouse is taken only over `clicks`, and the
+/// cursor reported only over `hovers`.
+#[tauri::command]
+pub fn regions(app: State<'_, App>, clicks: Vec<DesignRect>, hovers: Vec<DesignRect>) -> Result<(), &'static str> {
+    app.runtime.shared.set_regions(clicks, hovers).map_err(|error| {
+        eprintln!("regions: {error}");
+        "error.regions"
+    })
+}
+
+/// The overlay page loaded and runs: only now may the window cover the game. A page that
+/// failed to load never calls this, so its error stays a pixel wide.
+#[tauri::command]
+pub fn overlay_ready(app: State<'_, App>, window: tauri::WebviewWindow) {
+    if window.label() == super::OVERLAY {
+        app.overlay.loaded();
+    }
+}
+
+/// A drag of the Build bar started or ended: while it lasts the overlay keeps the mouse, and a
+/// release outside the page ends it too.
+#[tauri::command]
+pub fn drag(app: State<'_, App>, active: bool) {
+    app.runtime.shared.dragging.store(active, Ordering::Release);
+}
