@@ -16,6 +16,8 @@
 
 Riemann reads your match and tells you which augment to take and what to buy next. Every call shows its statistics and its mechanics, so you can check it. In development, tuned on patch 16.24.
 
+> **Private backend:** This repository contains the open-source Windows overlay client only. Recommendations are served by our private backend (hosted separately in a private repository) and require an access key from the maintainer.
+
 ## What it looks like
 
 <p align="center">
@@ -38,7 +40,7 @@ Riemann reads your match and tells you which augment to take and what to buy nex
 
 ## Quick start
 
-You need Windows 10 or 11. Recommendations come from a hosted backend that answers only players with an access key, so ask the maintainer for one.
+You need Windows 10 or 11. Recommendations come from our private hosted backend, which answers only players with an access key — ask the maintainer for one.
 
 ### 1. Install the client
 
@@ -69,7 +71,7 @@ Riemann sits in the notification area. Click it to open the controls window, ent
 2. During a match, the Windows client reads your champion, items, stats and both teams from Riot's Live Client Data API. When an augment offer appears, it reads the card titles from the game window with Windows OCR and resolves them against the catalog.
 3. The client asks the backend for a ranking and draws it in a click-through overlay. The overlay excludes itself from screen capture, so it stays out of recordings and streams, and it stays hidden until its page has loaded.
 
-The backend runs on a server (or locally against a pinned patch cache) and answers clients that send an access key. The client talks only to that backend, to the game on your machine and to CommunityDragon for item and augment icons, and it never reads the game's memory.
+Our backend is private, runs on our server, and answers only clients that send a valid access key. The client talks only to that backend, to the game on your machine and to CommunityDragon for item and augment icons, and it never reads the game's memory.
 
 ## Development
 
