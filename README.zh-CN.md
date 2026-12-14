@@ -14,70 +14,86 @@
   <p><sub><a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <b>简体中文</b></sub></p>
 </div>
 
-Riemann 读取你的对局，告诉你该选哪个强化符文、下一件买什么。每个判断都会给出统计和机制两部分，方便你自己核对。目前仍在开发中，针对 16.24 版本。
+Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp**）告诉你该选哪个强化符文、下一件买什么；悬停即可核对全部统计与机制依据。针对 **16.24** 版本调校。
 
-> **私有后端：** 本仓库仅包含开源 Windows 覆盖层客户端。推荐结果由托管在独立私有仓库中的私有后端提供，需要向维护者获取访问密钥才能使用。
+> **私有后端，公开免费连接：** 本仓库仅包含开源 Windows 覆盖层客户端。推荐引擎在独立私有仓库中开发，并公开托管于 **`https://35-211-234-65.sslip.io`** —— **所有人均可免费连接，无需访问密钥。**
 
 覆盖层界面和强化符文卡片识别（OCR）目前只支持英语和葡萄牙语，无法读取韩语或中文客户端中的强化符文名称。本文中的英雄、装备和强化符文名称均采用英文客户端的写法。
 
-## 实际效果
+## Riemann 的核心差异
+
+大多数覆盖层只给静态梯度榜或通用出场率，而在 ARAM: Mayhem 中，一个强化符文就足以彻底改变属性转化和装备联动。
+
+- **完整映射所有强化符文、英雄技能组与协同机制：** 我们从 16.24 版本数据完整映射了所有 ARAM: Mayhem 强化符文、英雄技能机制、装备效果及属性转化链（如攻速 → 暴击伤害、法力 → 生命值/法强、AD ↔ AP、溢出暴击转化、装备急速等），并直接参与推荐计算。
+- **机制建模 + 真实胜率结合：** 将真实 16.24 胜率、验证过的强化符文三件套组合与当前出装、已选符文和敌方阵容结合，识破"纸面伤害很高但实战掉胜率"的陷阱。
+- **可核验的透明明细：** 悬停任意强化符文或装备即可查看有效样本数、90% 胜率区间、纸面机制伤害对比、样本偏差敏感度以及计入敌方穿透后的防御收益。
+
+## 真实对局示例（16.24 版本）
+
+### 1. 按真实胜率贡献（pp）、三件套协同与机制对比排序
 
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="三张强化符文卡片上方的徽章" width="720" />
+  <img src="assets/overlay/augment-offer.png" alt="真实 Yasuo 16.24 强化符文覆盖层" width="820" />
 </p>
 
-<p align="center">每张强化符文卡片都有徽章：该选还是该避开、在该英雄全部强化符文中的排名，以及搭配的装备。</p>
+真实 **Yasuo** 对局：**The Boom and the Bass** 以 **+8.7 pp**（Top 3%，与 *Mystic Punch* 构成 `80% · 179` 经验三件套，18,107 有效对局）排名第一；右侧对比栏同时展示纸面伤害，**Jeweled Gauntlet** 虽然纸面增伤 **+47%**，但实战胜率反而 **−3.0 pp**。
+
+### 2. 强化符文驱动的出装转向、守护者装备提前卖出与对局鞋履
 
 <p align="center">
-  <img src="assets/overlay/build-why.png" alt="Build 面板和装备明细" width="720" />
+  <img src="assets/overlay/build-why.png" alt="真实 Jinx 16.24 出装面板与装备明细" width="740" />
 </p>
 
-<p align="center">Build 面板和装备明细：统计、机制、两者之和，以及判断的置信度。</p>
+携带 **Big Shot**（攻速转化为暴击伤害）的真实 **Jinx** 对局：Riemann 将第二件装备转向 **Phantom Dancer (+0.7 pp)**，展示备选装备的双向胜率柱状条，且仅当卖出 *Guardian's Blade* 的退款足以立刻合成下一件传说装备时才提示 **Re-evaluate**，下方附带对局鞋履与每金币防御收益。
+
+### 3. 多路线开局选择与穿透后防御计算
 
 <p align="center">
-  <img src="assets/overlay/build-defense.png" alt="防御卡片" width="480" />
+  <img src="assets/overlay/build-defense.png" alt="真实 Ezreal 16.24 多路线选择器与穿透后防御明细" width="740" />
 </p>
 
-<p align="center">防御行：针对这支敌方队伍，按每金币有效生命值比较护甲、魔法抗性和生命值。</p>
+真实 **Ezreal** 双路线开局（**Trinity Force +0.21** 对比 **Malignance −0.17**）与穿透后防御明细：完整计入敌方物理/魔法伤害占比与每个敌人的百分比穿甲、穿甲和法穿，实时给出每金币有效生命值排序（`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`）。
 
-## 快速开始
+## 快速开始（连接公开后端）
 
-需要 Windows 10 或 11。推荐来自托管的后端，它只响应持有访问密钥的玩家，请向维护者索取密钥。
+需要 **Windows 10 或 11**，**无需访问密钥**。
 
 ### 1. 安装客户端
 
-运行 `Riemann_0.1.0_x64-setup.exe`。安装按用户进行，无需管理员权限。
+运行 `Riemann_0.1.0_x64-setup.exe`。安装按用户进行，无需管理员权限，默认已指向公开后端 `https://35-211-234-65.sslip.io`。
 
-如需自行构建，需要 [Rust](https://rustup.rs)（stable）、[Node.js](https://nodejs.org) 22.18 以上，以及 Rust 链接时需要的 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)（"使用 C++ 的桌面开发"工作负载）。
+如需自行编译，需要 [Rust](https://rustup.rs)（stable）、[Node.js](https://nodejs.org) 22.18+ 与 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)（"使用 C++ 的桌面开发"工作负载）：
 
 ```powershell
 cd client/app
 npm ci
+$env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
+# 输出：client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
 ```
-
-构建前设置 `RIEMANN_DEFAULT_BACKEND`，即可把另一个后端地址设为默认值。
 
 ### 2. 连接并开始游戏
 
-Riemann 位于通知区域。单击它打开控制窗口，填入后端地址和访问密钥并保存。同一窗口还可以设置语言、更正识别错误的卡片标题。
+1. 启动 **Riemann**，程序会常驻在 Windows 通知区域（系统托盘）。
+2. 使用预编译安装包安装时，默认已连接到 **`https://35-211-234-65.sslip.io`**，直接开局即可。
+3. 若从旧版本升级或从源码运行：
+   - 点击系统托盘中的 **Riemann** 图标打开控制窗口。
+   - 将 **Backend address** 填写为 `https://35-211-234-65.sslip.io`。
+   - **Access key** 留空。
+   - 点击 **Save** 保存后即可进入 ARAM: Mayhem 对局。
 
-- 请以 1920×1080 或 2560×1440 分辨率的无边框窗口模式进行游戏。其他分辨率下 Riemann 不读取任何内容，也不显示推荐。
-- 卡片标题按英语或葡萄牙语读取。游戏为其他语言时，按控制窗口中设置的语言读取，因此请选择游戏显示的语言。
-- Windows 使用该语言的 OCR 语言包读取标题。缺少时控制窗口会提示，可在管理员 PowerShell 中添加，例如 `Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'`
+- 请使用 **1920×1080** 或 **2560×1440** 的**无边框窗口模式**。
+- 卡片标题通过英语或葡萄牙语 Windows OCR 包读取；如缺少语言包，控制窗口会提示管理员 PowerShell 安装命令（例如 `Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'`）。
 
 ## 工作原理
 
-1. 目录同步从 CommunityDragon 拉取该版本的英雄、装备和强化符文，从 OP.GG 拉取装备/Core 出装统计，从 [aramgg.com](https://aramgg.com) 拉取 ARAM: Mayhem 强化符文的胜场/场次和经验三件套组合，拟合胜率模型和后验分布并写入新的 SQLite 快照。替换是原子操作，同步失败时会保留之前的快照。
-2. 对局中，Windows 客户端从 Riot 的 Live Client Data API 读取你的英雄、装备、属性和双方阵容。出现强化符文选择时，它用 Windows OCR 读取游戏窗口中的卡片标题，并与目录匹配。
-3. 客户端以该状态向后端请求排序，并把结果绘制在可点击穿透的覆盖层上。覆盖层会将自身排除在屏幕捕获之外，因此不会出现在录像或直播中；页面加载完成之前它也不会显示。
-
-后端运行在服务器上，只响应发送访问密钥的客户端。客户端只与该后端、你电脑上的游戏，以及提供装备图标的 CommunityDragon 通信，从不读取游戏内存。
+1. 私有后端同步 CommunityDragon、OP.GG 与 [aramgg.com](https://aramgg.com) 的数据，拟合胜率与机制效应模型并原子切换快照。
+2. 对局中，Windows 客户端通过 Riot Live Client Data API 与 Windows OCR 读取局内状态并请求 `https://35-211-234-65.sslip.io`。
+3. 排序结果绘制在可点击穿透且不会被录屏/直播捕获的覆盖层上，从不读取或修改游戏内存。
 
 ## 开发
 
-客户端位于 `client/`（规则见 [AGENTS.md](client/AGENTS.md)，设计见 [ARCHITECTURE.md](client/ARCHITECTURE.md)）。后端在私有仓库中开发。
+开源客户端位于 `client/`（[AGENTS.md](client/AGENTS.md)、[ARCHITECTURE.md](client/ARCHITECTURE.md)）。后端在私有仓库中维护。
 
 ```powershell
 cargo test --workspace
@@ -85,12 +101,8 @@ cd app; npm ci; npm run check; npm test
 npx tauri dev
 ```
 
-客户端测试用从真实对局录制的画面检验检测器和 Windows OCR，用录制的 Live Client 数据检验引擎，用真实的后端响应检验解析，并用引擎绘制的视图渲染覆盖层组件。
-
 ## 数据来源与法律声明
 
 ARAM: Mayhem 强化符文胜率统计和经验三件套组合由 [aramgg.com](https://aramgg.com) 通过 ARAMGG Developer API（Community Attribution 等级）提供。游戏素材、英雄、装备和强化符文来自 [CommunityDragon](https://communitydragon.org)，装备 / Core 出装统计来自 [OP.GG](https://op.gg)。
 
 Riemann isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-
-Riemann 未获得 Riot Games 的认可，不代表 Riot Games 或任何正式参与制作或管理 Riot Games 相关产品人员的观点或意见。Riot Games 及所有相关资产均为 Riot Games, Inc. 的商标或注册商标。

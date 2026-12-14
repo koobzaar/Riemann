@@ -7,83 +7,105 @@
 
   <h1>Riemann</h1>
 
-  <p>Augment and item picks for League of Legends ARAM: Mayhem,<br />ranked for the match you are in.</p>
+  <p>Augment and item picks for League of Legends ARAM: Mayhem,<br />ranked for the exact match you are in.</p>
 
   <p><i>made by the math nerds</i></p>
 
   <p><sub><b>English</b> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a></sub></p>
 </div>
 
-Riemann reads your match and tells you which augment to take and what to buy next. Every call shows its statistics and its mechanics, so you can check it. In development, tuned on patch 16.24.
+Riemann reads your live ARAM: Mayhem match and tells you which augment to pick and what to buy next — in win-rate percentage points (**pp**), with the math and evidence open to check on hover. Tuned on patch **16.24**.
 
-> **Private backend:** This repository contains the open-source Windows overlay client only. Recommendations are served by our private backend (hosted separately in a private repository) and require an access key from the maintainer.
+> **Private backend, open to play:** This repository contains the open-source Windows overlay client. The recommendation engine runs on our private backend (developed in a private repository), hosted publicly at **`https://35-211-234-65.sslip.io`** — **anyone can connect for free with no access key required.**
 
-## What it looks like
+## What makes Riemann different
 
-<p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="Badges above three augment cards" width="720" />
-</p>
+Most overlays show static tier lists or generic item popularity. ARAM: Mayhem breaks static builds because a single augment can invert how stats, cooldowns, crits and items scale on your champion.
 
-<p align="center">Each augment card gets a badge with its icon, rank among the champion's augments, item pivots and empirical trios. Hovering a card opens its 90% win-rate interval plot and mechanical power comparison beside the offer.</p>
+- **Every augment, champion kit and synergy mapped:** We mapped the mechanics of every ARAM: Mayhem augment, champion kit and item effect from patch 16.24 — including stat-conversion chains (such as attack speed → crit damage, mana → health/AP, AD ↔ AP, crit overflow and item haste) — and wired them directly into the recommender.
+- **Mechanics + empirical win rates together:** Each pick combines real 16.24 match outcomes and verified empirical augment trios with mechanistic modeling of your current build, chosen augments and enemy team, catching "looks insane on paper, loses in game" traps.
+- **Transparent, auditable math:** Hover any augment or item to inspect sample size, 90% win-rate interval, mechanical power comparison, bias sensitivity and enemy penetration math.
 
-<p align="center">
-  <img src="assets/overlay/build-why.png" alt="Build panel and an item's ledger" width="720" />
-</p>
+## Real match examples (Patch 16.24)
 
-<p align="center">The Graphite Build panel and item ledger: next purchase, interactive alternatives with diverging win-rate bars, starter Tear prompts, sell/swap suggestions, boots and confidence breakdown.</p>
+### 1. Augments ranked by real win impact, trios & mechanical synergy
 
 <p align="center">
-  <img src="assets/overlay/build-defense.png" alt="Defense card" width="480" />
+  <img src="assets/overlay/augment-offer.png" alt="Real Yasuo 16.24 augment offer overlay" width="820" />
 </p>
 
-<p align="center">The defense row: Armor, Magic Resist and Health by effective health per gold after enemy penetration, plus a per-enemy breakdown on hover.</p>
+Real **Yasuo** offer (holding *Mystic Punch* + *Blade of the Ruined King*): **The Boom and the Bass** leads at **+8.7 pp** (Top 3%, verified **80% · 179** trio with *Mystic Punch*, 18,107 effective games and a tight 90% win-rate range) while pointing to *Infinity Edge* next. Hovering also compares raw mechanical damage (*Extra damage before dying*): **Jeweled Gauntlet** shows **+47%** raw damage on paper, yet loses **−3.0 pp** in real 16.24 games — exactly the kind of trap Riemann catches.
 
-## Quick start
+### 2. Augment-driven item pivots, early-spike Guardian sells & matchup boots
 
-You need Windows 10 or 11. Recommendations come from our private hosted backend, which answers only players with an access key — ask the maintainer for one.
+<p align="center">
+  <img src="assets/overlay/build-why.png" alt="Real Jinx 16.24 adaptive build panel and item ledger" width="740" />
+</p>
+
+Real **Jinx** match with **Big Shot** (*attack speed feeds critical strike damage*): Riemann pivots her second slot straight to **Phantom Dancer (+0.7 pp)**, shows diverging win-rate bars for alternatives, plans *Infinity Edge* next, and triggers **Re-evaluate** (`Sell Guardian's Blade → Phantom Dancer · ✓ 785g`) only when the Guardian starter's refund actually completes your next Legendary spike now. Below it: most-played vs matchup boots (*Plated Steelcaps* into 2 enemy marksmen) and live defensive value per gold.
+
+### 3. Multi-route opening picker & post-penetration defense math
+
+<p align="center">
+  <img src="assets/overlay/build-defense.png" alt="Real Ezreal 16.24 opening route picker and post-penetration defense ledger" width="740" />
+</p>
+
+Real **Ezreal** opening routes (**Trinity Force** AD core at **+0.21** vs **Malignance** AP core at **−0.17**) paired with the live **Defense** ledger: Enemy damage split (`72% Physical / 28% Magic`), your effective Armor and MR **after** every enemy's actual `%` armor pen, Lethality and magic pen (*Caitlyn 35% Armor*, *Zed 36 Lethality*, *Lux 12 flat MR*), and exact effective health per gold (`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`).
+
+## Quick start (connect to the public backend)
+
+You need **Windows 10 or 11**. No access key is required.
 
 ### 1. Install the client
 
-Run `Riemann_0.1.0_x64-setup.exe`. It installs per user, with no admin rights.
+Run `Riemann_0.1.0_x64-setup.exe`. It installs per user with no admin rights and comes pre-configured to connect to our public backend (`https://35-211-234-65.sslip.io`).
 
-To build it yourself you need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 22.18+ and the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload, which Rust links with.
+To build the installer yourself, you need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 22.18+ and the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **"Desktop development with C++"** workload:
 
 ```powershell
 cd client/app
 npm ci
+$env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
 ```
-
-Set `RIEMANN_DEFAULT_BACKEND` before building to make another backend address the default.
 
 ### 2. Connect and play
 
-Riemann sits in the notification area. Click it to open the controls window, enter the backend address and your access key, and save. The same window sets the language and fixes a misread card title.
+1. Launch **Riemann** — it runs quietly in the Windows notification area (system tray, near the clock).
+2. If you installed the pre-built setup, it is already connected to **`https://35-211-234-65.sslip.io`**.
+3. If you are updating from an older build or running from source:
+   - Click the **Riemann** icon in the system tray to open the **Controls** window.
+   - Set **Backend address** to:
+     ```
+     https://35-211-234-65.sslip.io
+     ```
+   - Leave **Access key** blank.
+   - Click **Save** and wait for the status indicator to turn connected.
+4. Queue up for **ARAM: Mayhem** — the overlay appears automatically once the match loads.
 
-- Play borderless at 1920×1080 or 2560×1440. At other resolutions Riemann reads nothing and shows no recommendations.
-- Card titles are read in English or Portuguese. A game in another language is read in the language set in the controls window, so pick the one the game shows.
-- Windows reads the titles with that language's OCR pack. The controls window tells you when it is missing, and an admin PowerShell adds it, for example `Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'`.
+**Display & OCR requirements:**
+- Play **Borderless** at **1920×1080** or **2560×1440**. At other resolutions Riemann reads nothing and shows no recommendations.
+- Augment card titles are read via Windows OCR in **English** or **Portuguese**. Pick your game language in the Controls window.
+- If the Windows OCR pack for your language is missing, the Controls window tells you which command to run in an admin PowerShell (for example, `Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'`).
 
 ## How it works
 
-1. A catalog sync pulls the patch's champions, items and augments from CommunityDragon, item and Core build statistics from OP.GG and ARAM: Mayhem augment win/game counts and empirical trios from [aramgg.com](https://aramgg.com), fits the win-rate model and the posteriors and writes a new SQLite snapshot. The swap is atomic, so a failed sync keeps the previous snapshot.
-2. During a match, the Windows client reads your champion, items, stats and both teams from Riot's Live Client Data API. When an augment offer appears, it reads the card titles from the game window with Windows OCR and resolves them against the catalog.
-3. The client asks the backend for a ranking and draws it in a click-through overlay. The overlay excludes itself from screen capture, so it stays out of recordings and streams, and it stays hidden until its page has loaded.
+1. Our private backend syncs patch champions, items and augments from CommunityDragon, item/core build stats from OP.GG, and ARAM: Mayhem augment win/game counts and empirical trios from [aramgg.com](https://aramgg.com), then fits the win-rate + mechanistic effects model into an atomic snapshot.
+2. During a match, the Windows client reads your champion, inventory, gold, stats and both teams from Riot's local Live Client Data API. When an augment offer appears, Windows OCR reads the card titles on screen and resolves them against the catalog.
+3. The client sends your match state to `https://35-211-234-65.sslip.io` and renders the ranking in a click-through overlay excluded from screen capture (invisible in recordings and streams).
 
-Our backend is private, runs on our server, and answers only clients that send a valid access key. The client talks only to that backend, to the game on your machine and to CommunityDragon for item and augment icons, and it never reads the game's memory.
+The client talks only to the configured backend, to the local Riot Live Client API on your machine, and to CommunityDragon for item and augment icons. It never reads or modifies game memory.
 
 ## Development
 
-The client lives in `client/` ([AGENTS.md](client/AGENTS.md) has the rules, [ARCHITECTURE.md](client/ARCHITECTURE.md) the design). The backend is developed in a private repository.
+The open-source Windows client lives in `client/` ([AGENTS.md](client/AGENTS.md) has the rules, [ARCHITECTURE.md](client/ARCHITECTURE.md) the design). The backend is maintained in a private repository.
 
 ```powershell
 cargo test --workspace
 cd app; npm ci; npm run check; npm test
 npx tauri dev
 ```
-
-The client's tests run its detector and Windows OCR on frames recorded from real matches, its engine on a recorded Live Client reading and its parsing on real backend responses, and render the overlay's components from the views the engine draws.
 
 ## Data attribution and legal
 

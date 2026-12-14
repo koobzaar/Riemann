@@ -86,7 +86,7 @@
   {#each rows as swap, index (index)}
     <div class="swap">
       <Tile tile={swap.sell} size={26} />
-      <b class="arrow">â†’</b>
+      <b class="arrow">→</b>
       <Tile tile={swap.buy} size={26} />
       <span class="said">
         <span class="headline fit">{swap.headline}</span>

@@ -87,7 +87,7 @@
   "controls.apply": "Apply",
   "controls.settings": "Settings",
   "controls.backend": "Backend address",
-  "controls.backend_key": "Access key (hosted backend only)",
+  "controls.backend_key": "Access key (optional)",
   "controls.save": "Save",
   "controls.language_windows": "Windows language",
   "controls.mode_aram_mayhem": "ARAM: Mayhem",
