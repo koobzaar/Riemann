@@ -11,6 +11,12 @@
 
   <p><i>made by the math nerds</i></p>
 
+  <p>
+    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe"><b>⬇ Windows용 다운로드 (v0.1.0)</b></a>
+    ·
+    <a href="https://github.com/koobzaar/Riemann/releases/latest">Releases</a>
+  </p>
+
   <p><sub><a href="README.md">English</a> · <b>한국어</b> · <a href="README.zh-CN.md">简体中文</a></sub></p>
 </div>
 
@@ -54,15 +60,21 @@ Riemann은 진행 중인 ARAM: Mayhem 게임을 읽고 어떤 증강을 고를�
 
 실제 **Ezreal** 오프닝 루트(**Trinity Force +0.21** vs **Malignance −0.17**)와 상대의 방어구 관통·물리 관통력·마법 관통력을 모두 반영한 골드당 유효 체력 비교(*Armor 1.18× > Health 1.00× > MR 0.61×*)입니다.
 
-## 빠른 시작 (공개 백엔드 연결 방법)
+## 다운로드 및 빠른 시작
 
-**Windows 10 또는 11**이 필요하며, **접근 키는 필요하지 않습니다.**
+**Windows 10 또는 11**이 필요하며, **접근 키나 계정은 필요하지 않습니다.**
 
-### 1. 클라이언트 설치
+### 1. 다운로드 및 설치
 
-`Riemann_0.1.0_x64-setup.exe`를 실행하세요. 사용자별로 설치되며 관리자 권한이 필요 없고, 기본으로 공개 백엔드(`https://35-211-234-65.sslip.io`)에 연결되어 있습니다.
+1. **[Riemann_0.1.0_x64-setup.exe 다운로드](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe)** 를 클릭하거나 **[Releases 페이지](https://github.com/koobzaar/Riemann/releases/latest)** 의 **Assets**에서 `Riemann_0.1.0_x64-setup.exe`를 받으세요.
+2. 다운로드한 `Riemann_0.1.0_x64-setup.exe`를 실행합니다(사용자별 설치, 관리자 권한 불필요).
+   - *Windows SmartScreen 경고가 뜨면 **추가 정보** → **실행**을 누르세요.*
+3. 기본으로 공개 백엔드(`https://35-211-234-65.sslip.io`)에 연결되어 있으므로 별도 설정 없이 바로 사용할 수 있습니다.
 
-직접 빌드하려면 [Rust](https://rustup.rs)(stable), [Node.js](https://nodejs.org) 22.18 이상, [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)("C++를 사용한 데스크톱 개발" 워크로드)가 필요합니다.
+<details>
+<summary>소스에서 직접 빌드하기</summary>
+
+[Rust](https://rustup.rs)(stable), [Node.js](https://nodejs.org) 22.18 이상, [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)("C++를 사용한 데스크톱 개발" 워크로드)가 필요합니다.
 
 ```powershell
 cd client/app
@@ -71,6 +83,8 @@ $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
 # 출력: client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
 ```
+
+</details>
 
 ### 2. 연결하고 플레이
 

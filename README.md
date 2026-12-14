@@ -11,6 +11,12 @@
 
   <p><i>made by the math nerds</i></p>
 
+  <p>
+    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe"><b>⬇ Download for Windows (v0.1.0)</b></a>
+    ·
+    <a href="https://github.com/koobzaar/Riemann/releases/latest">All Releases</a>
+  </p>
+
   <p><sub><b>English</b> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a></sub></p>
 </div>
 
@@ -52,15 +58,21 @@ Real **Jinx** match with **Big Shot** (*attack speed feeds critical strike damag
 
 Real **Ezreal** opening routes (**Trinity Force** AD core at **+0.21** vs **Malignance** AP core at **−0.17**) paired with the live **Defense** ledger: Enemy damage split (`72% Physical / 28% Magic`), your effective Armor and MR **after** every enemy's actual `%` armor pen, Lethality and magic pen (*Caitlyn 35% Armor*, *Zed 36 Lethality*, *Lux 12 flat MR*), and exact effective health per gold (`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`).
 
-## Quick start (connect to the public backend)
+## Download & Quick start
 
-You need **Windows 10 or 11**. No access key is required.
+You need **Windows 10 or 11**. No access key or account is required.
 
-### 1. Install the client
+### 1. Download and install
 
-Run `Riemann_0.1.0_x64-setup.exe`. It installs per user with no admin rights and comes pre-configured to connect to our public backend (`https://35-211-234-65.sslip.io`).
+1. Click **[Download Riemann_0.1.0_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe)** (or open the **[Releases page](https://github.com/koobzaar/Riemann/releases/latest)** and download `Riemann_0.1.0_x64-setup.exe` under **Assets**).
+2. Double-click the downloaded `Riemann_0.1.0_x64-setup.exe` to install (installs per user, no admin rights needed).
+   - *If Windows SmartScreen shows "Windows protected your PC" (because the indie installer is unsigned), click **More info** → **Run anyway**.*
+3. That's it — the installer already comes pre-configured to connect to our public backend (`https://35-211-234-65.sslip.io`).
 
-To build the installer yourself, you need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 22.18+ and the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **"Desktop development with C++"** workload:
+<details>
+<summary>Want to build it from source instead?</summary>
+
+You need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 22.18+ and the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **"Desktop development with C++"** workload:
 
 ```powershell
 cd client/app
@@ -69,6 +81,8 @@ $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
 # Output: client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
 ```
+
+</details>
 
 ### 2. Connect and play
 

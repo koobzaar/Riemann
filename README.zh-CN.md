@@ -11,6 +11,12 @@
 
   <p><i>made by the math nerds</i></p>
 
+  <p>
+    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe"><b>⬇ 下载 Windows 安装包 (v0.1.0)</b></a>
+    ·
+    <a href="https://github.com/koobzaar/Riemann/releases/latest">所有版本</a>
+  </p>
+
   <p><sub><a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <b>简体中文</b></sub></p>
 </div>
 
@@ -54,15 +60,21 @@ Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp
 
 真实 **Ezreal** 双路线开局（**Trinity Force +0.21** 对比 **Malignance −0.17**）与穿透后防御明细：完整计入敌方物理/魔法伤害占比与每个敌人的百分比穿甲、穿甲和法穿，实时给出每金币有效生命值排序（`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`）。
 
-## 快速开始（连接公开后端）
+## 下载与快速开始
 
-需要 **Windows 10 或 11**，**无需访问密钥**。
+需要 **Windows 10 或 11**，**无需访问密钥或账号**。
 
-### 1. 安装客户端
+### 1. 下载并安装
 
-运行 `Riemann_0.1.0_x64-setup.exe`。安装按用户进行，无需管理员权限，默认已指向公开后端 `https://35-211-234-65.sslip.io`。
+1. 点击 **[下载 Riemann_0.1.0_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe)**（或前往 **[Releases 页面](https://github.com/koobzaar/Riemann/releases/latest)** 在 **Assets** 中下载 `Riemann_0.1.0_x64-setup.exe`）。
+2. 双击运行 `Riemann_0.1.0_x64-setup.exe` 完成安装（按用户安装，无需管理员权限）。
+   - *如果 Windows SmartScreen 弹出提示，点击**更多信息** → **仍要运行**即可。*
+3. 安装包已默认配置好公开后端 `https://35-211-234-65.sslip.io`，无需任何额外设置。
 
-如需自行编译，需要 [Rust](https://rustup.rs)（stable）、[Node.js](https://nodejs.org) 22.18+ 与 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)（"使用 C++ 的桌面开发"工作负载）：
+<details>
+<summary>从源码自行编译</summary>
+
+需要 [Rust](https://rustup.rs)（stable）、[Node.js](https://nodejs.org) 22.18+ 与 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)（"使用 C++ 的桌面开发"工作负载）：
 
 ```powershell
 cd client/app
@@ -71,6 +83,8 @@ $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
 # 输出：client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
 ```
+
+</details>
 
 ### 2. 连接并开始游戏
 
