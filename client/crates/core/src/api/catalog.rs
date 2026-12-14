@@ -36,6 +36,8 @@ pub struct LiveMapping {
     #[serde(default)]
     pub item_icons: HashMap<String, String>,
     #[serde(default)]
+    pub augment_icons: HashMap<String, String>,
+    #[serde(default)]
     pub item_classes: HashMap<String, ItemClass>,
     #[serde(default)]
     pub item_names: LocalizedNames,

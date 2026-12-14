@@ -22,19 +22,19 @@ Riemann reads your match and tells you which augment to take and what to buy nex
   <img src="assets/overlay/augment-offer.png" alt="Badges above three augment cards" width="720" />
 </p>
 
-<p align="center">Each augment card gets a badge: the pick or one to avoid, its rank among the champion's augments and the items it works with.</p>
+<p align="center">Each augment card gets a badge with its icon, rank among the champion's augments, item pivots and empirical trios. Hovering a card opens its 90% win-rate interval plot and mechanical power comparison beside the offer.</p>
 
 <p align="center">
   <img src="assets/overlay/build-why.png" alt="Build panel and an item's ledger" width="720" />
 </p>
 
-<p align="center">The Build panel and an item's ledger: statistics, mechanics, their sum and how confident the call is.</p>
+<p align="center">The Graphite Build panel and item ledger: next purchase, interactive alternatives with diverging win-rate bars, starter Tear prompts, sell/swap suggestions, boots and confidence breakdown.</p>
 
 <p align="center">
   <img src="assets/overlay/build-defense.png" alt="Defense card" width="480" />
 </p>
 
-<p align="center">The defense row: Armor, Magic Resist and Health by effective health per gold against this team.</p>
+<p align="center">The defense row: Armor, Magic Resist and Health by effective health per gold after enemy penetration, plus a per-enemy breakdown on hover.</p>
 
 ## Quick start
 
@@ -69,7 +69,7 @@ Riemann sits in the notification area. Click it to open the controls window, ent
 2. During a match, the Windows client reads your champion, items, stats and both teams from Riot's Live Client Data API. When an augment offer appears, it reads the card titles from the game window with Windows OCR and resolves them against the catalog.
 3. The client asks the backend for a ranking and draws it in a click-through overlay. The overlay excludes itself from screen capture, so it stays out of recordings and streams, and it stays hidden until its page has loaded.
 
-The backend runs on a server and answers only clients that send an access key. The client talks only to that backend, to the game on your machine and to CommunityDragon for item icons, and it never reads the game's memory.
+The backend runs on a server (or locally against a pinned patch cache) and answers clients that send an access key. The client talks only to that backend, to the game on your machine and to CommunityDragon for item and augment icons, and it never reads the game's memory.
 
 ## Development
 

@@ -25,13 +25,16 @@
     {#if badge.close_call}<b class="tone-tie">{badge.close_call}</b>{/if}
     <span class="fit tone-{badge.value[1]}">{badge.value[0]}</span>
   </div>
-  <strong class="fit">{badge.name}</strong>
+  <div class="title">
+    {#if badge.icon}<MiniIcon url={badge.icon} letter={badge.name} size={22} />{/if}
+    <strong class="fit">{badge.name}</strong>
+  </div>
   {#if badge.why[0]}
     {@const line = badge.why[0]}
     <div class="why">
       <MiniIcon url={line.icon_url} letter={line.letter} size={30} />
       <span>{line.text}</span>
-      {#if line.value && !badge.evidence.power}<b class="tone-{line.tone}">{line.value}</b>{/if}
+      {#if line.value && !badge.power_ranked}<b class="tone-{line.tone}">{line.value}</b>{/if}
     </div>
   {/if}
   {#if badge.stats}
@@ -75,7 +78,8 @@
   .head, .stats { font-size: 15px; }
   .head b { white-space: nowrap; }
   .head span, .stats b { margin-left: auto; }
-  strong { display: block; font-size: 19px; margin: 3px 0 6px; }
+  .title { display: flex; align-items: center; gap: 7px; margin: 3px 0 6px; }
+  strong { min-width: 0; font-size: 19px; }
   .why span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .why b { white-space: nowrap; }
   .stats { margin-top: 6px; }

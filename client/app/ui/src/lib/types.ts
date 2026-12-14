@@ -54,10 +54,13 @@ export interface Tile {
 
 export interface BadgeView {
   name: string;
+  icon?: string;
+  power_ranked?: boolean;
   evidence: {
     standing: string | null;
     games: string | null;
     interval: string | null;
+    interval_bounds?: [number, number] | null;
     chance: string | null;
     margin: string | null;
     item: [string, string | null] | null;

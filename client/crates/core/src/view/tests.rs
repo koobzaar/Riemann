@@ -27,6 +27,8 @@ fn badge(rank: usize, wr_delta: f64) -> Badge {
         position: rank - 1,
         rank,
         name: format!("Augment {rank}"),
+        icon: None,
+        power_ranked: false,
         reason: "Top 20%".into(),
         close_call: rank == 1,
         top_percent: Some(20),
@@ -64,6 +66,7 @@ fn an_unreadable_card_leaves_every_badge_neutral() {
 fn a_trap_and_a_clear_loss_are_flagged_and_long_synergies_collapse() {
     let mut trap = badge(1, 0.01);
     trap.trap = true;
+    trap.icon = Some("icon.png".into());
     trap.why = (0..6).map(|n| WhyLine::new(format!("synergy {n}"), "+0.10", Tone::Up)).collect();
     let cards = [card(0), card(1), card(2)];
     let shown = badges(&offered(vec![trap, badge(2, -0.01), badge(3, -0.03)], false), &cards, pt());
@@ -78,8 +81,20 @@ fn a_trap_and_a_clear_loss_are_flagged_and_long_synergies_collapse() {
         ]
     );
     assert!(shown[0].trap);
+    assert_eq!(shown[0].icon.as_deref(), Some("icon.png"));
+    assert!(shown[1].icon.is_none());
     let why: Vec<&str> = shown[0].why.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(why, ["synergy 0", "synergy 1", "synergy 2", "+3"]);
+}
+
+#[test]
+fn winrate_badges_keep_best_pick_headline_while_exposing_sidebar_power() {
+    let mut best = badge(1, 0.03);
+    best.evidence.power = Some((0.25, "+25%".into()));
+    let shown = badges(&offered(vec![best, badge(2, 0.0), badge(3, -0.02)], false), &[card(0), card(1), card(2)], pt());
+    assert_eq!(shown[0].rank.as_ref().map(|(t, _)| t.as_str()), Some(pt().t("ui.best_aug")));
+    assert!(!shown[0].power_ranked);
+    assert_eq!(shown[0].evidence.power.as_ref().map(|(_, s)| s.as_str()), Some("+25%"));
 }
 
 fn row(id: &str, owned: bool) -> ItemRow {

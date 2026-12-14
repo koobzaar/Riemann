@@ -37,12 +37,16 @@ test("a trap badge and its reasons render", () => {
   const badge: BadgeView = {
     ...fixture<View>("mayhem_offer").badges[1]!,
     trap: true,
-    evidence: { ...fixture<View>("mayhem_offer").badges[1]!.evidence, power: null },
+    power_ranked: false,
+    icon: "augment-card.png",
     why: [{ code: "", icon_url: null, letter: "I", text: "Combina com Inventor Apex", tone: "up", value: "+0,16" }],
   };
   const html = render(Badge, { props: { badge } }).body;
   assert.match(html, /class="badge[^"]* trap"/);
   assert.ok(html.includes("Combina com Inventor Apex") && html.includes("+0,16"));
+  assert.ok(html.includes('src="augment-card.png"'));
+  delete badge.icon;
+  assert.ok(!render(Badge, { props: { badge } }).body.includes("augment-card.png"));
 });
 
 test("the opening picker offers one button per build and no route switch", () => {
@@ -84,6 +88,7 @@ test("card hover reveals evidence while the default focus keeps only the item an
     const hovered = render(Offers, { props: { ...props, cursor } }).body;
     if (b.evidence.games && b.evidence.interval) {
       assert.ok(hovered.includes(b.evidence.games) && hovered.includes(b.evidence.interval));
+      assert.ok(hovered.includes('class="interval '), "draws the 90% interval plot");
     } else {
       assert.ok(!hovered.includes(best.evidence.interval!) && !hovered.includes("null"));
       assert.ok(hovered.includes(b.evidence.power![1]));

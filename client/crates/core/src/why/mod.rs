@@ -113,11 +113,11 @@ pub struct Names<'a> {
 }
 
 impl Names<'_> {
-    /// `(display name, icon url)`; augments have no icon in the catalog.
+    /// Display name and optional icon for the requested entity type.
     pub fn of(&self, id: &str, kind: EntityKind) -> (String, Option<String>) {
         let lang = self.locale.backend();
         match kind {
-            EntityKind::Augment => (self.mapping.augment_name(id, lang), None),
+            EntityKind::Augment => (self.mapping.augment_name(id, lang), self.mapping.augment_icons.get(id).cloned()),
             EntityKind::Item => (self.mapping.item_name(id, lang), self.mapping.icon(id).map(str::to_owned)),
         }
     }

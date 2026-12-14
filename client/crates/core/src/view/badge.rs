@@ -26,9 +26,14 @@ const AVOID_DELTA: f64 = -0.025;
 pub struct BadgeView {
     pub card: DesignRect,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     pub evidence: crate::analysis::Evidence,
     /// Highlight the top-ranked card.
     pub first: bool,
+    /// True only when the backend ranked this offer on the power scale.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub power_ranked: bool,
     /// A warning outline: a popular trap.
     pub trap: bool,
     /// `None` when a card is unreadable: the badge shows the standing alone.
@@ -56,10 +61,7 @@ fn augment_badge(badge: &Badge, card: DesignRect, neutral: bool, locale: Locale)
         if badge.trap {
             (locale.t("ui.trap_aug").to_owned(), Tone::Down)
         } else if first {
-            (
-                locale.t(if badge.evidence.power.is_some() { "graph.power" } else { "ui.best_aug" }).to_owned(),
-                Tone::Gold,
-            )
+            (locale.t(if badge.power_ranked { "graph.power" } else { "ui.best_aug" }).to_owned(), Tone::Gold)
         } else if badge.wr_delta.is_some_and(|d| d <= AVOID_DELTA) {
             (locale.t("ui.avoid_aug").to_owned(), Tone::Down)
         } else {
@@ -90,8 +92,10 @@ fn augment_badge(badge: &Badge, card: DesignRect, neutral: bool, locale: Locale)
     BadgeView {
         card,
         name: badge.name.clone(),
+        icon: badge.icon.clone(),
         evidence: badge.evidence.clone(),
         first,
+        power_ranked: badge.power_ranked,
         trap: badge.trap,
         rank,
         close_call: close_call(badge.close_call && !neutral, locale),

@@ -96,7 +96,12 @@ impl Harness {
             last_items: Arc::default(),
             revision: Arc::new(AtomicU64::new(0)),
         };
-        let mut harness = Self { engine: Engine::new(Locale::get("pt_br"), None, true), analyzer, reader, now: 100.0 };
+        let mut harness = Self {
+            engine: Engine::new(Locale::get(if en() { "en_us" } else { "pt_br" }), None, true),
+            analyzer,
+            reader,
+            now: 100.0,
+        };
         harness.send(Event::Window(Some(Window { id: 1, focused: true, language: None })));
         harness
     }
@@ -162,7 +167,16 @@ fn rendered(effects: &[Effect]) -> Option<&View> {
 
 /// The overlay UI renders these views in its tests (`app/ui/src/overlay/render.test.ts`), so
 /// the file must hold what the engine draws.
+fn en() -> bool {
+    std::env::var_os("RIEMANN_UI_DUMP").is_some()
+}
 fn ui_fixture(name: &str, view: &impl serde::Serialize) {
+    if let Some(dir) = std::env::var_os("RIEMANN_UI_DUMP") {
+        let out = std::path::Path::new(&dir).join(format!("{name}.json"));
+        let json = serde_json::to_string_pretty(view).expect("serializable");
+        std::fs::write(out, json).expect("write UI fixture");
+        return;
+    }
     let path = format!("{}/../../app/ui/src/overlay/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
     let actual = serde_json::to_value(view).expect("serializable");
     let expected: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("the UI fixture")).expect("JSON");
@@ -192,6 +206,17 @@ fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
     let mut h = Harness::in_match();
     let asked = h.grab(seen("05-29"));
     let effects = h.complete(&asked);
+    if en() {
+        let retry = {
+            h.after(0.4);
+            h.after(0.1)
+        };
+        h.complete(&retry);
+        let first = h.correct(["ADAPt", "Apex Inventor", "Big Brain"]);
+        let effects = h.settle(first);
+        ui_fixture("mayhem_offer", rendered(&effects).expect("badges"));
+        return;
+    }
     assert_eq!(h.reader.reads(), 3);
     assert_eq!(names(&effects), [None, None, None]);
 
@@ -553,8 +578,11 @@ fn a_picked_core_build_holds_through_a_purchase_on_its_route() {
     assert_eq!(work(&bought).expect("analyzed").selected_core_build.as_ref(), Some(&picked));
     let shown = h.settle(bought);
     let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
-    assert_eq!(panel.switch_build.as_deref(), Some("↺ Soltar rota"));
     ui_fixture("mayhem_route", &panel);
+    if en() {
+        return;
+    }
+    assert_eq!(panel.switch_build.as_deref(), Some("↺ Soltar rota"));
     assert_eq!(h.engine.session.selected_core_build.as_ref(), Some(&picked));
     assert!(h.engine.session.opening_done);
 

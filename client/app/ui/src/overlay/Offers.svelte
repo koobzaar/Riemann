@@ -21,6 +21,17 @@
   const width = $derived(Math.min(330, left - 48, stage.width - right - 48));
   const pivot = $derived(focus?.evidence.item && !focus.why[0]?.text.includes(focus.evidence.item[0]) ? focus.evidence.item : null);
   const peak = $derived(Math.max(...badges.map(b => Math.abs(b.evidence.power?.[0] ?? 0))));
+  const leftBlocked = $derived(panel !== null && panel.left < left && panel.top < top + 240 && panel.bottom > top);
+  const rightBlocked = $derived(panel !== null && panel.right > right && panel.top < top + 340 && panel.bottom > top);
+
+  function intervalBar(bounds: [number, number]) {
+    const [lo, hi] = bounds;
+    const clamp = (v: number) => Math.max(0, Math.min(100, (v + 4) * 10));
+    const start = clamp(lo);
+    const end = clamp(hi);
+    const tone = lo > 0 ? "positive" : hi < 0 ? "negative" : "neutral";
+    return { left: start, width: Math.max(4, end - start), tone };
+  }
 </script>
 
 {#each badges as badge (badge.card.left)}
@@ -30,7 +41,7 @@
   {@const e = focus.evidence}
   <div class="sides" style:top="{top}px" style:--size="{width}px" style:--room="{stage.height-top-12}px">
     {#key focus.name}
-      {#if (!panel || panel.left >= left) && (pivot || e.margin)}
+      {#if !leftBlocked && (pivot || e.margin)}
         <aside style:right="{stage.width-left+20}px">
           {#if pivot}
             <small>{strings["graph.suggest"]}</small>
@@ -43,10 +54,16 @@
           {/if}
         </aside>
       {/if}
-      {#if hovered && (!panel || panel.right <= right) && (e.games || e.standing || e.power || focus.why.length > 1)}
+      {#if hovered && !rightBlocked && (e.games || e.standing || e.power || focus.why.length > 1)}
         <aside style:left="{right+20}px">
           {#if e.standing}<small>{e.standing}</small>{/if}
           {#if e.games}<div class="sample">{e.games}</div>{/if}
+          {#if e.interval_bounds}
+            {@const bar = intervalBar(e.interval_bounds)}
+            <div class="interval {bar.tone}">
+              <i style:left="{bar.left}%" style:width="{bar.width}%"></i>
+            </div>
+          {/if}
           {#if e.interval}<p>{e.interval}</p>{/if}
           {#if e.chance}<p>{e.chance}</p>{/if}
           {#if peak && e.power}
@@ -101,6 +118,30 @@
   }
   hr { border: none; border-top: 1px solid var(--hairline); margin: 18px 0; }
   .tied { color: var(--tear-text); }
+  .interval {
+    position: relative;
+    height: 7px;
+    margin-top: 12px;
+    border-radius: 5px;
+    background: var(--hairline);
+  }
+  .interval::after {
+    content: "";
+    position: absolute;
+    left: 40%;
+    top: -3px;
+    height: 13px;
+    border-left: 1px solid var(--silver);
+  }
+  .interval i {
+    position: absolute;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--silver);
+    animation: grow .25s ease-out;
+  }
+  .interval.positive i { background: var(--teal); }
+  .interval.negative i { background: var(--down); }
   .bar { display: grid; grid-template-columns: 1fr 25% 52px; gap: 6px; align-items: center; margin-top: 12px; font-size: 15px; }
   .bar b { text-align: right; }
   .track, i { display: block; height: 7px; border-radius: 5px; background: var(--hairline); }

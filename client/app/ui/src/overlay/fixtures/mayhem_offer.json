@@ -12,6 +12,10 @@
         "chance": null,
         "games": "12.198 jogos efetivos",
         "interval": "Faixa de 90% de vitórias · −1,9 pp a −0,4 pp",
+        "interval_bounds": [
+          -1.9,
+          -0.4
+        ],
         "item": [
           "Cajado do Arcanjo",
           "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png"
@@ -26,6 +30,7 @@
       "fill": 0.76,
       "first": true,
       "name": "Inteligência Essencial",
+      "power_ranked": true,
       "rank": [
         "⚠ Armadilha popular",
         "down"
@@ -84,6 +89,7 @@
       "fill": null,
       "first": false,
       "name": "ADAPte-se",
+      "power_ranked": true,
       "rank": [
         "#2 Alternativa",
         "plain"
@@ -125,6 +131,10 @@
         "chance": null,
         "games": "4.369 jogos efetivos",
         "interval": "Faixa de 90% de vitórias · −4,0 pp a −1,6 pp",
+        "interval_bounds": [
+          -4.0,
+          -1.6
+        ],
         "item": [
           "Concretizador",
           "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png"
@@ -139,6 +149,7 @@
       "fill": 0.49,
       "first": false,
       "name": "Inventor Apex",
+      "power_ranked": true,
       "rank": [
         "Pouca sinergia",
         "down"

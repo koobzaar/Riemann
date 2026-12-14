@@ -26,6 +26,9 @@ pub struct Badge {
     pub position: usize,
     pub rank: usize,
     pub name: String,
+    pub icon: Option<String>,
+    /// True only when the backend ranked this offer on the power scale.
+    pub power_ranked: bool,
     /// Where it stands among the champion's augments: `Top 12%` or "few games".
     pub reason: String,
     pub close_call: bool,
@@ -258,7 +261,10 @@ pub(super) fn augments(
     }
     let slot_index = u32::try_from(work.chosen.len() + 1).unwrap_or(u32::MAX);
     let request = AugmentsRequest { context, slot_index, offered_augments: &ids, top_item_pivots_k: 1 };
-    let ranked = backend.augments(&request)?.on_ranked_scale();
+    let raw = backend.augments(&request)?;
+    let raw_power: HashMap<String, f64> =
+        raw.recommendations.iter().filter_map(|r| r.score.power_score.map(|p| (r.canonical_id.clone(), p))).collect();
+    let ranked = raw.on_ranked_scale();
     current.check()?;
     same_snapshot(snapshot, &ranked.snapshot_id)?;
     let returned: HashSet<&String> = ranked.recommendations.iter().map(|r| &r.canonical_id).collect();
@@ -281,10 +287,13 @@ pub(super) fn augments(
                     if offered.partial { None } else { ranked.recommendations.get(index + 1) },
                     rows,
                     &context.current_items,
+                    raw_power.get(&rec.canonical_id).copied(),
                 ),
                 position: positions[rec.canonical_id.as_str()],
                 rank: index + 1,
                 name: rec.display_name.clone(),
+                icon: rows.mapping.augment_icons.get(&rec.canonical_id).cloned(),
+                power_ranked: rec.score.power_score.is_some(),
                 reason: match (rec.score.power_score, top_percent) {
                     (Some(power), _) => {
                         rows.locale.tf("flow.power", &[("value", &percent(rows.locale, power, Sign::Always))])
