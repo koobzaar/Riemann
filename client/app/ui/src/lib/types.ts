@@ -65,6 +65,9 @@ export interface BadgeView {
     margin: string | null;
     item: [string, string | null] | null;
     power: [number, string] | null;
+    synergy_summary?: string | null;
+    synergies?: WhyLine[];
+    power_breakdown?: WhyLine[];
   };
   card: DesignRect;
   first: boolean;

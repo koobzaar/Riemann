@@ -25,7 +25,28 @@
           0.1938296192476052,
           "+19%"
         ],
-        "standing": "Nº 24 de 104 neste campeão"
+        "power_breakdown": [
+          {
+            "code": "",
+            "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+            "letter": "B",
+            "text": "Com Bastão das Eras",
+            "tone": "up",
+            "value": "+19%"
+          }
+        ],
+        "standing": "Nº 24 de 104 neste campeão",
+        "synergies": [
+          {
+            "code": "",
+            "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+            "letter": "B",
+            "text": "Com Bastão das Eras",
+            "tone": "up",
+            "value": "+0,4 pp"
+          }
+        ],
+        "synergy_summary": "Base −1,1 pp · Sinergias −0,7 pp"
       },
       "fill": 0.76,
       "first": true,
@@ -36,7 +57,7 @@
         "down"
       ],
       "stats": [
-        "−1,1 pp",
+        "−1,8 pp",
         "down"
       ],
       "trap": true,
@@ -83,6 +104,16 @@
         "power": [
           0.1710103534320555,
           "+17%"
+        ],
+        "power_breakdown": [
+          {
+            "code": "",
+            "icon_url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6657_mage_t4_rodofages.png",
+            "letter": "B",
+            "text": "Com Bastão das Eras",
+            "tone": "up",
+            "value": "+17%"
+          }
         ],
         "standing": null
       },

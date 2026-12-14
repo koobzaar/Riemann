@@ -1,6 +1,6 @@
 //! The synergies of an augment card.
 
-use super::{Names, Tone, WhyLine, first_letter, phrase::line, power::power_lines};
+use super::{Names, Tone, WhyLine, first_letter, logit_pp, phrase::line, power::power_lines, pp_rounds_to_zero};
 use crate::{
     api::{AugmentRecommendation, EntityKind, Reason},
     i18n::{Locale, Sign},
@@ -12,6 +12,23 @@ fn augment_driven(code: &str) -> bool {
     PREFIXES.iter().any(|p| code.starts_with(p)) || matches!(code, "required_by_augment" | "mechanistic_pivot")
 }
 
+fn is_ledger_baseline(code: &str) -> bool {
+    matches!(code, "own_mechanics" | "reference_context")
+}
+
+/// Every synergy that moves an augment's win rate in `pp` (excluding baseline self/reference terms),
+/// sorted largest first, for the hover sidebar breakdown.
+pub fn augment_synergies(rec: &AugmentRecommendation, locale: Locale, names: &Names<'_>) -> Vec<WhyLine> {
+    let mut weighted: Vec<&Reason> = rec
+        .score
+        .reasons
+        .iter()
+        .filter(|r| !pp_rounds_to_zero(r.delta_logit) && !is_ledger_baseline(&r.code))
+        .collect();
+    weighted.sort_by(|a, b| b.delta_logit.abs().total_cmp(&a.delta_logit.abs()).then_with(|| a.code.cmp(&b.code)));
+    weighted.iter().map(|r| line(r, locale, names, false)).collect()
+}
+
 /// Every synergy that moves an augment card's score, largest first, plus its proven trio,
 /// a trap alert and the item it opens.
 pub fn augment_reasons(rec: &AugmentRecommendation, locale: Locale, names: &Names<'_>) -> Vec<WhyLine> {
@@ -19,7 +36,11 @@ pub fn augment_reasons(rec: &AugmentRecommendation, locale: Locale, names: &Name
     let trio = rec.trio_matches.first();
     let mut weighted: Vec<&Reason> = reasons
         .iter()
-        .filter(|r| r.delta_logit != 0.0 && !(trio.is_some() && r.code == "empirical_augment_trio"))
+        .filter(|r| {
+            !pp_rounds_to_zero(r.delta_logit)
+                && !is_ledger_baseline(&r.code)
+                && !(trio.is_some() && r.code == "empirical_augment_trio")
+        })
         .collect();
     weighted.sort_by(|a, b| b.delta_logit.abs().total_cmp(&a.delta_logit.abs()).then_with(|| a.code.cmp(&b.code)));
     let power = rec.score.power_score.is_some();
@@ -35,16 +56,18 @@ pub fn augment_reasons(rec: &AugmentRecommendation, locale: Locale, names: &Name
             best.partner_augment_ids.iter().map(|id| names.of(id, EntityKind::Augment).0).collect();
         let joined = partners.join(" + ");
         let key = if best.completed { "why.trio_completes" } else { "why.trio" };
-        let weight = reasons.iter().find(|r| r.code == "empirical_augment_trio" && r.delta_logit != 0.0);
+        let weight = reasons.iter().find(|r| r.code == "empirical_augment_trio" && !pp_rounds_to_zero(r.delta_logit));
         let value = match weight {
-            Some(r) => locale.number(r.delta_logit, 2, Sign::Always),
+            Some(r) => logit_pp(locale, r.delta_logit),
             None => format!(
                 "{}% · {}",
                 locale.number(best.win_rate * 100.0, 0, Sign::Negative),
                 locale.number(f64::from(best.games), 0, Sign::Negative)
             ),
         };
+        let icon = best.partner_augment_ids.first().and_then(|id| names.of(id, EntityKind::Augment).1);
         let mut trio_line = WhyLine::new(locale.tf(key, &[("partners", &joined)]), value, Tone::Up);
+        trio_line.icon_url = icon;
         trio_line.letter = partners.first().map(|p| first_letter(p)).unwrap_or_default();
         match weight.filter(|_| !power) {
             // In magnitude order among the weighted reasons.

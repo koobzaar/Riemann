@@ -36,21 +36,21 @@ Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp
 
 ## 真实对局示例（16.24 版本）
 
-### 1. 按真实胜率贡献（pp）、三件套协同与机制对比排序
+### 1. 按真实胜率贡献（pp）与逐项协同明细排序
 
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="真实 Yasuo 16.24 强化符文覆盖层" width="820" />
+  <img src="assets/overlay/augment-offer.png" alt="真实 Ryze 16.24 强化符文覆盖层" width="820" />
 </p>
 
-真实 **Yasuo** 对局：**The Boom and the Bass** 以 **+8.7 pp**（Top 3%，与 *Mystic Punch* 构成 `80% · 179` 经验三件套，18,107 有效对局）排名第一；右侧对比栏同时展示纸面伤害，**Jeweled Gauntlet** 虽然纸面增伤 **+47%**，但实战胜率反而 **−3.0 pp**。
+真实 **Ryze** 对局（已持有 *Rod of Ages*、*Archangel's Staff* 与 *Mind to Matter*）：**Overflow** 达到 **+9.4 pp**（**基础 +4.4 pp · 协同 +5.1 pp**），侧边栏逐行展示每个协同项的 **`pp`** 与 **`%` 机制伤害**（*Mind to Matter +3.0 pp*、*Archangel's Staff +1.0 pp / +19%*、*Rod of Ages +1.0 pp / +16%*），同时识破纸面增伤 **+96%** 但实战 **−2.6 pp** 的 **Jeweled Gauntlet**。
 
-### 2. 强化符文驱动的出装转向、守护者装备提前卖出与对局鞋履
+### 2. 强化符文驱动的出装推荐与逐项 pp · 机制伤害明细
 
 <p align="center">
   <img src="assets/overlay/build-why.png" alt="真实 Jinx 16.24 出装面板与装备明细" width="740" />
 </p>
 
-携带 **Big Shot**（攻速转化为暴击伤害）的真实 **Jinx** 对局：Riemann 将第二件装备转向 **Phantom Dancer (+0.7 pp)**，展示备选装备的双向胜率柱状条，且仅当卖出 *Guardian's Blade* 的退款足以立刻合成下一件传说装备时才提示 **Re-evaluate**，下方附带对局鞋履与每金币防御收益。
+携带 **Big Shot** 与 **It's Critical** 的真实 **Jinx** 对局：**Infinity Edge** 达到 **+9.1 pp**（**+1.2 pp** 基础 + **+8.0 pp** 协同），逐行给出每个强化符文、已购装备与敌方因素的 **`pp`** 贡献以及 **+186% 机制伤害**拆解。
 
 ### 3. 多路线开局选择与穿透后防御计算
 

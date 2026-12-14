@@ -1,11 +1,13 @@
 //! Item rows in the player's language, built from a catalog and backend recommendations.
 
+use std::collections::HashMap;
+
 use serde::Serialize;
 
 use crate::{
     api::{EntityKind, ItemRecommendation, ItemsResponse, LiveMapping},
     i18n::{Locale, Sign},
-    why::{Names, WhySection, item_ledger, percent},
+    why::{Names, WhyLine, WhySection, item_ledger_with_power, logit_pp, percent, pp_rounds_to_zero},
 };
 
 pub const TEAR_ID: &str = "tear_of_the_goddess";
@@ -129,14 +131,33 @@ impl<'a> RowMaker<'a> {
         ItemRow { owned: true, ..self.item(id) }
     }
 
+    #[cfg(test)]
     pub(super) fn ranked_response(&self, response: &ItemsResponse) -> Vec<ItemRow> {
         let recs: Vec<&ItemRecommendation> = response.recommendations.iter().collect();
-        self.ranked(&recs, response.inferred_slot_index)
+        self.ranked_with_power(&recs, response.inferred_slot_index, None)
+    }
+
+    pub(super) fn ranked_response_with_power(
+        &self,
+        response: &ItemsResponse,
+        raw_power: &HashMap<String, (f64, Vec<WhyLine>)>,
+    ) -> Vec<ItemRow> {
+        let recs: Vec<&ItemRecommendation> = response.recommendations.iter().collect();
+        self.ranked_with_power(&recs, response.inferred_slot_index, Some(raw_power))
     }
 
     /// One row per recommendation, ranked in the order given, each with its ledger; the first
     /// names its runner-up when the two are a close call.
     pub(super) fn ranked(&self, recs: &[&ItemRecommendation], inferred_slot_index: Option<u32>) -> Vec<ItemRow> {
+        self.ranked_with_power(recs, inferred_slot_index, None)
+    }
+
+    fn ranked_with_power(
+        &self,
+        recs: &[&ItemRecommendation],
+        inferred_slot_index: Option<u32>,
+        raw_power: Option<&HashMap<String, (f64, Vec<WhyLine>)>>,
+    ) -> Vec<ItemRow> {
         recs.iter()
             .enumerate()
             .map(|(index, rec)| {
@@ -146,24 +167,45 @@ impl<'a> RowMaker<'a> {
                 let tie_with = other
                     .filter(|_| close_call)
                     .map(|o| Box::new(self.with_stats(self.item_named(&o.item_id, &o.display_name), o)));
+                let item_power =
+                    raw_power.and_then(|map| map.get(&rec.item_id)).map(|(p, lines)| (*p, lines.as_slice()));
                 let ledger = Ledger {
                     score: match rec.score.power_score {
                         Some(power) => percent(self.locale, power, Sign::Always),
-                        None => self.locale.number(rec.score.composite_score, 2, Sign::Negative),
+                        None => logit_pp(self.locale, rec.score.composite_score),
                     },
-                    sections: item_ledger(rec, other, index + 1, inferred_slot_index, self.locale, &self.names()),
+                    sections: item_ledger_with_power(
+                        rec,
+                        other,
+                        index + 1,
+                        inferred_slot_index,
+                        self.locale,
+                        &self.names(),
+                        item_power,
+                    ),
                 };
+                let best_synergy = rec
+                    .score
+                    .reasons
+                    .iter()
+                    .filter(|t| {
+                        !pp_rounds_to_zero(t.delta_logit)
+                            && !matches!(t.code.as_str(), "own_mechanics" | "reference_context")
+                    })
+                    .max_by(|a, b| a.delta_logit.abs().total_cmp(&b.delta_logit.abs()))
+                    .or_else(|| {
+                        rec.score
+                            .reasons
+                            .iter()
+                            .filter(|t| !pp_rounds_to_zero(t.delta_logit))
+                            .max_by(|a, b| a.delta_logit.abs().total_cmp(&b.delta_logit.abs()))
+                    });
                 ItemRow {
                     reason: if let Some(power) = rec.score.power_score {
                         self.locale.tf("graph.power_gain", &[("value", &percent(self.locale, power, Sign::Always))])
-                    } else if let Some(term) = rec
-                        .score
-                        .reasons
-                        .iter()
-                        .filter(|t| t.delta_logit != 0.0)
-                        .max_by(|a, b| a.delta_logit.abs().total_cmp(&b.delta_logit.abs()))
-                    {
-                        crate::why::phrase(term, self.locale, &self.names()).0
+                    } else if let Some(term) = best_synergy {
+                        let text = crate::why::phrase(term, self.locale, &self.names()).0;
+                        format!("{text} ({})", logit_pp(self.locale, term.delta_logit))
                     } else if rec.score.effective_sample_size > 0.0 {
                         self.locale.games(rec.score.effective_sample_size)
                     } else {
@@ -185,7 +227,12 @@ impl<'a> RowMaker<'a> {
     }
 
     fn with_stats(&self, row: ItemRow, rec: &ItemRecommendation) -> ItemRow {
-        let (delta, sample) = (rec.score.standardized_wr_delta, rec.score.effective_sample_size);
+        let sample = rec.score.effective_sample_size;
+        let delta = if pp_rounds_to_zero(rec.score.mechanistic_delta_logit) {
+            rec.score.standardized_wr_delta
+        } else {
+            1.0 / (1.0 + (-rec.score.composite_score).exp()) - 0.5
+        };
         let stats = Stats {
             delta,
             value: self.locale.number(delta * 100.0, 1, Sign::Always),

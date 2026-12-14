@@ -8,7 +8,7 @@ use crate::{
     api::{AugmentRecommendation, AugmentsRequest, Context, LiveMapping, ResolveRequest},
     i18n::Sign,
     source::{Backend, SourceError, TitleReader},
-    why::{WhyLine, augment_reasons, percent},
+    why::{WhyLine, augment_reasons, percent, power_lines, pp_rounds_to_zero},
 };
 
 /// What a card resolved to: `(canonical id, display name)`; `None` when unreadable.
@@ -262,8 +262,14 @@ pub(super) fn augments(
     let slot_index = u32::try_from(work.chosen.len() + 1).unwrap_or(u32::MAX);
     let request = AugmentsRequest { context, slot_index, offered_augments: &ids, top_item_pivots_k: 1 };
     let raw = backend.augments(&request)?;
-    let raw_power: HashMap<String, f64> =
-        raw.recommendations.iter().filter_map(|r| r.score.power_score.map(|p| (r.canonical_id.clone(), p))).collect();
+    let names = rows.names();
+    let raw_power: HashMap<String, (f64, Vec<WhyLine>)> = raw
+        .recommendations
+        .iter()
+        .filter_map(|r| {
+            r.score.power_score.map(|p| (r.canonical_id.clone(), (p, power_lines(&r.score, rows.locale, &names))))
+        })
+        .collect();
     let ranked = raw.on_ranked_scale();
     current.check()?;
     same_snapshot(snapshot, &ranked.snapshot_id)?;
@@ -272,7 +278,6 @@ pub(super) fn augments(
         return Err(contract("the augment ranking does not cover the offered cards"));
     }
     let close = close_call(&ranked.recommendations);
-    let names = rows.names();
     let positions = positions(&offered.titles);
     offered.badges = ranked
         .recommendations
@@ -281,13 +286,23 @@ pub(super) fn augments(
         .map(|(index, rec)| {
             let top_percent = top_percent(rec.champion_rank, rec.champion_rank_total);
             let sampled = rec.score.effective_sample_size > 0.0;
+            let (raw_p, p_lines) = raw_power
+                .get(&rec.canonical_id)
+                .map(|(p, lines)| (Some(*p), lines.clone()))
+                .unwrap_or((None, Vec::new()));
+            let effective_wr_delta = if pp_rounds_to_zero(rec.score.mechanistic_delta_logit) {
+                rec.score.standardized_wr_delta
+            } else {
+                1.0 / (1.0 + (-rec.score.composite_score).exp()) - 0.5
+            };
             Badge {
                 evidence: super::evidence::evidence(
                     rec,
                     if offered.partial { None } else { ranked.recommendations.get(index + 1) },
                     rows,
                     &context.current_items,
-                    raw_power.get(&rec.canonical_id).copied(),
+                    raw_p,
+                    p_lines,
                 ),
                 position: positions[rec.canonical_id.as_str()],
                 rank: index + 1,
@@ -306,11 +321,11 @@ pub(super) fn augments(
                 top_percent,
                 why: augment_reasons(rec, rows.locale, &names),
                 stats: if sampled {
-                    rows.locale.stats_line(rec.score.standardized_wr_delta, rec.score.effective_sample_size)
+                    rows.locale.stats_line(effective_wr_delta, rec.score.effective_sample_size)
                 } else {
                     String::new()
                 },
-                wr_delta: sampled.then_some(rec.score.standardized_wr_delta),
+                wr_delta: sampled.then_some(effective_wr_delta),
                 trap: rec.score.is_popular_trap,
             }
         })

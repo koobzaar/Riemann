@@ -245,19 +245,19 @@
                       "letter": "",
                       "text": "Win rate · 1.663 jogos",
                       "tone": "zero",
-                      "value": "0,00"
+                      "value": "0,0 pp"
                     },
                     {
                       "code": "",
                       "icon_url": null,
                       "letter": "",
-                      "text": "0,0 pp · IC90 −0,07 a +0,07 · prior 0,00",
+                      "text": "0,0 pp · IC90 −1,8 pp a +1,9 pp · prior 0,0 pp",
                       "tone": "muted",
                       "value": ""
                     }
                   ],
                   "title": "Estatística",
-                  "total": "0,00"
+                  "total": "0,0 pp"
                 },
                 {
                   "lines": [

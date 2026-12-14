@@ -1,6 +1,10 @@
 //! Extra context for a focused card. Power and historical win rate have different units.
 use super::rows::RowMaker;
-use crate::{api::AugmentRecommendation, i18n::Sign, why::percent};
+use crate::{
+    api::AugmentRecommendation,
+    i18n::Sign,
+    why::{WhyLine, augment_synergies, logit_pp, percent, pp_rounds_to_zero},
+};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -14,6 +18,12 @@ pub struct Evidence {
     pub margin: Option<String>,
     pub item: Option<(String, Option<String>)>,
     pub power: Option<(f64, String)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub synergy_summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub synergies: Vec<WhyLine>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power_breakdown: Vec<WhyLine>,
 }
 
 pub(super) fn evidence(
@@ -22,8 +32,10 @@ pub(super) fn evidence(
     rows: &RowMaker<'_>,
     inventory: &[String],
     raw_power: Option<f64>,
+    power_breakdown: Vec<WhyLine>,
 ) -> Evidence {
     let locale = rows.locale;
+    let names = rows.names();
     let score = &rec.score;
     let sampled = score.effective_sample_size > 0.0;
     let standing = rec
@@ -62,18 +74,41 @@ pub(super) fn evidence(
         })
     } else {
         pair.map(|n| {
-            locale.tf(
-                "graph.lead",
-                &[
-                    ("name", &n.display_name),
-                    ("gap", &locale.points(score.standardized_wr_delta - n.score.standardized_wr_delta)),
-                ],
-            )
+            let gap = if pp_rounds_to_zero(score.mechanistic_delta_logit)
+                && pp_rounds_to_zero(n.score.mechanistic_delta_logit)
+            {
+                score.standardized_wr_delta - n.score.standardized_wr_delta
+            } else {
+                delta_pp(score.composite_score) - delta_pp(n.score.composite_score)
+            };
+            locale.tf("graph.lead", &[("name", &n.display_name), ("gap", &locale.points(gap))])
         })
     };
     let item = rec.top_item_pivots.first().filter(|p| !inventory.contains(&p.item_id)).map(|p| {
         let item = rows.item(&p.item_id);
         (if p.display_name.is_empty() { item.name } else { p.display_name.clone() }, item.icon)
     });
-    Evidence { standing, games, interval, interval_bounds, chance, margin, item, power }
+    let synergies = augment_synergies(rec, locale, &names);
+    let synergy_summary = (sampled && !pp_rounds_to_zero(score.mechanistic_delta_logit)).then(|| {
+        locale.tf(
+            "graph.base_mech",
+            &[
+                ("base", &locale.points(score.standardized_wr_delta)),
+                ("mech", &logit_pp(locale, score.mechanistic_delta_logit)),
+            ],
+        )
+    });
+    Evidence {
+        standing,
+        games,
+        interval,
+        interval_bounds,
+        chance,
+        margin,
+        item,
+        power,
+        synergy_summary,
+        synergies,
+        power_breakdown,
+    }
 }

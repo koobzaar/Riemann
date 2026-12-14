@@ -1,7 +1,10 @@
 //! The Build panel: the shop ranking with its plan, the boots, the defense
 //! verdict, the Core builds to pick from and the sell/swap advisor.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use super::{
     AnalysisError, Current, Work,
@@ -14,9 +17,10 @@ use crate::{
         AugmentBindings, BuildFilter, BuildSource, Context, GameMode, ItemClass, ItemPool, ItemRecommendation,
         ItemsRequest, ItemsResponse, LiveMapping, MatchupReason, SwapTrigger,
     },
-    i18n::{Locale, Sign},
+    i18n::Locale,
     rules::{AnalysisInputs, DisplayState},
     source::Backend,
+    why::{WhyLine, logit_pp, power_lines},
 };
 
 pub const CORE_ITEMS: usize = 3;
@@ -143,6 +147,28 @@ pub(super) fn ask(
     Ok(response)
 }
 
+type PowerMap = HashMap<String, (f64, Vec<WhyLine>)>;
+
+fn ask_with_power(
+    backend: &dyn Backend,
+    request: &ItemsRequest<'_>,
+    snapshot: &str,
+    rows: &RowMaker<'_>,
+) -> Result<(ItemsResponse, PowerMap), AnalysisError> {
+    let raw = backend.items(request)?;
+    let names = rows.names();
+    let raw_power: HashMap<String, (f64, Vec<WhyLine>)> = raw
+        .recommendations
+        .iter()
+        .filter_map(|r| {
+            r.score.power_score.map(|p| (r.item_id.clone(), (p, power_lines(&r.score, rows.locale, &names))))
+        })
+        .collect();
+    let response = raw.on_ranked_scale();
+    same_snapshot(snapshot, &response.snapshot_id)?;
+    Ok((response, raw_power))
+}
+
 /// The item requests' context: Mayhem adds the enemy team, live stats and gold (matchup boots,
 /// defense verdict and the sell/swap advisor).
 pub(super) fn item_context(work: &Work, base: &Context, mapping: &crate::api::LiveMapping) -> Context {
@@ -189,10 +215,10 @@ fn sections(
 
     let (shop, boots) = std::thread::scope(|scope| {
         let boots = wants_boots.then(|| super::spawn(scope, "boots", || ask(backend, &boots_request, snapshot)));
-        let shop = ask(backend, &shop_request, snapshot);
+        let shop = ask_with_power(backend, &shop_request, snapshot, rows);
         (shop, boots.map(|job: Result<_, AnalysisError>| job.and_then(super::join)))
     });
-    let shop = shop?;
+    let (shop, shop_power) = shop?;
     let boots = boots.transpose()?;
     current.check()?;
 
@@ -204,7 +230,7 @@ fn sections(
         || (post_core && shop.recommendations.is_empty())
         || (!post_core && !selected_active && shop.inferred_slot_index.is_some_and(|slot| slot as usize > CORE_ITEMS))
         || (shop.build_filter == BuildFilter::Matched && shop.recommendations.is_empty());
-    let mut shop_rows = if complete { Vec::new() } else { rows.ranked_response(&shop) };
+    let mut shop_rows = if complete { Vec::new() } else { rows.ranked_response_with_power(&shop, &shop_power) };
     if post_core {
         for (row, rec) in shop_rows.iter_mut().zip(&shop.recommendations) {
             row.reason = post_core_reason(rec, rows);
@@ -288,7 +314,7 @@ fn sections(
             buy: ItemRow { name: s.buy_display_name.clone(), ..rows.item(&s.buy_item_id) },
             trigger: s.trigger,
             reason: s.reason_message.clone(),
-            gain: rows.locale.number(s.score_gain, 2, Sign::Always),
+            gain: logit_pp(rows.locale, s.score_gain),
             net_gold: s.net_gold_cost,
             affordable: s.affordable_now,
         })

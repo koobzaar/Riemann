@@ -54,7 +54,7 @@
           {/if}
         </aside>
       {/if}
-      {#if hovered && !rightBlocked && (e.games || e.standing || e.power || focus.why.length > 1)}
+      {#if hovered && !rightBlocked && (e.games || e.standing || e.power || e.synergies?.length || e.synergy_summary || focus.why.length > 1)}
         <aside style:left="{right+20}px">
           {#if e.standing}<small>{e.standing}</small>{/if}
           {#if e.games}<div class="sample">{e.games}</div>{/if}
@@ -66,6 +66,18 @@
           {/if}
           {#if e.interval}<p>{e.interval}</p>{/if}
           {#if e.chance}<p>{e.chance}</p>{/if}
+          {#if e.synergies?.length || e.synergy_summary}
+            <hr />
+            <b>{strings["graph.synergies"]}</b>
+            {#if e.synergy_summary}<small class="sub">{e.synergy_summary}</small>{/if}
+            {#each e.synergies ?? [] as syn, i (i)}
+              <div class="syn">
+                {#if syn.icon_url || syn.letter}<MiniIcon url={syn.icon_url} letter={syn.letter} size={20} />{/if}
+                <span class="fit">{syn.text}</span>
+                <b class="tone-{syn.tone}">{syn.value}</b>
+              </div>
+            {/each}
+          {/if}
           {#if peak && e.power}
             <hr />
             <b>{strings["graph.damage"]}</b>
@@ -79,12 +91,21 @@
                 </div>
               {/if}
             {/each}
+            {#each e.power_breakdown ?? [] as p, i (i)}
+              <div class="syn power-row">
+                {#if p.icon_url || p.letter}<MiniIcon url={p.icon_url} letter={p.letter} size={18} />{/if}
+                <span class="fit">{p.text}</span>
+                <b class="tone-{p.tone}">{p.value}</b>
+              </div>
+            {/each}
           {/if}
-          {#each focus.why.slice(1) as line, i (i)}
-            {#if (!e.item || !line.text.includes(e.item[0])) && !(focus.trap && line.value === focus.stats?.[0])}
-              <p>{line.text} <b class="tone-{line.tone}">{line.value}</b></p>
-            {/if}
-          {/each}
+          {#if !e.synergies?.length}
+            {#each focus.why.slice(1) as line, i (i)}
+              {#if (!e.item || !line.text.includes(e.item[0])) && !(focus.trap && line.value === focus.stats?.[0])}
+                <p>{line.text} <b class="tone-{line.tone}">{line.value}</b></p>
+              {/if}
+            {/each}
+          {/if}
         </aside>
       {/if}
     {/key}
@@ -149,6 +170,11 @@
   .active { font-weight: 700; }
   .active i { background: var(--gold); }
   .bar .loss { background: var(--down); }
+  .sub { display: block; margin-top: 4px; font-size: 14px; }
+  .syn { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 14px; }
+  .syn span { flex: 1; min-width: 0; }
+  .syn b { white-space: nowrap; }
+  .power-row { color: var(--muted); font-size: 13px; }
   @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
   @keyframes grow { from { transform: scaleX(0); } }
 </style>

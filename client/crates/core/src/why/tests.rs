@@ -75,21 +75,21 @@ fn phrases_pick_the_right_variant() {
     // A numbered phrase without its number falls back to the backend message, marked.
     assert_eq!(say(reason("jaksho_bonus_resists", "Jak'Sho bonus", 0.1)), ("Jak'Sho bonus".into(), false));
     assert_eq!(say(reason("brand_new_code", "", 0.1)), ("brand_new_code".into(), false));
-    let unknown = line(&reason("brand_new_code", "Something new", 0.004), pt, &names, false);
-    assert_eq!((unknown.value.as_str(), unknown.tone, unknown.code.as_str()), ("0,00", Tone::Zero, "brand_new_code"));
+    let unknown = line(&reason("brand_new_code", "Something new", 0.001), pt, &names, false);
+    assert_eq!((unknown.value.as_str(), unknown.tone, unknown.code.as_str()), ("0,0 pp", Tone::Zero, "brand_new_code"));
 }
 
 #[test]
 fn mechanics_lines_add_up_to_the_total() {
-    // Terms that round to 0,00 alone are summed into "Smaller effects" so the lines still
+    // Terms that round to 0.0 pp alone are summed into "Smaller effects" so the lines still
     // add up to the Mechanics total.
     let mut rec = fixture::<ItemsResponse>("items_post_core").recommendations.remove(0);
     rec.score.power_score = None; // the win-rate scale's ledger
     rec.score.reasons = vec![
         reason("crit_overcap_penalty", "3.5", -0.2),
         reason("weapon_of_destiny_class_fit", "", 0.3),
-        reason("tiny_a", "", 0.004),
-        reason("tiny_b", "", 0.004),
+        reason("tiny_a", "", 0.0015),
+        reason("tiny_b", "", 0.0015),
         reason("zero", "", 0.0),
     ];
     let mapping = fixture::<LiveMapping>("live_mapping_aram_mayhem");
@@ -99,9 +99,9 @@ fn mechanics_lines_add_up_to_the_total() {
     assert_eq!(
         mechanics,
         [
-            ("Weapon of Destiny grows the main stat on this item", "+0.30"),
-            ("Wastes 3.5% crit chance over 100%", "−0.20"),
-            ("Smaller effects", "+0.01"),
+            ("Weapon of Destiny grows the main stat on this item", "+7.5 pp"),
+            ("Wastes 3.5% crit chance over 100%", "−5.0 pp"),
+            ("Smaller effects", "+0.1 pp"),
         ]
     );
     assert!(ledger[4].lines.iter().any(|l| l.code == "zero"), "a zero term is context, not a score line");
@@ -155,7 +155,7 @@ fn a_completed_weighted_trio_names_both_partners_with_its_weight() {
     let en = Locale::get("en_us");
     let lines = augment_reasons(&rec, en, &Names { mapping: &mapping, locale: en });
     let texts: Vec<(&str, &str)> = lines.iter().map(|l| (l.text.as_str(), l.value.as_str())).collect();
-    assert_eq!(texts, [("Completes trio w/ Goliath + Steel Your Heart", "+0.25")]);
+    assert_eq!(texts, [("Completes trio w/ Goliath + Steel Your Heart", "+6.2 pp")]);
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn an_augment_card_lists_its_synergies_largest_first_then_its_trio_and_what_it_o
     let shown: Vec<(&str, &str)> = lines.iter().map(|l| (l.text.as_str(), l.value.as_str())).collect();
     let goliath = mapping.augment_name("goliath", "pt_br");
     let trio = pt.tf("why.trio", &[("partners", &goliath)]);
-    assert_eq!(shown, [("loss", "−0,30"), ("large", "+0,20"), ("small", "+0,05"), (trio.as_str(), "56% · 812")]);
+    assert_eq!(shown, [("loss", "−7,5 pp"), ("large", "+5,0 pp"), ("small", "+1,2 pp"), (trio.as_str(), "56% · 812")]);
 
     card["top_item_pivots"][0]["reason_codes"] = json!(["mayhem_aug_rabadon"]);
     let rec: AugmentRecommendation = serde_json::from_value(card.clone()).expect("still the contract");

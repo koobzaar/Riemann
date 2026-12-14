@@ -1,7 +1,7 @@
 //! One reason as a sentence: the locale's phrase for its code, with the numbers of the
 //! backend's message.
 
-use super::{Names, Tone, WhyLine};
+use super::{Names, Tone, WhyLine, logit_pp};
 use crate::{
     api::{EntityKind, Reason},
     i18n::{Locale, Sign},
@@ -112,7 +112,7 @@ pub fn phrase(reason: &Reason, locale: Locale, names: &Names<'_>) -> (String, bo
             let signal = first.map(|v| locale.number(v, 2, Sign::Always)).unwrap_or_default();
             return written(locale.tf(&key, &[("signal", &signal)]));
         }
-        "weapon_of_destiny_locked_synergy" | "empirical_augment_trio" => {
+        "weapon_of_destiny_locked_synergy" | "empirical_augment_trio" | "mechanics_with" => {
             if let Some(partner) = &partner {
                 return written(locale.tf(&key, &[("partner", partner)]));
             }
@@ -135,7 +135,7 @@ pub(super) fn line(reason: &Reason, locale: Locale, names: &Names<'_>, context: 
     let (value, tone) = if context {
         (String::new(), Tone::Muted)
     } else {
-        (locale.number(reason.delta_logit, 2, Sign::Always), Tone::of(reason.delta_logit))
+        (logit_pp(locale, reason.delta_logit), Tone::of_pp(reason.delta_logit))
     };
     let mut out = WhyLine::new(text, value, tone);
     if let Some(id) = related(reason) {

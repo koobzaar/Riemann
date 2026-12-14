@@ -1,13 +1,15 @@
-//! The full ledger of an item's score: statistics, mechanics, total, confidence, context.
+//! The full ledger of an item's score: statistics, mechanics (in pp), total, mechanical power,
+//! confidence, context.
 
 use super::{
-    Names, Tone, WhyLine, WhySection,
+    Names, Tone, WhyLine, WhySection, logit_pp,
     phrase::{line, related},
     power::{percent as power_percent, power_lines},
+    pp_rounds_to_zero,
 };
 use crate::{
     api::{CorroborationStatus, EntityKind, Evidence, ItemRecommendation, Reason},
-    i18n::{Locale, Sign, rounds_to_zero},
+    i18n::{Locale, Sign},
 };
 
 const WOD_CODES: [&str; 5] = [
@@ -18,8 +20,7 @@ const WOD_CODES: [&str; 5] = [
     "weapon_of_destiny_locked_synergy",
 ];
 
-/// Every term of an item's score: statistics,
-/// mechanics, the total, confidence and context.
+/// Every term of an item's score: statistics, mechanics, total, confidence and context.
 pub fn item_ledger(
     rec: &ItemRecommendation,
     other: Option<&ItemRecommendation>,
@@ -28,9 +29,22 @@ pub fn item_ledger(
     locale: Locale,
     names: &Names<'_>,
 ) -> Vec<WhySection> {
+    item_ledger_with_power(rec, other, rank, slot, locale, names, None)
+}
+
+/// Full item ledger, optionally including per-partner mechanical power lines when ranked by win rate.
+pub fn item_ledger_with_power(
+    rec: &ItemRecommendation,
+    other: Option<&ItemRecommendation>,
+    rank: usize,
+    slot: Option<u32>,
+    locale: Locale,
+    names: &Names<'_>,
+    raw_power: Option<(f64, &[WhyLine])>,
+) -> Vec<WhySection> {
     let score = &rec.score;
-    let n = |value: f64| locale.number(value, 2, Sign::Always);
-    let plain = |value: f64| locale.number(value, 2, Sign::Negative);
+    let pp = |logit: f64| logit_pp(locale, logit);
+    let plain_pp = |logit: f64| locale.tf("flow.points", &[("value", &locale.number(logit * 25.0, 1, Sign::Negative))]);
     let (stat, mech) = (score.association_mean_logit, score.mechanistic_delta_logit);
 
     let slot_text = slot.filter(|s| *s > 0).map(|s| s.to_string());
@@ -50,46 +64,47 @@ pub fn item_ledger(
     let (low, high) = score.association_ci_90_logit;
     let statistics = WhySection::new(
         locale.t("ledger.statistics"),
-        n(stat),
+        pp(stat),
         vec![
-            WhyLine::new(headline, n(stat), Tone::of(stat)),
+            WhyLine::new(headline, pp(stat), Tone::of_pp(stat)),
             WhyLine::muted(locale.tf(
                 "ledger.interval",
                 &[
                     ("points", &locale.points(score.standardized_wr_delta)),
-                    ("low", &n(low)),
-                    ("high", &n(high)),
-                    ("prior", &n(score.prior_mean_logit)),
+                    ("low", &pp(low)),
+                    ("high", &pp(high)),
+                    ("prior", &pp(score.prior_mean_logit)),
                 ],
             )),
         ],
     );
 
-    // A term that rounds to 0,00 does not get its own line (it reads as a placeholder); together
-    // they show as "Smaller effects" when their sum does not round to 0, so the lines still add
-    // up to the Mechanics total.
-    let shown = |r: &&Reason| !rounds_to_zero(r.delta_logit, 2);
+    // A term that rounds to 0.0 pp does not get its own line; together they show as
+    // "Smaller effects" when their sum does not round to 0.0 pp, so the lines add up.
+    let shown = |r: &&Reason| !pp_rounds_to_zero(r.delta_logit);
     let mut weighted: Vec<&Reason> = score.reasons.iter().filter(shown).collect();
-    let small: f64 = score.reasons.iter().filter(|r| rounds_to_zero(r.delta_logit, 2)).map(|r| r.delta_logit).sum();
-    // Weapon of Destiny first, then synergies with a partner; otherwise the backend's order.
+    let small: f64 = score.reasons.iter().filter(|r| pp_rounds_to_zero(r.delta_logit)).map(|r| r.delta_logit).sum();
+    // Weapon of Destiny first, then synergies with a partner, then matchup/scaling, then baseline adjustment.
     weighted.sort_by_key(|r| match r.code.as_str() {
         code if WOD_CODES.contains(&code) => 0,
         _ if related(r).is_some() => 1,
         "apex_inventor_item_haste" => 2,
         "crit_overcap_penalty" => 3,
+        "own_mechanics" => 5,
+        "reference_context" => 6,
         _ => 4,
     });
     let mut lines: Vec<WhyLine> = weighted.iter().map(|r| line(r, locale, names, false)).collect();
-    if !rounds_to_zero(small, 2) {
-        lines.push(WhyLine::new(locale.t("ledger.smaller_effects"), n(small), Tone::of(small)));
+    if !pp_rounds_to_zero(small) {
+        lines.push(WhyLine::new(locale.t("ledger.smaller_effects"), pp(small), Tone::of_pp(small)));
     }
     if lines.is_empty() {
         lines.push(WhyLine::muted(locale.t("ledger.no_mechanics")));
     }
-    let mechanics = WhySection::new(locale.t("ledger.mechanics"), n(mech), lines);
+    let mechanics = WhySection::new(locale.t("ledger.mechanics"), pp(mech), lines);
     let total = WhySection::new(
         locale.t("ledger.total"),
-        format!("{} + {} = {}", plain(stat), plain(mech), plain(score.composite_score)),
+        format!("{} + {} = {}", pp(stat), pp(mech), pp(score.composite_score)),
         Vec::new(),
     );
 
@@ -98,11 +113,11 @@ pub fn item_ledger(
         let gap = score.composite_score - other.score.composite_score;
         let other_name = names.of(&other.item_id, EntityKind::Item).0;
         let key = if rank == 1 { "ledger.margin_over" } else { "ledger.gap_to" };
-        confidence.push(WhyLine::new(locale.tf(key, &[("name", &other_name)]), n(gap), Tone::of(gap)));
+        confidence.push(WhyLine::new(locale.tf(key, &[("name", &other_name)]), pp(gap), Tone::of_pp(gap)));
     }
     confidence.push(WhyLine::new(
         locale.t("ledger.bias"),
-        format!("±{}", plain(score.bias_sensitivity_bound)),
+        format!("±{}", plain_pp(score.bias_sensitivity_bound)),
         Tone::Plain,
     ));
     if score.is_bias_robust_on_means == Some(false) {
@@ -111,7 +126,7 @@ pub fn item_ledger(
     let (env_low, env_high) = score.sensitivity_envelope_logit;
     confidence.push(WhyLine::new(
         locale.t("ledger.envelope"),
-        locale.tf("ledger.range", &[("low", &n(env_low)), ("high", &n(env_high))]),
+        locale.tf("ledger.range", &[("low", &pp(env_low)), ("high", &pp(env_high))]),
         Tone::Plain,
     ));
     let corroboration = &score.corroboration;
@@ -126,7 +141,7 @@ pub fn item_ledger(
             let checked = corroboration.secondary_sources_checked.to_string();
             let text = match corroboration.max_source_disagreement_logit {
                 Some(spread) => {
-                    locale.tf("ledger.secondary_spread", &[("count", &checked), ("spread", &plain(spread))])
+                    locale.tf("ledger.secondary_spread", &[("count", &checked), ("spread", &plain_pp(spread))])
                 }
                 None => locale.tf("ledger.secondary", &[("count", &checked)]),
             };
@@ -167,7 +182,7 @@ pub fn item_ledger(
 
     let context = WhySection::new(locale.t("ledger.context"), "", context);
     // On the power scale the pick is ranked by power: its ledger leads, the win rate stays as
-    // information, and the logit mechanics and confidence of the other scale step aside.
+    // information, and the win-rate mechanics and confidence of the other scale step aside.
     if let Some(power) = score.power_score {
         let mut margin = Vec::new();
         if let Some((other, other_power)) = other.and_then(|o| o.score.power_score.map(|p| (o, p))) {
@@ -191,5 +206,16 @@ pub fn item_ledger(
         sections.extend([statistics, context]);
         return sections;
     }
-    vec![statistics, mechanics, total, WhySection::new(locale.t("ledger.confidence"), "", confidence), context]
+
+    let mut sections = vec![statistics, mechanics, total];
+    if let Some((total_power, p_lines)) = raw_power.filter(|(p, lines)| p.is_finite() && !lines.is_empty()) {
+        sections.push(WhySection::new(
+            locale.t("power.breakdown"),
+            power_percent(locale, total_power, Sign::Always),
+            p_lines.to_vec(),
+        ));
+    }
+    sections.push(WhySection::new(locale.t("ledger.confidence"), "", confidence));
+    sections.push(context);
+    sections
 }

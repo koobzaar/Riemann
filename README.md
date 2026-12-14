@@ -34,21 +34,21 @@ Most overlays show static tier lists or generic item popularity. ARAM: Mayhem br
 
 ## Real match examples (Patch 16.24)
 
-### 1. Augments ranked by real win impact, trios & mechanical synergy
+### 1. Augments ranked by real win impact (`pp`), per-partner synergies & mechanical power
 
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="Real Yasuo 16.24 augment offer overlay" width="820" />
+  <img src="assets/overlay/augment-offer.png" alt="Real Ryze 16.24 augment offer overlay with per-synergy pp breakdown" width="820" />
 </p>
 
-Real **Yasuo** offer (holding *Mystic Punch* + *Blade of the Ruined King*): **The Boom and the Bass** leads at **+8.7 pp** (Top 3%, verified **80% · 179** trio with *Mystic Punch*, 18,107 effective games and a tight 90% win-rate range) while pointing to *Infinity Edge* next. Hovering also compares raw mechanical damage (*Extra damage before dying*): **Jeweled Gauntlet** shows **+47%** raw damage on paper, yet loses **−3.0 pp** in real 16.24 games — exactly the kind of trap Riemann catches.
+Real **Ryze** offer (holding *Rod of Ages*, *Archangel's Staff* and *Mind to Matter*): **Overflow** climbs to **+9.4 pp** (**Base +4.4 pp · Synergies +5.1 pp**, Top 5%, 16,526 effective games) with every synergy shown line by line in **`pp`** (*Mind to Matter +3.0 pp*, *Archangel's Staff +1.0 pp*, *Rod of Ages +1.0 pp*) and **`%` mechanical power** (*+19% Archangel's*, *+16% RoA*, *+3.5% Mind to Matter*). Meanwhile **Jeweled Gauntlet** shows **+96%** raw damage on paper yet sits at **−2.6 pp** in real 16.24 games — caught immediately.
 
-### 2. Augment-driven item pivots, early-spike Guardian sells & matchup boots
+### 2. Augment-driven item pivots with line-by-line `pp` and mechanical power ledgers
 
 <p align="center">
-  <img src="assets/overlay/build-why.png" alt="Real Jinx 16.24 adaptive build panel and item ledger" width="740" />
+  <img src="assets/overlay/build-why.png" alt="Real Jinx 16.24 adaptive build panel and item ledger in pp" width="740" />
 </p>
 
-Real **Jinx** match with **Big Shot** (*attack speed feeds critical strike damage*): Riemann pivots her second slot straight to **Phantom Dancer (+0.7 pp)**, shows diverging win-rate bars for alternatives, plans *Infinity Edge* next, and triggers **Re-evaluate** (`Sell Guardian's Blade → Phantom Dancer · ✓ 785g`) only when the Guardian starter's refund actually completes your next Legendary spike now. Below it: most-played vs matchup boots (*Plated Steelcaps* into 2 enemy marksmen) and live defensive value per gold.
+Real **Jinx** match (holding *Yun Tal Wildarrows* with **Big Shot** and **It's Critical**): **Infinity Edge** jumps to **+9.1 pp** (**+1.2 pp** base win rate + **+8.0 pp** synergies), with every single augment, owned item and enemy factor broken down in **`pp`** (*Big Shot +4.0 pp*, *It's Critical +2.0 pp*, *Amplifies crit +1.3 pp*, *With Yun Tal +0.3 pp*) alongside its **+186% Mechanical Power** breakdown, matchup boots (*Plated Steelcaps* into 2 enemy marksmen) and live defensive value per gold.
 
 ### 3. Multi-route opening picker & post-penetration defense math
 

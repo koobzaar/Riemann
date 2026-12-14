@@ -36,21 +36,21 @@ Riemann은 진행 중인 ARAM: Mayhem 게임을 읽고 어떤 증강을 고를�
 
 ## 실제 게임 화면 (16.24 패치)
 
-### 1. 실제 승률 기여도(pp), 트리오 및 메커니즘 비교
+### 1. 실제 승률 기여도(pp), 파트너별 시너지 및 메커니즘 상세 분해
 
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="실제 Yasuo 16.24 증강 선택 오버레이" width="820" />
+  <img src="assets/overlay/augment-offer.png" alt="실제 Ryze 16.24 증강 선택 오버레이" width="820" />
 </p>
 
-실제 **Yasuo** 선택 화면: **The Boom and the Bass**가 **+8.7 pp** (Top 3%, *Mystic Punch* 트리오 `80% · 179`, 18,107 유효 게임)로 1위입니다. 오른쪽 사이드바를 보면 **Jeweled Gauntlet**은 이론상 추가 피해가 **+47%**지만 실제 승률은 **−3.0 pp**로, 수치 함정을 바로 구분해 줍니다.
+실제 **Ryze** 선택 화면(*Rod of Ages*, *Archangel's Staff*, *Mind to Matter* 보유): **Overflow**가 **+9.4 pp** (**Base +4.4 pp · Synergies +5.1 pp**)로 1위이며, *Mind to Matter (+3.0 pp)*, *Archangel's Staff (+1.0 pp / +19%)*, *Rod of Ages (+1.0 pp / +16%)* 등 각 시너지의 기여도가 한 줄씩 투명하게 표시됩니다.
 
-### 2. 증강 시너지 아이템 피벗, 수호자 조기 판매 및 신발 추천
+### 2. 증강 시너지 아이템 피벗과 pp · 메커니즘 근거 카드
 
 <p align="center">
   <img src="assets/overlay/build-why.png" alt="실제 Jinx 16.24 빌드 패널과 아이템 근거 카드" width="740" />
 </p>
 
-**Big Shot**을 고른 실제 **Jinx** 게임: 공격 속도가 치명타 피해로 전환되므로 다음 코어를 **Phantom Dancer (+0.7 pp)**로 전환하고, 대안 아이템의 승률 편차 막대와 *Guardian's Blade* 판매 환급으로 다음 전설 아이템을 바로 완성할 수 있을 때만 뜨는 조기 판매 제안을 보여 줍니다.
+**Big Shot**과 **It's Critical**을 고른 실제 **Jinx** 게임: **Infinity Edge**가 **+9.1 pp**(**+1.2 pp** 기본 + **+8.0 pp** 시너지)로 올라오며, 증강·보유 아이템·상대 조합별 **pp** 기여도와 **+186% Mechanical Power** 세부 내역을 한눈에 보여 줍니다.
 
 ### 3. 멀티 루트 오프닝 선택 및 관통력 반영 방어 계산
 
