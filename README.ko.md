@@ -58,7 +58,7 @@ Riemann은 진행 중인 ARAM: Mayhem 게임을 읽고 어떤 증강을 고를�
   <img src="assets/overlay/build-defense.png" alt="실제 Ezreal 16.24 빌드 루트 선택기와 방어 근거 카드" width="740" />
 </p>
 
-실제 **Ezreal** 오프닝 루트(**Trinity Force +0.21** vs **Malignance −0.17**)와 상대의 방어구 관통·물리 관통력·마법 관통력을 모두 반영한 골드당 유효 체력 비교(*Armor 1.18× > Health 1.00× > MR 0.61×*)입니다.
+실제 **Ezreal** 오프닝 루트(**Tear of the Goddess → Trinity Force → Manamune → Serylda's Grudge +0.17** vs **Hextech Gunblade → Lich Bane → Manamune +0.06**)와 상대의 방어구 관통·물리 관통력·마법 관통력을 모두 반영한 골드당 유효 체력 비교(*Armor 1.18× > Health 1.00× > MR 0.61×*)입니다.
 
 ## 다운로드 및 빠른 시작
 

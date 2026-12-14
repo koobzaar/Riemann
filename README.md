@@ -56,7 +56,7 @@ Real **Jinx** match with **Big Shot** (*attack speed feeds critical strike damag
   <img src="assets/overlay/build-defense.png" alt="Real Ezreal 16.24 opening route picker and post-penetration defense ledger" width="740" />
 </p>
 
-Real **Ezreal** opening routes (**Trinity Force** AD core at **+0.21** vs **Malignance** AP core at **−0.17**) paired with the live **Defense** ledger: Enemy damage split (`72% Physical / 28% Magic`), your effective Armor and MR **after** every enemy's actual `%` armor pen, Lethality and magic pen (*Caitlyn 35% Armor*, *Zed 36 Lethality*, *Lux 12 flat MR*), and exact effective health per gold (`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`).
+Real **Ezreal** opening routes (**Tear of the Goddess → Trinity Force → Manamune → Serylda's Grudge** at **+0.17** vs **Tear → Hextech Gunblade → Lich Bane → Manamune** at **+0.06**) paired with the live **Defense** ledger: Enemy damage split (`72% Physical / 28% Magic`), your effective Armor and MR **after** every enemy's actual `%` armor pen, Lethality and magic pen (*Caitlyn 35% Armor*, *Zed 36 Lethality*, *Lux 12 flat MR*), and exact effective health per gold (`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`).
 
 ## Download & Quick start
 

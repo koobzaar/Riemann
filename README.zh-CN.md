@@ -58,7 +58,7 @@ Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp
   <img src="assets/overlay/build-defense.png" alt="真实 Ezreal 16.24 多路线选择器与穿透后防御明细" width="740" />
 </p>
 
-真实 **Ezreal** 双路线开局（**Trinity Force +0.21** 对比 **Malignance −0.17**）与穿透后防御明细：完整计入敌方物理/魔法伤害占比与每个敌人的百分比穿甲、穿甲和法穿，实时给出每金币有效生命值排序（`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`）。
+真实 **Ezreal** 双路线开局（**Tear of the Goddess → Trinity Force → Manamune → Serylda's Grudge +0.17** 对比 **Hextech Gunblade → Lich Bane → Manamune +0.06**）与穿透后防御明细：完整计入敌方物理/魔法伤害占比与每个敌人的百分比穿甲、穿甲和法穿，实时给出每金币有效生命值排序（`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`）。
 
 ## 下载与快速开始
 
