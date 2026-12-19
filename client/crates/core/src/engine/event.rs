@@ -30,6 +30,11 @@ pub enum Capture {
         panel: Panel,
         hud: std::sync::Arc<crate::arena::hud::Hud>,
     },
+    /// The Arena scoreboard (Tab) covers the screen; `board` when it was read this time.
+    Board {
+        client: Size,
+        board: Option<std::sync::Arc<riemann_vision::board::Board>>,
+    },
     Seen {
         client: Size,
         panel: Panel,

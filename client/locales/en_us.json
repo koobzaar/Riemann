@@ -173,6 +173,7 @@
   "arena.boots": "Boots",
   "arena.swap": "Sell {sell} for {buy}",
   "arena.swap_detail": "Refunds {refund}g · loses {loss}g · net {net}",
+  "arena.augments_hover": "Shared icon: open Tab and hover the augment to confirm it.",
   "arena.augments_held": "Augments",
   "arena.level": "Level {level}",
   "arena.ledger.opgg": "OP.GG · {champion} in Arena",

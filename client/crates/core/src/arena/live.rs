@@ -81,6 +81,7 @@ fn participant(p: &Value, active: Option<&Value>, events: &[&Value]) -> Player {
         team: team(p),
         level,
         items: lenient_items(p).into_iter().take(16).collect(),
+        augments: BTreeMap::new(),
         kills: score("kills").unwrap_or_else(|| kills().filter(|e| same(p, &e["KillerName"])).count() as u64),
         deaths: score("deaths").unwrap_or_else(|| kills().filter(|e| same(p, &e["VictimName"])).count() as u64),
         assists: score("assists").unwrap_or_else(|| {

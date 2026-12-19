@@ -7,7 +7,7 @@ use riemann_core::{
     source::{FrameSource, Pixels},
 };
 use riemann_vision::{
-    ARENA, Blocked, Frame, Panel, Profile, Rect, Size, band_region, card_region, hud, inspect, probe, scaled,
+    ARENA, Blocked, Frame, Panel, Profile, Rect, Size, band_region, board, card_region, hud, inspect, probe, scaled,
 };
 use std::sync::Arc;
 
@@ -16,12 +16,19 @@ use std::sync::Arc;
 /// the idle pixel budget.
 const TOLERANT_BACKOFF_S: f64 = 60.0;
 
+/// An open scoreboard is read this often.
+const BOARD_EVERY_S: f64 = 0.25;
+
 /// The game window, as the sampler checks it around each grab.
 pub trait GameScreen {
     /// The client area in screen pixels; `None` once the window is gone.
     fn client(&self) -> Option<Rect>;
     /// Whether `area` (screen pixels) shows the game, uncovered and in the foreground.
     fn unobscured(&self, area: Rect) -> bool;
+    /// The cursor, in screen pixels.
+    fn cursor(&self) -> Option<(i32, i32)> {
+        None
+    }
 }
 
 #[derive(Debug)]
@@ -34,6 +41,9 @@ pub struct Sampler {
     top: Pixels,
     side: Pixels,
     hud_after: f64,
+    strip: Pixels,
+    board: Pixels,
+    board_after: f64,
 }
 
 impl Default for Sampler {
@@ -46,6 +56,9 @@ impl Default for Sampler {
             top: Pixels::default(),
             side: Pixels::default(),
             hud_after: f64::NEG_INFINITY,
+            strip: Pixels::default(),
+            board: Pixels::default(),
+            board_after: f64::NEG_INFINITY,
         }
     }
 }
@@ -56,6 +69,7 @@ impl Sampler {
         self.panel_mode = false;
         self.tolerant_after = f64::NEG_INFINITY;
         self.hud_after = f64::NEG_INFINITY;
+        self.board_after = f64::NEG_INFINITY;
     }
 
     pub fn sample(
@@ -74,6 +88,12 @@ impl Sampler {
             return Capture::Unusable;
         }
         let client = Size::new(width, height);
+        if profiles == ARENA
+            && client.is_supported()
+            && let Some(open) = self.scoreboard(screen, frames, now, bounds, client)
+        {
+            return open;
+        }
         let seen = self.panel(screen, frames, profiles, now, bounds, client);
         if profiles != ARENA || !client.is_supported() || now < self.hud_after {
             return seen;
@@ -91,6 +111,29 @@ impl Sampler {
             return Capture::Seen { client, panel };
         };
         Capture::Arena { client, panel, hud: Arc::new(arena::hud::observe(&top, &side)) }
+    }
+
+    /// The scoreboard, while it is open: it hides the cards, so they are not looked for.
+    fn scoreboard(
+        &mut self,
+        screen: &impl GameScreen,
+        frames: &mut dyn FrameSource,
+        now: f64,
+        bounds: Rect,
+        client: Size,
+    ) -> Option<Capture> {
+        let strip = grab(screen, frames, bounds, scaled(board::PROBE, client), &mut self.strip, client).ok()?;
+        if !board::probe(&strip) {
+            self.board_after = f64::NEG_INFINITY;
+            return None;
+        }
+        if now < self.board_after {
+            return Some(Capture::Board { client, board: None });
+        }
+        self.board_after = now + BOARD_EVERY_S;
+        let cursor = screen.cursor().map(|(x, y)| (x - bounds.left, y - bounds.top));
+        let frame = grab(screen, frames, bounds, scaled(board::REGION, client), &mut self.board, client).ok()?;
+        Some(Capture::Board { client, board: arena::board::observe(&frame, cursor).map(Arc::new) })
     }
 
     fn panel(
@@ -338,5 +381,48 @@ mod tests {
         scenery.grabs = 0;
         sampler.sample(&window, &mut scenery, MAYHEM, TOLERANT_BACKOFF_S);
         assert_eq!(scenery.grabs, 2);
+    }
+
+    /// The recorded scoreboard over nothing, or nothing once it is closed.
+    struct Scoreboard {
+        image: Image,
+        open: bool,
+        grabs: usize,
+    }
+
+    impl FrameSource for Scoreboard {
+        fn grab(&mut self, area: Rect, into: &mut Pixels) -> Result<(), SourceError> {
+            self.grabs += 1;
+            let mut data = Vec::new();
+            for y in area.top..area.bottom {
+                for x in area.left..area.right {
+                    let inside = self.open && (800..1760).contains(&x) && (412..1264).contains(&y);
+                    let at = if inside { ((y - 412) as usize * self.image.width + (x - 800) as usize) * 3 } else { 0 };
+                    data.extend_from_slice(if inside { &self.image.rgb[at..at + 3] } else { &[0; 3] });
+                }
+            }
+            *into = Pixels { width: area.width() as usize, height: area.height() as usize, layout: Layout::Rgb, data };
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn an_open_scoreboard_is_read_now_and_then_and_hides_the_cards() {
+        let (mut sampler, window) = (Sampler::default(), Window::shown());
+        let mut screen = Scoreboard { image: recorded_frame("arena_board.png"), open: true, grabs: 0 };
+        let capture = sampler.sample(&window, &mut screen, ARENA, 0.0);
+        let Capture::Board { board: Some(board), .. } = capture else { panic!("not read: {capture:?}") };
+        assert_eq!((board.rows.len(), screen.grabs), (6, 2));
+        let capture = sampler.sample(&window, &mut screen, ARENA, 0.1);
+        assert!(matches!(capture, Capture::Board { board: None, .. }), "{capture:?}");
+        assert_eq!(screen.grabs, 3, "the strip alone");
+        screen.open = false;
+        assert!(matches!(sampler.sample(&window, &mut screen, ARENA, 0.2), Capture::Arena { panel: Panel::None, .. }));
+        screen.open = true;
+        let capture = sampler.sample(&window, &mut screen, ARENA, 0.3);
+        assert!(matches!(capture, Capture::Board { board: Some(_), .. }), "reopened, it is read at once");
+        // Mayhem has no such scoreboard.
+        screen.grabs = 0;
+        assert!(matches!(sampler.sample(&window, &mut screen, MAYHEM, 0.4), Capture::Seen { .. }));
     }
 }

@@ -25,6 +25,10 @@ impl Analyzer {
             knowledge.read(hud, &mut request, self.reader.as_ref());
             current.check()?;
         }
+        if let Some(board) = &input.board {
+            knowledge.read_board(board, &mut request, self.reader.as_ref(), mapping);
+            current.check()?;
+        }
         if let Some(offer) = &work.offer {
             request.phase = Phase::Preparation;
             if request.offer.is_none() {

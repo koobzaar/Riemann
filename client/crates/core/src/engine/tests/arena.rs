@@ -366,3 +366,99 @@ fn a_press_before_the_ranking_still_counts() {
     h.grab(gone());
     assert_eq!(h.engine.session.chosen, ["adapt"]);
 }
+
+/// The scoreboard with a tooltip over its lower half: the player's row and an opponent's.
+fn scoreboard(hovering: bool) -> Capture {
+    let image = recorded_frame("arena_board_tooltip.png");
+    let client = Size::new(2560, 1440);
+    let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, (800, 412)).expect("sized");
+    let board = crate::arena::board::observe(&frame, hovering.then_some((923, 608))).expect("a scoreboard");
+    assert_eq!(board.rows.len(), 2);
+    Capture::Board { client: CLIENT, board: Some(Arc::new(board)) }
+}
+
+fn reads(h: &mut Harness, texts: &[&'static str]) {
+    let standings = ["RODADA 2", "100 100 100 85 85 85"];
+    h.analyzer.reader = Arc::new(Readings(Mutex::new(standings.into_iter().chain(texts.iter().copied()).collect())));
+}
+
+#[test]
+fn the_scoreboard_replaces_the_followed_augments_and_tells_the_opponents() {
+    let (backend, mut h) = ranked();
+    // Nesting Doll was swapped away since; the anvil settles an icon that three augments share.
+    let picks = vec!["Bigorna de Aposta".to_owned(), "Matriosca +2".to_owned()];
+    let effects = h.send(Event::Command(Command::Chosen(picks)));
+    h.settle(effects);
+    reads(&mut h, &["Xin Zhao", "Porradeiro", "Kai'Sa"]);
+    let effects = h.grab(scoreboard(true));
+    let view = rendered(&effects).expect("redrawn");
+    assert!(view.badges.is_empty() && !view.arena_offer, "nothing is drawn over the scoreboard");
+    let effects = h.settle(effects);
+    let requests = backend.requests();
+    let last = requests.last().expect("asked");
+    assert_eq!(
+        last["augments"],
+        json!({"tank_engine": 2, "gamba_anvil": 1, "spirit_link": 3, "heavy_hitter": 1}),
+        "the one swapped away is gone"
+    );
+    assert_eq!(last["offer"].as_array().map(Vec::len), Some(3), "the offer behind is kept");
+    let seen = json!({"nesting_doll": 3, "contract_killer": 2, "erosion": 1});
+    assert_eq!(last["players"][3]["augments"], seen, "an icon still shared is not guessed");
+    assert!(last["players"][0].get("augments").is_none() && last["players"][4].get("augments").is_none());
+    assert_eq!(h.engine.session.chosen, ["gamba_anvil", "heavy_hitter", "spirit_link", "tank_engine"]);
+    let view = rendered(&effects).expect("drawn");
+    let Some(Body::Arena(body)) = &view.panel.as_ref().expect("panel").body else { panic!("Arena body") };
+    let opponent = body.opponent.as_ref().expect("next opponent");
+    assert_eq!(opponent.seen.len(), 1);
+    assert_eq!(opponent.seen[0].augments.len(), 4);
+    assert_eq!(opponent.seen[0].augments[3].name, "ADAPte-se / EscapaDdA / Aprimorar Coletora");
+    assert!(body.augments.len() == 4 && body.augments_note.is_none());
+
+    for _ in 0..40 {
+        h.now += 0.125;
+        let effects = h.grab(Capture::Board { client: CLIENT, board: None });
+        assert!(rendered(&effects).is_none() && work(&effects).is_none(), "held while it is open");
+    }
+    let effects = h.grab(modal());
+    assert_eq!(rendered(&effects).expect("back on the cards").badges.len(), 3);
+    assert!(work(&effects).is_none());
+    // The next polls keep what was seen.
+    let effects = h.send(Event::Game(Ok(lobby(300.0))));
+    h.settle(effects);
+    assert_eq!(backend.requests().last().expect("asked")["players"][3]["augments"], seen);
+}
+
+#[test]
+fn an_icon_nothing_settles_is_shown_with_its_names_and_never_sent() {
+    let (backend, mut h) = ranked();
+    reads(&mut h, &["Xin Zhao", "Kai'Sa"]);
+    let effects = h.grab(scoreboard(false));
+    let effects = h.settle(effects);
+    assert_eq!(backend.requests().last().expect("asked")["augments"], json!({"tank_engine": 2, "spirit_link": 3}));
+    let view = rendered(&effects).expect("drawn");
+    let Some(Body::Arena(body)) = &view.panel.as_ref().expect("panel").body else { panic!("Arena body") };
+    assert!(body.augments_note.is_some() && body.augments.len() == 4);
+    assert!(body.augments.iter().any(|a| a.name.contains("Porradeiro / Iluminando!")));
+}
+
+#[test]
+fn the_scoreboard_decides_over_a_press_and_is_read_again_when_reopened() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
+    let effects = h.grab(modal());
+    h.settle(effects);
+    h.send(Event::ArenaPress(DesignPoint { x: 520.0, y: 350.0 }));
+    reads(&mut h, &["Xin Zhao", "Porradeiro", "Kai'Sa"]);
+    let effects = h.grab(scoreboard(true));
+    h.settle(effects);
+    let held = ["heavy_hitter", "spirit_link", "tank_engine"];
+    let effects = h.grab(gone());
+    h.settle(effects);
+    assert_eq!(h.engine.session.chosen, held, "the press is not counted on top");
+    let effects = h.send(Event::Command(Command::Chosen(vec!["Matriosca".into()])));
+    h.settle(effects);
+    reads(&mut h, &["Xin Zhao", "Porradeiro", "Kai'Sa"]);
+    let effects = h.grab(scoreboard(true));
+    h.settle(effects);
+    assert_eq!(h.engine.session.chosen, held, "the same scoreboard corrects the list again");
+}

@@ -14,7 +14,7 @@ use super::{
 use crate::{
     analysis::{Evidence, Ledger},
     api::LiveMapping,
-    arena::{Choice, Kind, Phase, ResultData, Threat},
+    arena::{Choice, Kind, Phase, ResultData, Threat, board::Held},
     i18n::{Locale, Sign},
     why::{Tone, WhyLine, WhySection, first_letter},
 };
@@ -30,6 +30,15 @@ const ALTERNATIVES: usize = 2;
 pub struct Opponent {
     pub label: String,
     pub champions: Vec<Tile>,
+    /// What the scoreboard showed of them.
+    pub seen: Vec<Seen>,
+}
+
+/// A player and the augments it holds.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Seen {
+    pub champion: Tile,
+    pub augments: Vec<Tile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -59,6 +68,8 @@ pub struct ArenaBody {
     pub swap: Option<SwapRow>,
     pub augments_label: String,
     pub augments: Vec<Tile>,
+    /// Asks for a tooltip when only an icon shared by several augments was seen.
+    pub augments_note: Option<String>,
 }
 
 struct Context<'a> {
@@ -114,6 +125,18 @@ impl Context<'_> {
     fn item(&self, id: &str) -> Tile {
         let name = self.catalog.item_name(id, self.l.backend());
         self.tile(id, name, self.catalog.item_icons.get(id).cloned(), String::new())
+    }
+
+    /// An augment held, its names while several share the icon. `slot` keeps ids apart.
+    fn held(&self, slot: usize, held: &Held) -> Tile {
+        let names: Vec<_> = held.ids.iter().map(|id| self.catalog.augment_name(id, self.l.backend())).collect();
+        let name = names.join(" / ");
+        let level = self.l.tf("arena.level", &[("level", &held.level.to_string())]);
+        let icon = held.ids.first().and_then(|id| self.catalog.augment_icons.get(id).cloned());
+        Tile {
+            ledger: Some((name.clone(), Ledger { score: level.clone(), sections: Vec::new() })),
+            ..self.tile(&format!("{slot}:{}", held.ids.join("/")), name, icon, level)
+        }
     }
 
     fn reason(&self, c: &Choice, t: &Threat) -> String {
@@ -413,7 +436,21 @@ fn body(cx: &Context<'_>, data: &ResultData, offer: bool) -> ArenaBody {
                 cx.tile(&p.champion, name, cx.catalog.champion_icons.get(&p.champion).cloned(), String::new())
             })
             .collect();
-        Some(Opponent { label: l.tf("arena.next_label", &[("weight", &cx.pct(*weight))]), champions })
+        let seen = req
+            .players
+            .iter()
+            .filter(|p| p.team.as_ref() == Some(key))
+            .filter_map(|p| {
+                let held = data.knowledge.held.get(&p.champion).filter(|held| !held.is_empty())?;
+                let name = cx.catalog.champion_names.get(&p.champion).cloned().unwrap_or_else(|| p.champion.clone());
+                let icon = cx.catalog.champion_icons.get(&p.champion).cloned();
+                Some(Seen {
+                    champion: cx.tile(&p.champion, name, icon, String::new()),
+                    augments: held.iter().enumerate().map(|(slot, held)| cx.held(slot, held)).collect(),
+                })
+            })
+            .collect();
+        Some(Opponent { label: l.tf("arena.next_label", &[("weight", &cx.pct(*weight))]), champions, seen })
     });
     // Round cumulative shares so the three displayed percentages always add up to 100.
     let physical = (100.0 * t.physical).round();
@@ -547,15 +584,18 @@ fn body(cx: &Context<'_>, data: &ResultData, offer: bool) -> ArenaBody {
             ready: req.gold + f64::from(c.refund) >= f64::from(c.cost),
         })
     });
-    let augments = req
-        .augments
-        .iter()
-        .map(|(id, level)| {
-            let name = cx.catalog.augment_name(id, l.backend());
-            let reason = l.tf("arena.level", &[("level", &level.to_string())]);
-            cx.tile(id, name, cx.catalog.augment_icons.get(id).cloned(), reason)
-        })
+    let mut held: Vec<Held> =
+        req.augments.iter().map(|(id, level)| Held { ids: vec![id.clone()], level: *level }).collect();
+    let unsure: Vec<Held> = me
+        .and_then(|p| data.knowledge.held.get(&p.champion))
+        .into_iter()
+        .flatten()
+        .filter(|h| h.only().is_none() && !h.ids.iter().any(|id| req.augments.contains_key(id)))
+        .cloned()
         .collect();
+    let augments_note = (!unsure.is_empty()).then(|| l.t("arena.augments_hover").to_owned());
+    held.extend(unsure);
+    let augments = held.iter().enumerate().map(|(slot, held)| cx.held(slot, held)).collect();
     ArenaBody {
         champion,
         phase,
@@ -573,5 +613,6 @@ fn body(cx: &Context<'_>, data: &ResultData, offer: bool) -> ArenaBody {
         swap: if offer { None } else { swap },
         augments_label: l.t("arena.augments_held").to_owned(),
         augments,
+        augments_note,
     }
 }

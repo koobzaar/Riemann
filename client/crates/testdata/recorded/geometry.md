@@ -35,3 +35,9 @@ bright outer borders at x 144.5–250.5, 267–373 and 389.5–495.5, top edge a
 y 64.25 and bottom frame line at y 233.25–235.25. The integer `MAYHEM_THREE`
 rectangles in `crates/vision/src/geometry.rs` agree within 1.5 reference
 pixels, and those integers define every expected value in the tests.
+
+## Arena scoreboard (1440p pixels)
+
+First slot's center: (923.2, 556) for the player's team, (1454.2, 555) for the opponents.
+Slots are 3 x 2, 51.6 apart across and 52.6 down; players are 245 apart. A slot is 44 wide,
+with its stars 15.6 below the center, 11 apart. The panel is RGB (12, 28, 35).

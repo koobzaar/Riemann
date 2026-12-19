@@ -29,6 +29,12 @@
         {#each arena.opponent.champions as face (face.id)}<Tile tile={face} size={24} hover={false} />{/each}
       </span>
     </div>
+    {#each arena.opponent.seen as player (player.champion.id)}
+      <div class="seen">
+        <Tile tile={player.champion} size={22} hover={false} />
+        {#each player.augments as augment (augment.id)}<Tile tile={augment} size={22} />{/each}
+      </div>
+    {/each}
   {/if}
   <small class="fit">{arena.mix}</small>
   {#if arena.penetration}<small class="fit">{arena.penetration}</small>{/if}
@@ -84,10 +90,11 @@
   <div class="augments">
     {#each arena.augments as augment (augment.id)}
       <span class="augment" title={`${augment.name} · ${augment.reason}`}>
-        <Tile tile={augment} size={28} hover={false} /><small class="fit">{augment.name}</small>
+        <Tile tile={augment} size={28} /><small class="fit">{augment.name}</small>
       </span>
     {/each}
   </div>
+  {#if arena.augments_note}<small class="warn">{arena.augments_note}</small>{/if}
 {/if}
 
 <style>
@@ -106,6 +113,7 @@
   .context { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
   .opponent { justify-content: space-between; }
   .faces { display: flex; gap: 3px; }
+  .seen { display: flex; align-items: center; gap: 4px; }
   small { display: block; font-size: 13px; color: var(--muted); }
   .warn, .notice { color: var(--tear-text); }
   .run, .notice { margin: 4px 0 0; font-size: 13px; font-weight: 600; }

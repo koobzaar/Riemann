@@ -129,6 +129,8 @@ struct ViewKey {
     client: Option<Size>,
     minimized: bool,
     cards: Vec<Rect>,
+    /// The scoreboard is over the cards: nothing is drawn on them.
+    board: bool,
 }
 
 #[derive(Debug, Default)]
@@ -172,12 +174,18 @@ impl Engine {
             client: session.screen.client,
             minimized: session.minimized,
             cards: session.screen.offer.iter().flat_map(|o| o.cards.iter().map(|c| c.bounds)).collect(),
+            board: session.screen.board,
         };
         let view = (self.sent.view_key.as_ref() != Some(&view_key)).then(|| self.view(&view_key));
         Outputs { view_key, view, controls: self.controls(), capture: self.capture_order(), reading: self.reading() }
     }
 
     fn view(&self, key: &ViewKey) -> View {
+        let view = self.uncovered_view(key);
+        if key.board { View { badges: Vec::new(), arena_offer: false, ..view } } else { view }
+    }
+
+    fn uncovered_view(&self, key: &ViewKey) -> View {
         match (&self.session.shown, key.client) {
             (Some(analysis), Some(client)) => compose(analysis, &key.cards, client, key.minimized),
             // Presses are watched from the first sight of the cards.

@@ -97,6 +97,18 @@ impl<'a> Frame<'a> {
         ))
     }
 
+    /// A rectangle of client pixels in this frame's own; `None` when it is not fully inside.
+    pub(crate) fn client_area(&self, rect: Rect) -> Option<Area> {
+        self.local(rect.offset(-self.origin.0, -self.origin.1))
+    }
+
+    /// The color of a client pixel.
+    pub(crate) fn client_rgb(&self, x: i32, y: i32) -> Option<[u8; 3]> {
+        let x = usize::try_from(x - self.origin.0).ok()?;
+        let y = usize::try_from(y - self.origin.1).ok()?;
+        (x < self.width && y < self.height).then(|| self.rgb(x, y))
+    }
+
     fn local(&self, rect: Rect) -> Option<Area> {
         let x = usize::try_from(rect.left).ok()?;
         let y = usize::try_from(rect.top).ok()?;

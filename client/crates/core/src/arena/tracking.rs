@@ -3,12 +3,13 @@ use super::{
     Action, Choice, Decision, Kind, Phase, Request,
     hud::{Hud, Knowledge},
 };
-use riemann_vision::{Details, Offer};
+use riemann_vision::{Details, Offer, board::Board};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Input {
     pub(crate) hud: Option<Arc<Hud>>,
+    pub(crate) board: Option<Arc<Board>>,
     pub(crate) knowledge: Knowledge,
     pub(crate) details: Vec<Arc<Details>>,
 }
@@ -42,6 +43,11 @@ pub(crate) struct Tracker {
     dirty: bool,
     /// A new reading of the standings waits for the running analysis.
     due: bool,
+    board: Option<Arc<Board>>,
+    /// The scoreboard read was not learned from yet.
+    board_dirty: bool,
+    /// It came while an analysis ran, which says nothing of it.
+    board_due: bool,
     knowledge: Knowledge,
     spent_at: Option<f64>,
     last_stat: Option<f64>,
@@ -130,6 +136,28 @@ impl Tracker {
         }
     }
 
+    /// The scoreboard is open. It shows what each player holds now, so it decides over picks
+    /// and swaps followed until here.
+    pub fn board(&mut self, board: Arc<Board>) {
+        if self.board.as_ref() != Some(&board) {
+            self.board = Some(board);
+            self.board_due = true;
+            self.due = true;
+        }
+    }
+
+    /// The scoreboard covers the cards: an augment pressed just before shows on it.
+    pub fn board_opened(&mut self) {
+        self.press.take_if(|p| p.choice.as_ref().is_none_or(|c| matches!(c.action, Action::New | Action::Upgrade)));
+    }
+
+    /// Opened again, even with the same content, it is read again.
+    pub fn board_closed(&mut self) {
+        if !self.board_dirty && !self.board_due {
+            self.board = None;
+        }
+    }
+
     /// Whether the new standings ask for an analysis now. They change behind the cards as often
     /// as they are read: dropping the running analysis each time could leave none to finish.
     pub fn standings_due(&mut self, running: bool) -> bool {
@@ -137,6 +165,7 @@ impl Tracker {
         if due {
             self.due = false;
             self.dirty = true;
+            self.board_dirty |= std::mem::take(&mut self.board_due);
         }
         due
     }
@@ -144,6 +173,7 @@ impl Tracker {
     pub fn input(&self, offer: Option<&Offer>) -> Box<Input> {
         Box::new(Input {
             hud: self.hud.clone().filter(|_| self.dirty),
+            board: self.board.clone().filter(|_| self.board_dirty),
             knowledge: self.knowledge.clone(),
             details: offer.iter().flat_map(|o| o.cards.iter().filter_map(|c| c.details.clone())).collect(),
         })
@@ -152,6 +182,7 @@ impl Tracker {
     pub fn learn(&mut self, result: &ResultData, current: &mut Request, clock: f64) -> bool {
         self.knowledge.clone_from(&result.knowledge);
         self.dirty = false;
+        self.board_dirty = false;
         self.anvil_cost = Some(result.decision.run.anvil_cost);
         current.clone_from(&result.request);
         if result.decision.kind == Some(Kind::Stat) && !self.stat_paid {
@@ -195,6 +226,10 @@ impl Tracker {
         let Some(press) = self.press.take() else {
             return false;
         };
+        // A scoreboard read before this pick does not have it.
+        self.board = None;
+        self.board_dirty = false;
+        self.board_due = false;
         let Some(choice) = press.choice else {
             let Some((id, most)) = press.named.and_then(|id| levels(&id).map(|most| (id, most))) else {
                 return false;
@@ -222,7 +257,7 @@ impl Tracker {
 }
 
 fn hold(req: &mut Request, id: String, level: u8) -> bool {
-    let room = req.augments.len() < 4 || req.augments.contains_key(&id);
+    let room = req.augments.len() < super::PICKS || req.augments.contains_key(&id);
     if room {
         req.augments.insert(id, level);
     }

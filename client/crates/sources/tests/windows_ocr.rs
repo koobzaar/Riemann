@@ -103,3 +103,41 @@ fn a_missing_pack_falls_back_and_says_so_and_bad_input_is_refused() {
         assert!(matches!(ocr.read(&image), Err(OcrError::Size { .. })), "{width}x{height}");
     }
 }
+
+#[test]
+fn the_arena_scoreboard_gives_champions_and_the_augment_hovered() {
+    let ocr = WindowsOcr::new("pt-BR").expect("pt-BR OCR language pack installed");
+    let full = recorded_frame("arena_board.png");
+    let small = full.three_quarters();
+    for (image, client, origin) in
+        [(&full, Size::new(2560, 1440), (800, 412)), (&small, Size::new(1920, 1080), (600, 309))]
+    {
+        let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("frame");
+        let board = riemann_core::arena::board::observe(&frame, None).expect("scoreboard");
+        let expected = ["Skarner", "Riven", "Nocturne", "Nilah", "Nautilus", "Swain"];
+        assert_eq!(board.rows.len(), expected.len());
+        for (row, want) in board.rows.iter().zip(expected) {
+            let read: Vec<_> = riemann_core::arena::board::champion_inputs(row)
+                .map(|image| ocr.read(&image).expect("a reading"))
+                .collect();
+            assert!(read.iter().any(|name| name == want), "{client:?} {want}: {read:?}");
+        }
+    }
+    for (name, want) in [("arena_board_tooltip.png", "Condutor Infernal"), ("arena_board_over_cards.png", "Fogo Baixo")]
+    {
+        let full = recorded_frame(name);
+        let small = full.three_quarters();
+        for (image, client, origin, cursor) in [
+            (&full, Size::new(2560, 1440), (800, 412), (923, 608)),
+            (&small, Size::new(1920, 1080), (600, 309), (692, 456)),
+        ] {
+            let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("frame");
+            let board = riemann_core::arena::board::observe(&frame, Some(cursor)).expect("scoreboard");
+            let (_, _, title) = board.hovered.expect("a tooltip");
+            let read = ocr.read(&ocr_input(&title)).expect("a name");
+            // One wrong letter still names one of the few augments that share the icon.
+            let wrong = read.chars().zip(want.chars()).filter(|(a, b)| a != b).count();
+            assert!(read.chars().count() == want.chars().count() && wrong <= 1, "{client:?} {want}: {read}");
+        }
+    }
+}

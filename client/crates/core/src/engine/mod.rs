@@ -60,6 +60,8 @@ enum FirstLegendary {
 struct Screen {
     client: Option<Size>,
     offer: Option<Offer>,
+    /// The Arena scoreboard is open over the cards.
+    board: bool,
     blocked: Option<Blocked>,
     incomplete_since: Option<f64>,
     seen_at: Option<f64>,

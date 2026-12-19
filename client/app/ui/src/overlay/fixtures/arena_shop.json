@@ -2,311 +2,313 @@
   "badges": [],
   "panel": {
     "bar": "Arena · Build",
+    "minimized": false,
+    "preview": null,
+    "switch_build": null,
     "body": {
-      "augments": [],
-      "augments_label": "Augments",
-      "boots": {
-        "kind": "compact",
-        "label": "Botas",
-        "tile": {
-          "coin": false,
-          "delta": null,
-          "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3047_class_t2_ninjatabi.png",
-          "id": "plated_steelcaps",
-          "ledger": [
-            "Botas Galvanizadas de Aço",
-            {
-              "score": "+9,2 pp top 4",
-              "sections": [
-                {
-                  "lines": [
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "Partidas",
-                      "tone": "plain",
-                      "value": "4.483"
-                    },
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "Posição média",
-                      "tone": "plain",
-                      "value": "3,35"
-                    },
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "1º lugar",
-                      "tone": "plain",
-                      "value": "17,6%"
-                    },
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "vs. as mais escolhidas",
-                      "tone": "up",
-                      "value": "+7,3 pp top 4"
-                    }
-                  ],
-                  "title": "OP.GG · Xin Zhao na Arena",
-                  "total": "54% top 4"
-                },
-                {
-                  "lines": [
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "Vida efetiva",
-                      "tone": "up",
-                      "value": "+10,9%"
-                    },
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "Acima da média nas partidas deste campeão",
-                      "tone": "muted",
-                      "value": ""
-                    },
-                    {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
-                      "text": "Amostra do OP.GG somada ao efeito do seu estado atual",
-                      "tone": "muted",
-                      "value": ""
-                    }
-                  ],
-                  "title": "Esta partida",
-                  "total": "+9,2 pp top 4"
-                }
-              ]
-            }
-          ],
-          "letter": "B",
-          "name": "Botas Galvanizadas de Aço",
-          "reason": "Top 4 54% · 4.483 partidas · posição média 3,35",
-          "ring": null,
-          "step": null
-        }
-      },
+      "layout": "arena",
       "champion": {
         "label": "Top 4 57% · Pos. média 3,21 · 1º 20%",
         "tile": {
-          "coin": false,
-          "delta": null,
-          "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/5.png",
           "id": "xinzhao",
-          "ledger": null,
-          "letter": "X",
           "name": "Xin Zhao",
           "reason": "",
+          "delta": null,
+          "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/5.png",
+          "letter": "X",
+          "coin": false,
+          "step": null,
           "ring": null,
-          "step": null
+          "ledger": null
         }
       },
-      "choices": [],
-      "hero": {
-        "games": "Top 4 62% · 4.221 partidas · posição média 3,03",
-        "label": "Junte mais 1.450g para",
-        "stat": [
-          "+5,6 pp top 4",
-          "up"
+      "phase": "R2 · Compras",
+      "opponent": {
+        "label": "Próximo oponente · 65% do peso",
+        "champions": [
+          {
+            "id": "kaisa",
+            "name": "Kai'Sa",
+            "reason": "",
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/145.png",
+            "letter": "K",
+            "coin": false,
+            "step": null,
+            "ring": null,
+            "ledger": null
+          },
+          {
+            "id": "tristana",
+            "name": "Tristana",
+            "reason": "",
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/18.png",
+            "letter": "T",
+            "coin": false,
+            "step": null,
+            "ring": null,
+            "ledger": null
+          },
+          {
+            "id": "ashe",
+            "name": "Ashe",
+            "reason": "",
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/22.png",
+            "letter": "A",
+            "coin": false,
+            "step": null,
+            "ring": null,
+            "ledger": null
+          }
         ],
-        "tie": null,
+        "seen": []
+      },
+      "mix": "76% físico · 23% mágico · 1% verdadeiro",
+      "penetration": "Pen. física 0% + 0 let. · Mágica 0% + 0",
+      "partial": null,
+      "run": null,
+      "notice": null,
+      "hero": {
+        "label": "Junte mais 1.450g para",
         "tile": {
-          "coin": false,
+          "id": "trinity_force",
+          "name": "Força da Trindade",
+          "reason": "Top 4 62% · 4.221 partidas · posição média 3,03",
           "delta": null,
           "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3078_fighter_t4_trinityforce.png",
-          "id": "trinity_force",
+          "letter": "F",
+          "coin": false,
+          "step": "next",
+          "ring": null,
           "ledger": [
             "Força da Trindade",
             {
               "score": "+5,6 pp top 4",
               "sections": [
                 {
+                  "title": "OP.GG · Xin Zhao na Arena",
+                  "total": "62% top 4",
                   "lines": [
                     {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
                       "text": "Partidas",
+                      "value": "4.221",
                       "tone": "plain",
-                      "value": "4.221"
-                    },
-                    {
-                      "code": "",
                       "icon_url": null,
                       "letter": "",
+                      "code": ""
+                    },
+                    {
                       "text": "Posição média",
+                      "value": "3,03",
                       "tone": "plain",
-                      "value": "3,03"
-                    },
-                    {
-                      "code": "",
                       "icon_url": null,
                       "letter": "",
+                      "code": ""
+                    },
+                    {
                       "text": "1º lugar",
+                      "value": "23,0%",
                       "tone": "plain",
-                      "value": "23,0%"
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
                     }
-                  ],
-                  "title": "OP.GG · Xin Zhao na Arena",
-                  "total": "62% top 4"
+                  ]
                 },
                 {
+                  "title": "Esta partida",
+                  "total": "+5,6 pp top 4",
                   "lines": [
                     {
-                      "code": "",
-                      "icon_url": null,
-                      "letter": "",
                       "text": "Vida efetiva",
+                      "value": "+28,2%",
                       "tone": "up",
-                      "value": "+28,2%"
-                    },
-                    {
-                      "code": "",
                       "icon_url": null,
                       "letter": "",
+                      "code": ""
+                    },
+                    {
                       "text": "Dano",
+                      "value": "+79,4%",
                       "tone": "up",
-                      "value": "+79,4%"
-                    },
-                    {
-                      "code": "",
                       "icon_url": null,
                       "letter": "",
+                      "code": ""
+                    },
+                    {
                       "text": "Lâmina encantada: dano extra no ataque após cada habilidade",
+                      "value": "",
                       "tone": "muted",
-                      "value": ""
-                    },
-                    {
-                      "code": "",
                       "icon_url": null,
                       "letter": "",
+                      "code": ""
+                    },
+                    {
                       "text": "OP.GG como referência: itens comprados tarde aparecem mais em quem já estava ganhando",
+                      "value": "",
                       "tone": "muted",
-                      "value": ""
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
                     }
-                  ],
-                  "title": "Esta partida",
-                  "total": "+5,6 pp top 4"
+                  ]
                 }
               ]
             }
-          ],
-          "letter": "F",
-          "name": "Força da Trindade",
-          "reason": "Top 4 62% · 4.221 partidas · posição média 3,03",
-          "ring": null,
-          "step": "next"
-        }
-      },
-      "layout": "arena",
-      "mix": "76% físico · 23% mágico · 1% verdadeiro",
-      "notice": null,
-      "opponent": {
-        "champions": [
-          {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/145.png",
-            "id": "kaisa",
-            "ledger": null,
-            "letter": "K",
-            "name": "Kai'Sa",
-            "reason": "",
-            "ring": null,
-            "step": null
-          },
-          {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/18.png",
-            "id": "tristana",
-            "ledger": null,
-            "letter": "T",
-            "name": "Tristana",
-            "reason": "",
-            "ring": null,
-            "step": null
-          },
-          {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/22.png",
-            "id": "ashe",
-            "ledger": null,
-            "letter": "A",
-            "name": "Ashe",
-            "reason": "",
-            "ring": null,
-            "step": null
-          }
+          ]
+        },
+        "stat": [
+          "+5,6 pp top 4",
+          "up"
         ],
-        "label": "Próximo oponente · 65% do peso"
+        "games": "Top 4 62% · 4.221 partidas · posição média 3,03",
+        "tie": null
       },
-      "or_label": "Ou",
-      "partial": null,
-      "penetration": "Pen. física 0% + 0 let. · Mágica 0% + 0",
-      "phase": "R2 · Compras",
       "route": {
-        "count": "0/3",
-        "detail": "Top 4 82% em 95 partidas · posição média 2,27",
         "heading": [
           "Build mais vencedora",
           "gold"
         ],
+        "count": "0/3",
         "steps": [
           {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3078_fighter_t4_trinityforce.png",
             "id": "trinity_force",
-            "ledger": null,
-            "letter": "F",
             "name": "Força da Trindade",
             "reason": "",
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3078_fighter_t4_trinityforce.png",
+            "letter": "F",
+            "coin": false,
+            "step": "next",
             "ring": null,
-            "step": "next"
+            "ledger": null
           },
           {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3071_fighter_t3_blackcleaver.png",
             "id": "black_cleaver",
-            "ledger": null,
-            "letter": "C",
             "name": "Cutelo Negro",
             "reason": "",
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3071_fighter_t3_blackcleaver.png",
+            "letter": "C",
+            "coin": false,
+            "step": "future",
             "ring": null,
-            "step": "future"
+            "ledger": null
           },
           {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6609_fighter_t3_chempunkchainsword.png",
             "id": "chempunk_chainsword",
-            "ledger": null,
-            "letter": "S",
             "name": "Serrespada Quimiopunk",
             "reason": "",
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6609_fighter_t3_chempunkchainsword.png",
+            "letter": "S",
+            "coin": false,
+            "step": "future",
             "ring": null,
-            "step": "future"
+            "ledger": null
           }
-        ]
+        ],
+        "detail": "Top 4 82% em 95 partidas · posição média 2,27"
       },
-      "run": null,
-      "swap": null
-    },
-    "minimized": false,
-    "preview": null,
-    "switch_build": null
+      "or_label": "Ou",
+      "choices": [],
+      "boots": {
+        "kind": "compact",
+        "label": "Botas",
+        "tile": {
+          "id": "plated_steelcaps",
+          "name": "Botas Galvanizadas de Aço",
+          "reason": "Top 4 54% · 4.483 partidas · posição média 3,35",
+          "delta": null,
+          "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3047_class_t2_ninjatabi.png",
+          "letter": "B",
+          "coin": false,
+          "step": null,
+          "ring": null,
+          "ledger": [
+            "Botas Galvanizadas de Aço",
+            {
+              "score": "+9,2 pp top 4",
+              "sections": [
+                {
+                  "title": "OP.GG · Xin Zhao na Arena",
+                  "total": "54% top 4",
+                  "lines": [
+                    {
+                      "text": "Partidas",
+                      "value": "4.483",
+                      "tone": "plain",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    },
+                    {
+                      "text": "Posição média",
+                      "value": "3,35",
+                      "tone": "plain",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    },
+                    {
+                      "text": "1º lugar",
+                      "value": "17,6%",
+                      "tone": "plain",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    },
+                    {
+                      "text": "vs. as mais escolhidas",
+                      "value": "+7,3 pp top 4",
+                      "tone": "up",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    }
+                  ]
+                },
+                {
+                  "title": "Esta partida",
+                  "total": "+9,2 pp top 4",
+                  "lines": [
+                    {
+                      "text": "Vida efetiva",
+                      "value": "+10,9%",
+                      "tone": "up",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    },
+                    {
+                      "text": "Acima da média nas partidas deste campeão",
+                      "value": "",
+                      "tone": "muted",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    },
+                    {
+                      "text": "Amostra do OP.GG somada ao efeito do seu estado atual",
+                      "value": "",
+                      "tone": "muted",
+                      "icon_url": null,
+                      "letter": "",
+                      "code": ""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "swap": null,
+      "augments_label": "Augments",
+      "augments": [],
+      "augments_note": null
+    }
   }
 }

@@ -173,6 +173,7 @@
   "arena.boots": "Botas",
   "arena.swap": "Vender {sell} por {buy}",
   "arena.swap_detail": "Devolve {refund}g · perde {loss}g · saldo {net}",
+  "arena.augments_hover": "Ícone repetido: abra o Tab e passe o mouse no augment para confirmar.",
   "arena.augments_held": "Augments",
   "arena.level": "Nível {level}",
   "arena.ledger.opgg": "OP.GG · {champion} na Arena",

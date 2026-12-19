@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use riemann_vision::{Blocked, Offer, Panel, stabilize};
+use riemann_vision::{Blocked, Offer, Panel, Size, stabilize};
 
 use super::{Capture, Engine, INCOMPLETE_GRACE_S, SAMPLE_MAX_AGE_S, Screen, Status, UNREADABLE_RETRY_S};
 use crate::{
@@ -29,11 +29,14 @@ impl Engine {
                 self.session.arena.screen(hud);
                 (client, panel)
             }
+            Capture::Board { client, board } => return self.board_open(client, board, now),
             Capture::Seen { client, panel } => (client, panel),
             Capture::Missed if self.holds_through_miss(now) => return,
             Capture::Missed | Capture::Unusable => return self.clear_screen(),
         };
+        self.session.arena.board_closed();
         let screen = &mut self.session.screen;
+        screen.board = false;
         screen.seen_at = Some(now);
         let complete = matches!(panel, Panel::Offer(_));
         let (offer, blocked) = match panel {
@@ -136,6 +139,24 @@ impl Engine {
         }
         if self.session.screen.client != Some(client) {
             self.session.screen.client = Some(client);
+            self.invalidate(true);
+        }
+        self.refresh_display(true);
+    }
+
+    /// The scoreboard says nothing of the cards behind it: they stay as they were.
+    fn board_open(&mut self, client: Size, board: Option<Arc<riemann_vision::board::Board>>, now: f64) {
+        let screen = &mut self.session.screen;
+        screen.seen_at = Some(now);
+        screen.incomplete_since = None;
+        if !std::mem::replace(&mut screen.board, true) {
+            self.session.arena.board_opened();
+        }
+        if let Some(board) = board {
+            self.session.arena.board(board);
+        }
+        if screen.client != Some(client) {
+            screen.client = Some(client);
             self.invalidate(true);
         }
         self.refresh_display(true);

@@ -9,7 +9,7 @@ mod panel;
 mod tests;
 mod tile;
 
-pub use arena::{ArenaBody, Opponent as ArenaOpponent, Route as ArenaRoute};
+pub use arena::{ArenaBody, Opponent as ArenaOpponent, Route as ArenaRoute, Seen as ArenaSeen};
 pub use badge::BadgeView;
 pub use footer::{Boots, BootsLine, Choice, DefenseChipView, DefenseRow, Footer};
 pub use panel::{Body, BuildCard, Hero, Labeled, SwapRow, Track};

@@ -1,15 +1,15 @@
 //! Arena picks are observed only in a focused modal and committed when it closes.
-use super::{Engine, INCOMPLETE_GRACE_S, MAX_CHOSEN, Status, UNREADABLE_RETRY_S};
+use super::{Engine, INCOMPLETE_GRACE_S, Status, UNREADABLE_RETRY_S};
 use crate::{
     analysis::OfferStatus,
-    arena::{Kind, Press, ResultData},
+    arena::{Kind, MAX_AUGMENTS, Press, ResultData},
     view::{DesignPoint, DesignRect},
 };
 use std::collections::BTreeMap;
 
 impl Engine {
     pub(super) fn arena_press(&mut self, point: DesignPoint, now: f64) {
-        if !self.focused() {
+        if !self.focused() || self.session.screen.board {
             return;
         }
         let screen = &self.session.screen;
@@ -74,6 +74,7 @@ impl Engine {
             return false;
         };
         let paid = self.session.arena.learn(result, req, game.clock);
+        self.session.chosen = req.augments.keys().cloned().collect();
         self.status = Status::Recommendations;
         let screen = &mut self.session.screen;
         screen.unreadable.clear();
@@ -140,7 +141,7 @@ impl Engine {
             }
             levels.insert(id, level);
         }
-        if levels.len() > MAX_CHOSEN || (levels.contains_key("adapt") && levels.contains_key("escapade")) {
+        if levels.len() > MAX_AUGMENTS || (levels.contains_key("adapt") && levels.contains_key("escapade")) {
             return;
         }
         if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {

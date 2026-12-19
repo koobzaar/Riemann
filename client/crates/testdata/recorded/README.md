@@ -25,6 +25,19 @@ card, not an absolute brightness.
 The vision tests (`crates/vision/tests/recorded.rs`) check every file here; the
 Windows OCR test (`crates/sources/tests/windows_ocr.rs`) reads every settled title.
 
+## Arena scoreboard (Tab)
+
+Client 2560x1440, patch 16.24, recorded 2026-12-18. Each PNG is the client area
+x 800-1760, y 412-1264 (offset `(800, 412)`). Everything but the champion names, the
+augment slots and the tooltip is painted with the panel's color, and a gold bar
+stands for the local player's name. Checked by eye: no player name or chat text remains.
+
+| File | Shows |
+| --- | --- |
+| `arena_board.png` | six players, 23 augments |
+| `arena_board_tooltip.png` | the tooltip of Condutor Infernal over the lower rows |
+| `arena_board_over_cards.png` | the tooltip of Fogo Baixo, with an offer open behind |
+
 ## `kiwi_teams_16.23.json`
 
 One Live Client `allgamedata` reading from a Mayhem match (`KIWI`, map 12, patch

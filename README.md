@@ -12,7 +12,7 @@
   <p><i>made by the math nerds</i></p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe"><b>⬇ Download for Windows (v0.1.0)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe"><b>⬇ Download for Windows (v0.2.0)</b></a>
     ·
     <a href="https://github.com/koobzaar/Riemann/releases/latest">All Releases</a>
   </p>
@@ -64,8 +64,8 @@ You need **Windows 10 or 11**. No access key or account is required.
 
 ### 1. Download and install
 
-1. Click **[Download Riemann_0.1.0_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe)** (or open the **[Releases page](https://github.com/koobzaar/Riemann/releases/latest)** and download `Riemann_0.1.0_x64-setup.exe` under **Assets**).
-2. Double-click the downloaded `Riemann_0.1.0_x64-setup.exe` to install (installs per user, no admin rights needed).
+1. Click **[Download Riemann_0.2.0_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe)** (or open the **[Releases page](https://github.com/koobzaar/Riemann/releases/latest)** and download `Riemann_0.2.0_x64-setup.exe` under **Assets**).
+2. Double-click the downloaded `Riemann_0.2.0_x64-setup.exe` to install (installs per user, no admin rights needed).
    - *If Windows SmartScreen shows "Windows protected your PC" (because the indie installer is unsigned), click **More info** → **Run anyway**.*
 3. That's it — the installer already comes pre-configured to connect to our public backend (`https://35-211-234-65.sslip.io`).
 
@@ -79,7 +79,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.2.0_x64-setup.exe
 ```
 
 </details>

@@ -12,7 +12,7 @@
   <p><i>made by the math nerds</i></p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe"><b>⬇ 下载 Windows 安装包 (v0.1.0)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe"><b>⬇ 下载 Windows 安装包 (v0.2.0)</b></a>
     ·
     <a href="https://github.com/koobzaar/Riemann/releases/latest">所有版本</a>
   </p>
@@ -66,8 +66,8 @@ Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp
 
 ### 1. 下载并安装
 
-1. 点击 **[下载 Riemann_0.1.0_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.1.0_x64-setup.exe)**（或前往 **[Releases 页面](https://github.com/koobzaar/Riemann/releases/latest)** 在 **Assets** 中下载 `Riemann_0.1.0_x64-setup.exe`）。
-2. 双击运行 `Riemann_0.1.0_x64-setup.exe` 完成安装（按用户安装，无需管理员权限）。
+1. 点击 **[下载 Riemann_0.2.0_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe)**（或前往 **[Releases 页面](https://github.com/koobzaar/Riemann/releases/latest)** 在 **Assets** 中下载 `Riemann_0.2.0_x64-setup.exe`）。
+2. 双击运行 `Riemann_0.2.0_x64-setup.exe` 完成安装（按用户安装，无需管理员权限）。
    - *如果 Windows SmartScreen 弹出提示，点击**更多信息** → **仍要运行**即可。*
 3. 安装包已默认配置好公开后端 `https://35-211-234-65.sslip.io`，无需任何额外设置。
 
@@ -81,7 +81,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# 输出：client/target/release/bundle/nsis/Riemann_0.1.0_x64-setup.exe
+# 输出：client/target/release/bundle/nsis/Riemann_0.2.0_x64-setup.exe
 ```
 
 </details>

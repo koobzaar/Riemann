@@ -83,6 +83,10 @@ impl GameScreen for Foreground {
     fn unobscured(&self, area: Rect) -> bool {
         win::unobscured(&self.game, area, self.overlay)
     }
+
+    fn cursor(&self) -> Option<(i32, i32)> {
+        win::cursor()
+    }
 }
 
 /// Runs until the engine is gone.

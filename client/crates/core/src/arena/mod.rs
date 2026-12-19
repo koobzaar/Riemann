@@ -1,6 +1,7 @@
 //! The Arena snapshot sent to the evaluator and the structured gains it returns.
 //! Player identities are used by the parser only and never cross this boundary.
 
+pub mod board;
 pub mod hud;
 mod live;
 #[cfg(test)]
@@ -14,6 +15,11 @@ use serde::{Deserialize, Serialize};
 pub(crate) use live::parse;
 pub use tracking::{Input, ResultData};
 pub(crate) use tracking::{Press, Tracker};
+
+/// The slots the scoreboard draws for each player.
+pub const MAX_AUGMENTS: usize = 6;
+/// The augments a player picks: with these, an offer only levels them up.
+const PICKS: usize = 4;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -33,6 +39,9 @@ pub struct Player {
     pub deaths: u64,
     pub assists: u64,
     pub items: Vec<u32>,
+    /// Another player's, as last seen on the scoreboard.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub augments: BTreeMap<String, u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

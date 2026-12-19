@@ -84,11 +84,19 @@ fn number(reader: &dyn TitleReader, title: Option<&Title>) -> Option<u32> {
 pub(crate) struct Knowledge {
     pub emblems: BTreeMap<String, String>,
     pub members: BTreeMap<String, String>,
+    /// Each champion's augments, as last seen on the scoreboard.
+    pub held: BTreeMap<String, Vec<super::board::Held>>,
 }
 
 impl Knowledge {
     pub fn assign(&self, request: &mut Request) {
+        let me = request.players[request.active_index].champion.clone();
         for player in &mut request.players {
+            if player.champion != me
+                && let Some(held) = self.held.get(&player.champion)
+            {
+                player.augments = held.iter().filter_map(|h| Some((h.only()?.clone(), h.level))).collect();
+            }
             if player.team.is_none() {
                 player.team = self.members.get(&player.champion).cloned();
             }

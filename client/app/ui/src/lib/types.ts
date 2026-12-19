@@ -172,7 +172,7 @@ export type Body =
 export interface ArenaBody {
   champion: Labeled | null;
   phase: string;
-  opponent: { label: string; champions: Tile[] } | null;
+  opponent: { label: string; champions: Tile[]; seen: { champion: Tile; augments: Tile[] }[] } | null;
   mix: string;
   penetration: string | null;
   partial: string | null;
@@ -186,6 +186,7 @@ export interface ArenaBody {
   swap: SwapRow | null;
   augments_label: string;
   augments: Tile[];
+  augments_note: string | null;
 }
 
 export interface PanelView {

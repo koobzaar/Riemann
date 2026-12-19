@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod board;
 mod card;
 mod frame;
 mod geometry;
