@@ -2,10 +2,14 @@
 //! band until it passes, then the card area, read while the panel stays up.
 
 use riemann_core::{
+    arena,
     engine::Capture,
     source::{FrameSource, Pixels},
 };
-use riemann_vision::{Blocked, Frame, Panel, Profile, Rect, Size, band_region, card_region, inspect, probe};
+use riemann_vision::{
+    ARENA, Blocked, Frame, Panel, Profile, Rect, Size, band_region, card_region, hud, inspect, probe, scaled,
+};
+use std::sync::Arc;
 
 /// After a two-of-three probe found no panel (bright scenery behind the band), only a strict
 /// probe reads the card area for this long: one 1080p card grab per minute stays far inside
@@ -27,11 +31,22 @@ pub struct Sampler {
     tolerant_after: f64,
     band: Pixels,
     cards: Pixels,
+    top: Pixels,
+    side: Pixels,
+    hud_after: f64,
 }
 
 impl Default for Sampler {
     fn default() -> Self {
-        Self { panel_mode: false, tolerant_after: f64::NEG_INFINITY, band: Pixels::default(), cards: Pixels::default() }
+        Self {
+            panel_mode: false,
+            tolerant_after: f64::NEG_INFINITY,
+            band: Pixels::default(),
+            cards: Pixels::default(),
+            top: Pixels::default(),
+            side: Pixels::default(),
+            hud_after: f64::NEG_INFINITY,
+        }
     }
 }
 
@@ -40,6 +55,7 @@ impl Sampler {
     pub fn reset(&mut self) {
         self.panel_mode = false;
         self.tolerant_after = f64::NEG_INFINITY;
+        self.hud_after = f64::NEG_INFINITY;
     }
 
     pub fn sample(
@@ -58,6 +74,34 @@ impl Sampler {
             return Capture::Unusable;
         }
         let client = Size::new(width, height);
+        let seen = self.panel(screen, frames, profiles, now, bounds, client);
+        if profiles != ARENA || !client.is_supported() || now < self.hud_after {
+            return seen;
+        }
+        let Capture::Seen { panel, .. } = seen else {
+            return seen;
+        };
+        // The round and the standings move much more slowly than rerolls.
+        // An obscured scoreboard need not hide three readable cards.
+        self.hud_after = now + 1.0;
+        let Ok(top) = grab(screen, frames, bounds, scaled(hud::TOP, client), &mut self.top, client) else {
+            return Capture::Seen { client, panel };
+        };
+        let Ok(side) = grab(screen, frames, bounds, scaled(hud::SIDE, client), &mut self.side, client) else {
+            return Capture::Seen { client, panel };
+        };
+        Capture::Arena { client, panel, hud: Arc::new(arena::hud::observe(&top, &side)) }
+    }
+
+    fn panel(
+        &mut self,
+        screen: &impl GameScreen,
+        frames: &mut dyn FrameSource,
+        profiles: &[Profile],
+        now: f64,
+        bounds: Rect,
+        client: Size,
+    ) -> Capture {
         let seen = |panel| Capture::Seen { client, panel };
         let regions = band_region(profiles, client).zip(card_region(profiles, client));
         let Some((band, cards)) = regions.filter(|_| client.is_supported()) else {

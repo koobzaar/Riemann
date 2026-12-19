@@ -19,6 +19,47 @@ function panel(view: PanelView): string {
   return render(Panel, { props }).body;
 }
 
+test("Arena ranks each card on the card itself and fills the Build panel like Mayhem", () => {
+  const view = fixture<View>("arena_offer");
+  assert.equal(view.badges.length, 3);
+  assert.equal(view.badges.filter((badge) => badge.first).length, 1);
+  for (const badge of view.badges) {
+    const html = render(Badge, { props: { badge } }).body;
+    assert.ok(html.includes(badge.name) && html.includes(badge.value[0]));
+    assert.ok(badge.icon && html.includes(badge.icon), "the card's icon");
+    assert.ok(html.includes(badge.why[0]!.text), "the main reason; the rest is in the hover aside");
+    assert.equal(count(html, /class="card-ring/), badge.first ? 1 : 0);
+  }
+  assert.ok(view.panel?.body?.layout === "arena");
+  const body = view.panel.body;
+  const html = panel(view.panel);
+  assert.ok(body.champion && html.includes(body.champion.label) && html.includes(body.champion.tile.icon!));
+  assert.ok(body.opponent && html.includes(body.opponent.label));
+  for (const face of body.opponent.champions) assert.ok(html.includes(face.icon!), face.name);
+  assert.ok(body.route && html.includes(body.route.detail));
+  for (const step of body.route.steps) assert.ok(html.includes(step.icon!), step.name);
+  assert.ok(html.includes(body.mix) && html.includes(body.phase));
+});
+
+test("the Arena shop shows the next buy, alternatives, boots and a sale", () => {
+  const view = fixture<View>("arena_offer");
+  assert.ok(view.panel?.body?.layout === "arena");
+  const item = view.panel.body.route!.steps[0]!;
+  const tile = { ...item, reason: "Top 4 61% · 5.793 partidas · posição média 3,09", step: "next" as const };
+  const shop = {
+    ...view.panel.body,
+    hero: { label: "Compre agora · 3300g", tile, stat: ["+1,2 pp", "up"] as [string, "up"], games: tile.reason, tie: null },
+    choices: [{ tile: { ...item, id: "alt", name: "Cutelo" }, stat: ["+0,4 pp", "up"] as [string, "up"] }],
+    boots: { kind: "compact" as const, label: "Botas", tile: { ...item, id: "boots", name: "Grevas" } },
+    run: "Bigornas 9/10",
+    notice: "Role novamente",
+  };
+  const html = panel({ ...view.panel, body: shop });
+  for (const text of ["Compre agora · 3300g", "+1,2 pp", tile.reason, "Cutelo", "+0,4 pp", "Grevas", "Bigornas 9/10", "Role novamente"]) {
+    assert.ok(html.includes(text), text);
+  }
+});
+
 test("a recorded Mayhem offer draws each ranked augment above its own card", () => {
   const { badges } = fixture<View>("mayhem_offer");
   assert.equal(badges.length, 3);

@@ -55,6 +55,7 @@ pub struct Other {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Match {
     pub mode: GameMode,
+    pub arena: Option<Box<crate::arena::Request>>,
     /// Champion alias, lowercase (`jinx`).
     pub alias: String,
     pub items: Vec<u32>,
@@ -141,11 +142,13 @@ impl Match {
 pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUnit>) -> Result<Match, MatchError> {
     let game = data.get("gameData").ok_or(MatchError::Invalid)?;
     let mode_name = game.get("gameMode").and_then(Value::as_str).ok_or(MatchError::Invalid)?.to_uppercase();
-    let map = game.get("mapNumber").and_then(Value::as_f64).ok_or(MatchError::Invalid)?;
+    let map = game.get("mapNumber").and_then(Value::as_f64);
     let mode = match (mode_name.as_str(), map) {
-        ("KIWI" | "ARAM_MAYHEM", 12.0) => GameMode::AramMayhem,
-        ("ARAM", 12.0) if confirm_mayhem => GameMode::AramMayhem,
-        ("ARAM", 12.0) => return Err(MatchError::ConfirmMayhem),
+        ("CHERRY", _) => GameMode::Arena,
+        (_, None) => return Err(MatchError::Invalid),
+        ("KIWI" | "ARAM_MAYHEM", Some(12.0)) => GameMode::AramMayhem,
+        ("ARAM", Some(12.0)) if confirm_mayhem => GameMode::AramMayhem,
+        ("ARAM", Some(12.0)) => return Err(MatchError::ConfirmMayhem),
         _ => return Err(MatchError::UnsupportedMode),
     };
 
@@ -169,13 +172,10 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
         .or_else(|| named("summonerName").map(|id| ("summonerName", id)))
         .ok_or(MatchError::Invalid)?;
     let identifies = |other: &Value| other.get(identity_field).and_then(Value::as_str) == Some(identity);
-    let mut mine = all.iter().filter(|p| identifies(p));
-    let (Some(player), None) = (mine.next(), mine.next()) else {
+    let mut mine = all.iter().enumerate().filter(|(_, p)| identifies(p));
+    let (Some((active_index, player)), None) = (mine.next(), mine.next()) else {
         return Err(MatchError::Invalid);
     };
-
-    let alias = player.get("rawChampionName").and_then(Value::as_str).and_then(alias_of).ok_or(MatchError::Invalid)?;
-    let items = player_items(player).ok_or(MatchError::Invalid)?;
 
     let stats = active.get("championStats");
     let stat =
@@ -223,9 +223,29 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
         _ => None,
     };
 
+    if mode == GameMode::Arena {
+        let arena = crate::arena::parse(data, active_index, gold)?;
+        let me = &arena.players[active_index];
+        return Ok(Match {
+            mode,
+            alias: me.champion.clone(),
+            items: me.items.clone(),
+            crit: Some(arena.stats.crit_chance),
+            arena: Some(Box::new(arena)),
+            clock,
+            is_dead,
+            gold,
+            enemies: None,
+            allies: None,
+            stats: None,
+        });
+    }
+    let alias = player.get("rawChampionName").and_then(Value::as_str).and_then(alias_of).ok_or(MatchError::Invalid)?;
+    let items = player_items(player).ok_or(MatchError::Invalid)?;
     let team = player.get("team").and_then(Value::as_str);
     Ok(Match {
         mode,
+        arena: None,
         alias,
         items,
         crit,
@@ -238,7 +258,7 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
     })
 }
 
-fn alias_of(raw: &str) -> Option<String> {
+pub(crate) fn alias_of(raw: &str) -> Option<String> {
     raw.strip_prefix(ALIAS_PREFIX).filter(|rest| !rest.is_empty()).map(str::to_lowercase)
 }
 
@@ -276,7 +296,7 @@ fn side(all: &[Value], team: Option<&str>, keep: impl Fn(bool, &Value) -> bool) 
 }
 
 /// Another player's items: malformed entries are skipped, never fatal.
-fn lenient_items(player: &Value) -> Vec<u32> {
+pub(crate) fn lenient_items(player: &Value) -> Vec<u32> {
     let mut slots: Vec<(i64, u32)> = player
         .get("items")
         .and_then(Value::as_array)
@@ -365,7 +385,7 @@ mod tests {
         data["gameData"]["mapNumber"] = json!(11);
         assert_eq!(parse_match(&data, true, None), Err(MatchError::UnsupportedMode));
         data["gameData"] = json!({"gameMode": "cherry", "mapNumber": 30, "gameTime": 3});
-        assert_eq!(parse_match(&data, false, None), Err(MatchError::UnsupportedMode), "Arena");
+        assert_eq!(parse_match(&data, false, None).map(|m| m.mode), Ok(GameMode::Arena));
     }
 
     #[test]

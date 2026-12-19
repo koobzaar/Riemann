@@ -13,6 +13,7 @@ use ureq::{
 use crate::http;
 
 const URL: &str = "https://127.0.0.1:2999/liveclientdata/allgamedata";
+const EVENTS: &str = "https://127.0.0.1:2999/liveclientdata/eventdata";
 /// The game answers locally in a few ms; a slower answer is a loading screen, read again in 1 s.
 const TIMEOUT: Duration = Duration::from_millis(800);
 /// Riot's public "LoL Game Engineering Certificate Authority" (valid until 2043), as published
@@ -35,7 +36,15 @@ impl LiveClient {
 
 impl GameSource for LiveClient {
     fn read(&mut self) -> Result<serde_json::Value, SourceError> {
-        http::json(self.agent.get(URL).call())
+        let mut game: serde_json::Value = http::json(self.agent.get(URL).call())?;
+        if game["gameData"]["gameMode"] == "CHERRY"
+            && !game["events"]["Events"].is_array()
+            && let Ok(events) = http::json::<serde_json::Value>(self.agent.get(EVENTS).call())
+            && events["Events"].is_array()
+        {
+            game["events"] = events;
+        }
+        Ok(game)
     }
 }
 

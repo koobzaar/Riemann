@@ -1,6 +1,7 @@
 //! What the overlay draws, decided in Rust and sent whole to the web UI, which only lays it
 //! out. Positions are in design pixels: the client area scaled to 1920 wide.
 
+mod arena;
 mod badge;
 mod footer;
 mod panel;
@@ -8,6 +9,7 @@ mod panel;
 mod tests;
 mod tile;
 
+pub use arena::{ArenaBody, Opponent as ArenaOpponent, Route as ArenaRoute};
 pub use badge::BadgeView;
 pub use footer::{Boots, BootsLine, Choice, DefenseChipView, DefenseRow, Footer};
 pub use panel::{Body, BuildCard, Hero, Labeled, SwapRow, Track};
@@ -76,6 +78,9 @@ pub struct PanelView {
 pub struct View {
     pub badges: Vec<BadgeView>,
     pub panel: Option<PanelView>,
+    /// Arena cards are on screen: the app watches presses on them to learn the pick.
+    #[serde(skip)]
+    pub arena_offer: bool,
 }
 
 impl View {
@@ -89,6 +94,10 @@ impl View {
 pub fn compose(analysis: &Analysis, cards: &[Rect], client: Size, minimized: bool) -> View {
     let locale = analysis.locale;
     let design: Vec<DesignRect> = cards.iter().map(|card| DesignRect::of(*card, client)).collect();
+    if let Some(result) = &analysis.arena {
+        let (badges, panel) = arena::compose(result, &analysis.catalog, locale, &design, minimized);
+        return View { badges, panel, arena_offer: !design.is_empty() };
+    }
     let badges = analysis.offered.as_ref().map(|offered| badge::badges(offered, &design, locale)).unwrap_or_default();
     let panel = analysis.items.as_ref().map(|items| PanelView {
         bar: locale.t("ui.build_bar").to_owned(),
@@ -100,5 +109,5 @@ pub fn compose(analysis: &Analysis, cards: &[Rect], client: Size, minimized: boo
         }),
         body: (!minimized).then(|| panel::body(items, locale)),
     });
-    View { badges, panel }
+    View { badges, panel, arena_offer: false }
 }

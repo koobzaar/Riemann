@@ -38,6 +38,9 @@ impl<T: ?Sized> Swap<T> {
 }
 
 impl Backend for Swap<dyn Backend> {
+    fn arena(&self, request: &riemann_core::arena::Request) -> Result<riemann_core::arena::Decision, SourceError> {
+        self.get().arena(request)
+    }
     fn health(&self) -> Result<Health, SourceError> {
         self.get().health()
     }

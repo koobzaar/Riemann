@@ -43,9 +43,21 @@ impl Backend for Recorded {
         Ok(fixture("health"))
     }
 
-    fn mapping(&self, _: GameMode) -> Result<LiveMapping, SourceError> {
+    fn mapping(&self, mode: GameMode) -> Result<LiveMapping, SourceError> {
         self.mapping_calls.fetch_add(1, Ordering::SeqCst);
-        Ok(fixture("live_mapping_aram_mayhem"))
+        Ok(fixture(&format!("live_mapping_{}", mode.as_str())))
+    }
+
+    fn arena(&self, request: &crate::arena::Request) -> Result<crate::arena::Decision, SourceError> {
+        let body = serde_json::to_value(request).expect("serializable");
+        self.items.lock().expect("unpoisoned").push(body);
+        let first = request.offer.as_ref().and_then(|cards| cards.first()).map(|card| card.title.as_str());
+        Ok(fixture(match first {
+            Some("Armor Shard +18") => "arena_stat",
+            Some("ADAPt") => "arena_augment",
+            Some(_) => "arena_offer",
+            None => "arena_preparation",
+        }))
     }
 
     /// An augment named exactly as in the recorded catalog, in the request's language only
@@ -119,6 +131,9 @@ impl Rewritten {
 }
 
 impl Backend for Rewritten {
+    fn arena(&self, request: &crate::arena::Request) -> Result<crate::arena::Decision, SourceError> {
+        self.recorded.arena(request)
+    }
     fn health(&self) -> Result<Health, SourceError> {
         if self.synced.load(Ordering::SeqCst) {
             return Ok(Health { snapshot_id: Some("snap_newer".into()) });

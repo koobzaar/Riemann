@@ -38,7 +38,7 @@
     </div>
   {/if}
   {#if badge.stats}
-    <div class="stats">{strings["graph.wr"]}<b class="tone-{badge.stats[1]}">{badge.stats[0]}</b></div>
+    <div class="stats">{badge.stats_label ?? strings["graph.wr"]}<b class="tone-{badge.stats[1]}">{badge.stats[0]}</b></div>
   {/if}
 </div>
 <div class="target" class:highlight={badge.first} style:left="{card.left}px" style:top="{card.top}px"

@@ -104,6 +104,9 @@ mod tests {
     }
 
     impl<F: Fn(LiveMapping) -> LiveMapping + Send + Sync> Backend for Hooked<F> {
+        fn arena(&self, request: &crate::arena::Request) -> Result<crate::arena::Decision, SourceError> {
+            self.recorded.arena(request)
+        }
         fn health(&self) -> Result<Health, SourceError> {
             self.recorded.health()
         }

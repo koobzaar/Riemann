@@ -78,6 +78,7 @@ impl CaptureRate {
         match self {
             Self::Off => &[],
             Self::Idle(GameMode::AramMayhem) | Self::Panel(GameMode::AramMayhem) => MAYHEM,
+            Self::Idle(GameMode::Arena) | Self::Panel(GameMode::Arena) => riemann_vision::ARENA,
         }
     }
 }
@@ -179,7 +180,12 @@ impl Engine {
     fn view(&self, key: &ViewKey) -> View {
         match (&self.session.shown, key.client) {
             (Some(analysis), Some(client)) => compose(analysis, &key.cards, client, key.minimized),
-            _ => View::default(),
+            // Presses are watched from the first sight of the cards.
+            _ => View {
+                arena_offer: !key.cards.is_empty()
+                    && self.session.game.as_ref().is_some_and(|g| g.mode == GameMode::Arena),
+                ..View::default()
+            },
         }
     }
 
@@ -208,7 +214,11 @@ impl Engine {
             chosen: session
                 .chosen
                 .iter()
-                .map(|id| catalog.map_or_else(|| id.clone(), |c| c.augment_name(id, backend)))
+                .map(|id| {
+                    let name = catalog.map_or_else(|| id.clone(), |c| c.augment_name(id, backend));
+                    let level = session.game.as_ref().and_then(|g| g.arena.as_ref()).and_then(|r| r.augments.get(id));
+                    level.map_or(name.clone(), |l| format!("{name} +{l}"))
+                })
                 .collect(),
             weapon: match &session.binding {
                 Some(AugmentBindings::Locked { weapon_of_destiny_item_id: id }) => {

@@ -33,6 +33,15 @@ $stats = @{ armor = 62.0; magic_resist = 44.5; max_health = 2310.0 }
 
 Save "health" GET "/health"
 Save "live_mapping_aram_mayhem" GET "/v1/catalog/live-mapping?mode=aram_mayhem"
+Save "live_mapping_arena" GET "/v1/arena/catalog"
+$arena = Get-Content -Raw -LiteralPath (Join-Path $out "..\arena_request.json") | ConvertFrom-Json
+Save "arena_preparation" POST "/v1/arena/recommend" $arena
+$arena | Add-Member NoteProperty offer @(@{title="Promessa Empírea"}, @{title="Fenda Dimensional"}, @{title="Manto da Noite Estrelada"})
+Save "arena_offer" POST "/v1/arena/recommend" $arena
+$arena.offer = @(@{title="Armor Shard +18"}, @{title="Health Shard +100"}, @{title="Attack Damage Shard +9"})
+Save "arena_stat" POST "/v1/arena/recommend" $arena
+$arena.offer = @(@{title="ADAPt"}, @{title="Gamba Anvil"}, @{title="Matryoshka"})
+Save "arena_augment" POST "/v1/arena/recommend" $arena
 Save "resolve_augment" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Inventor Apex" }
 Save "resolve_augment_unresolved" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Cora sem do" }
 Save "items_opening" POST "/v1/recommend/items" @{

@@ -25,6 +25,11 @@ pub struct Window {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Capture {
+    Arena {
+        client: Size,
+        panel: Panel,
+        hud: std::sync::Arc<crate::arena::hud::Hud>,
+    },
     Seen {
         client: Size,
         panel: Panel,
@@ -59,6 +64,7 @@ pub enum Command {
 
 #[derive(Debug)]
 pub enum Event {
+    ArenaPress(crate::view::DesignPoint),
     Window(Option<Window>),
     Game(Result<Value, SourceError>),
     /// A grab, with the `CaptureOrder::game` it was ordered in.

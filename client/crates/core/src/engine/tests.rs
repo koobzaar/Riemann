@@ -29,6 +29,8 @@ const NEEDLESSLY_LARGE_ROD: u32 = 1058;
 const HEXTECH_GUNBLADE: u32 = 3146;
 const SHADOWFLAME: u32 = 4645;
 
+mod arena;
+
 fn panel(name: &str) -> Panel {
     let image = recorded_frame(&format!("mayhem_{name}.png"));
     let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, QHD, MAYHEM_ORIGIN).expect("sized");

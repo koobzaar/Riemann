@@ -74,6 +74,7 @@ pub struct Shared {
     game: AtomicIsize,
     /// Something is drawn: the cursor matters.
     shown: AtomicBool,
+    arena_offer: AtomicBool,
     in_match: AtomicBool,
     regions: Mutex<Regions>,
     /// The Build bar is being dragged: the page keeps the mouse until the button is released.

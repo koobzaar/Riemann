@@ -68,6 +68,12 @@ impl BuyWindow {
 /// The item view for the current screen: the full panel while the player can buy (the opening
 /// picker, the start of the match, dead), its bar otherwise.
 pub fn display_state(now: &Match, opening_build: bool) -> DisplayState {
+    if let Some(arena) = &now.arena {
+        return match arena.phase {
+            crate::arena::Phase::Preparation => DisplayState::Shop,
+            crate::arena::Phase::Combat | crate::arena::Phase::Unknown => DisplayState::Chip,
+        };
+    }
     if opening_build || now.is_dead || now.clock < MAYHEM_START_SHOP_S {
         DisplayState::Shop
     } else {
@@ -128,6 +134,7 @@ mod tests {
     fn at(clock: f64) -> Match {
         Match {
             mode: GameMode::AramMayhem,
+            arena: None,
             alias: "jinx".into(),
             items: vec![1055],
             crit: None,

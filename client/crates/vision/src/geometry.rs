@@ -75,6 +75,10 @@ pub const MAYHEM_THREE: Profile = &[r(143, 64, 251, 241), r(266, 64, 374, 241), 
 /// The layouts each mode can show, tried in order.
 pub const MAYHEM: &[Profile] = &[MAYHEM_FOUR, MAYHEM_THREE];
 
+/// Arena's three cards at 1080p start at (444,180), (798,180) and (1152,180).
+pub const ARENA_THREE: Profile = &[r(148, 60, 255, 236), r(266, 60, 374, 236), r(384, 60, 492, 236)];
+pub const ARENA: &[Profile] = &[ARENA_THREE];
+
 /// Reference pixels to client pixels, rounding half to even as Python's `round`.
 pub fn scaled(rect: Rect, size: Size) -> Rect {
     let x = |v: i32| scale(v, size.width, REFERENCE.width);

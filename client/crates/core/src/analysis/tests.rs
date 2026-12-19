@@ -16,6 +16,7 @@ use crate::{
 fn ryze(items: Vec<u32>) -> Match {
     Match {
         mode: GameMode::AramMayhem,
+        arena: None,
         alias: "ryze".into(),
         items,
         crit: None,
@@ -31,6 +32,7 @@ fn ryze(items: Vec<u32>) -> Match {
 fn work(game: Match) -> Work {
     Work {
         revision: 7,
+        arena: None,
         game,
         offer: None,
         locale: Locale::get("pt_br"),

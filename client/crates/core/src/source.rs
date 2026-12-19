@@ -65,6 +65,7 @@ pub trait TitleReader: Send + Sync {
 }
 
 pub trait Backend: Send + Sync {
+    fn arena(&self, request: &crate::arena::Request) -> Result<crate::arena::Decision, SourceError>;
     fn health(&self) -> Result<Health, SourceError>;
     fn mapping(&self, mode: GameMode) -> Result<LiveMapping, SourceError>;
     fn resolve_augment(&self, request: &ResolveRequest<'_>) -> Result<Resolved, SourceError>;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { drag, send } from "../lib/bridge";
   import type { DesignPoint, PanelView } from "../lib/types";
+  import ArenaBody from "./ArenaBody.svelte";
   import Eyebrow from "./Eyebrow.svelte";
   import Footer from "./Footer.svelte";
   import Picker from "./Picker.svelte";
@@ -127,6 +128,8 @@
           </div>
         {/each}
         {#if body.footer}<div class="after"><Footer footer={body.footer} /></div>{/if}
+      {:else if body.layout === "arena"}
+        <ArenaBody arena={body} />
       {:else if body.layout === "footer"}
         <Footer footer={body} />
       {:else}

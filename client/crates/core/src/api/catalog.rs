@@ -30,6 +30,8 @@ pub struct LiveMapping {
     pub snapshot_id: String,
     /// Live Client champion alias (lowercase) to canonical champion id.
     pub champions: HashMap<String, String>,
+    #[serde(default)]
+    pub champion_names: HashMap<String, String>,
     /// Live Client item number to canonical item id.
     pub items: HashMap<u32, String>,
     pub non_build_items: Vec<u32>,
@@ -37,12 +39,17 @@ pub struct LiveMapping {
     pub item_icons: HashMap<String, String>,
     #[serde(default)]
     pub augment_icons: HashMap<String, String>,
+    /// Square portraits by champion id (Arena).
+    #[serde(default)]
+    pub champion_icons: HashMap<String, String>,
     #[serde(default)]
     pub item_classes: HashMap<String, ItemClass>,
     #[serde(default)]
     pub item_names: LocalizedNames,
     #[serde(default)]
     pub augment_names: LocalizedNames,
+    #[serde(default)]
+    pub augment_levels: HashMap<String, u8>,
     /// Built on the first title resolved against this catalog.
     #[serde(skip)]
     augment_titles: OnceLock<TitleIndex>,

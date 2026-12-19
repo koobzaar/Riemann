@@ -222,6 +222,7 @@ fn swaps_show_two_at_most_and_an_anti_synergy_one_in_red() {
 fn badges_sit_beside_the_shop_and_a_minimized_panel_keeps_only_its_bar() {
     let analysis = Analysis {
         revision: 1,
+        arena: None,
         catalog: std::sync::Arc::new(crate::testing::fixture("live_mapping_aram_mayhem")),
         locale: pt(),
         offered: Some(offered(vec![badge(1, 0.0), badge(2, 0.0)], false)),

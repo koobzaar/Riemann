@@ -10,14 +10,16 @@
 mod card;
 mod frame;
 mod geometry;
+pub mod hud;
 mod ocr;
 mod panel;
 mod resample;
 
-pub use card::{Card, Mask, Offer, OfferKey, SAME_TITLE_DISTANCE, Title, stabilize};
+pub use card::{Card, Details, FrameColor, Mask, Offer, OfferKey, SAME_TITLE_DISTANCE, Title, stabilize};
 pub use frame::{Frame, FrameError, Layout};
 pub use geometry::{
-    MAYHEM, MAYHEM_FOUR, MAYHEM_THREE, Profile, REFERENCE, Rect, Size, band_region, card_region, scaled,
+    ARENA, ARENA_THREE, MAYHEM, MAYHEM_FOUR, MAYHEM_THREE, Profile, REFERENCE, Rect, Size, band_region, card_region,
+    scaled,
 };
-pub use ocr::{Gray, ocr_input};
+pub use ocr::{Gray, ocr_input, score_input, small_text};
 pub use panel::{Blocked, Panel, inspect, probe};

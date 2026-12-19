@@ -5,6 +5,7 @@
 
 pub mod analysis;
 pub mod api;
+pub mod arena;
 pub mod engine;
 pub mod game;
 pub mod i18n;

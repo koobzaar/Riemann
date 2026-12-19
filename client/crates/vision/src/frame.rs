@@ -78,6 +78,13 @@ impl<'a> Frame<'a> {
         self.client
     }
 
+    pub(crate) fn sample(&self, x: f64, y: f64) -> Option<[u8; 3]> {
+        let x = (x * f64::from(self.client.width) / 640.0).floor() as i32 - self.origin.0;
+        let y = (y * f64::from(self.client.height) / 360.0).floor() as i32 - self.origin.1;
+        let (x, y) = (usize::try_from(x).ok()?, usize::try_from(y).ok()?);
+        (x < self.width && y < self.height).then(|| self.rgb(x, y))
+    }
+
     /// A reference rectangle in this frame's pixels; `None` when it is not fully inside.
     pub(crate) fn area(&self, reference: Rect) -> Option<Area> {
         let rect = scaled(reference, self.client);

@@ -44,6 +44,7 @@ struct Tracker {
     placed: Option<Rect>,
     interactive: bool,
     cursor: Option<DesignPoint>,
+    pressed: bool,
 }
 
 /// Runs until the engine is gone.
@@ -64,7 +65,11 @@ pub fn track(shared: &Shared, overlay: &dyn Overlay, events: &SyncSender<Event>)
             .filter(|_| window.is_some_and(|w| w.focused))
             .and_then(|game| win::client_rect(&game.window).filter(|r| r.width() > 0 && r.height() > 0));
         tracker.cover(overlay, client);
-        tracker.point(shared, overlay, client);
+        if let Some(point) = tracker.point(shared, overlay, client)
+            && events.send(Event::ArenaPress(point)).is_err()
+        {
+            return;
+        }
         thread::sleep(PERIOD.saturating_sub(started.elapsed()));
     }
 }
@@ -118,9 +123,10 @@ impl Tracker {
     /// Takes the mouse only over a clickable region (or while the Build bar is dragged), and
     /// tells the page where the cursor is over a hover region, so hovering never takes input
     /// from the game. Elsewhere the page hears nothing: each message wakes the web view.
-    fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) {
+    fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) -> Option<DesignPoint> {
         let shown = shared.shown.load(Ordering::Acquire);
-        let at = client.filter(|_| shown).and_then(|client| {
+        let offer = shared.arena_offer.load(Ordering::Acquire);
+        let at = client.filter(|_| shown || offer).and_then(|client| {
             let (x, y) = win::cursor()?;
             let inside = x >= client.left && x < client.right && y >= client.top && y < client.bottom;
             let size = riemann_vision::Size::new(client.width().unsigned_abs(), client.height().unsigned_abs());
@@ -133,7 +139,7 @@ impl Tracker {
         let (over_click, hover) = at.map_or((false, None), |point| {
             let regions = shared.regions.lock().unwrap_or_else(PoisonError::into_inner);
             let over = |rects: &[DesignRect]| rects.iter().any(|r| r.contains(point));
-            (over(&regions.clicks), over(&regions.hovers).then_some(point))
+            (over(&regions.clicks), (shown && over(&regions.hovers)).then_some(point))
         });
         let interactive = shown && (over_click || shared.dragging.load(Ordering::Acquire));
         if interactive != self.interactive && overlay.interactive(interactive) {
@@ -143,6 +149,11 @@ impl Tracker {
             overlay.cursor(hover);
             self.cursor = hover;
         }
+        // Only an observed press while a focused Arena offer is visible. The game keeps input.
+        let pressed = at.is_some() && !interactive && offer && win::primary_button_down();
+        let rising = pressed && !self.pressed;
+        self.pressed = pressed;
+        at.filter(|_| rising)
     }
 }
 

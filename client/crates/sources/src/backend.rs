@@ -93,7 +93,14 @@ impl Backend for HttpBackend {
     }
 
     fn mapping(&self, mode: GameMode) -> Result<LiveMapping, SourceError> {
-        self.get(&format!("/v1/catalog/live-mapping?mode={}", mode.as_str()))
+        match mode {
+            GameMode::AramMayhem => self.get(&format!("/v1/catalog/live-mapping?mode={}", mode.as_str())),
+            GameMode::Arena => self.get("/v1/arena/catalog"),
+        }
+    }
+
+    fn arena(&self, request: &riemann_core::arena::Request) -> Result<riemann_core::arena::Decision, SourceError> {
+        self.post("/v1/arena/recommend", request)
     }
 
     fn resolve_augment(&self, request: &ResolveRequest<'_>) -> Result<Resolved, SourceError> {

@@ -1,0 +1,43 @@
+{
+  "players": [
+    {"champion":"xinzhao", "team":"poro", "level":6},
+    {"champion":"leona", "team":"poro", "level":6},
+    {"champion":"jhin", "team":"poro", "level":6},
+    {"champion":"kaisa", "team":"sentinel", "level":6},
+    {"champion":"tristana", "team":"sentinel", "level":6},
+    {"champion":"ashe", "team":"sentinel", "level":6},
+    {"champion":"nautilus", "team":"krug", "level":6},
+    {"champion":"alistar", "team":"krug", "level":6},
+    {"champion":"zed", "team":"krug", "level":6},
+    {"champion":"jinx", "team":"scuttle", "level":6},
+    {"champion":"morgana", "team":"scuttle", "level":6},
+    {"champion":"braum", "team":"scuttle", "level":6},
+    {"champion":"lux", "team":"minion", "level":6},
+    {"champion":"sylas", "team":"minion", "level":6},
+    {"champion":"garen", "team":"minion", "level":6},
+    {"champion":"kayn", "team":"raptor", "level":6},
+    {"champion":"vi", "team":"raptor", "level":6},
+    {"champion":"jax", "team":"raptor", "level":6}
+  ],
+  "active_index": 0,
+  "stats": {
+    "armor": 61,
+    "magic_resist": 45,
+    "attack_damage": 105,
+    "attack_speed": 1.1,
+    "max_health": 1330
+  },
+  "gold": 1050,
+  "phase": "preparation",
+  "round": 2,
+  "next_team": "sentinel",
+  "team_health": {
+    "krug": 100,
+    "poro": 100,
+    "scuttle": 100,
+    "sentinel": 85,
+    "minion": 85,
+    "raptor": 85
+  },
+  "locale": "pt_br"
+}

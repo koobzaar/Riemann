@@ -2,6 +2,7 @@
 //! overlay shows (`Analysis`), through the backend and the title reader. Runs on a worker
 //! thread; `Current::check` stops it as soon as the engine has moved on.
 
+mod arena;
 mod catalog;
 mod defense;
 mod evidence;
@@ -51,6 +52,7 @@ pub struct WorkOffer {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Work {
     pub revision: u64,
+    pub arena: Option<Box<crate::arena::Input>>,
     pub game: Match,
     pub offer: Option<WorkOffer>,
     /// The player's language, for every text the client writes.
@@ -66,6 +68,7 @@ pub struct Work {
 #[derive(Debug, Clone)]
 pub struct Analysis {
     pub revision: u64,
+    pub arena: Option<Box<crate::arena::ResultData>>,
     pub catalog: Arc<crate::api::LiveMapping>,
     /// The language its texts were written in: the view writes the rest in the same one.
     pub locale: Locale,
@@ -159,6 +162,9 @@ impl Analyzer {
     fn analyze(&self, work: &Work, mapping: &Arc<crate::api::LiveMapping>) -> Result<Analysis, AnalysisError> {
         let current = Current { revision: &self.revision, wanted: work.revision };
         current.check()?;
+        if let Some(state) = work.game.arena.as_deref() {
+            return self.arena(work, state, mapping, current);
+        }
         let context = match request_context(work, mapping) {
             // The backend may have synced the patch since this catalog was downloaded: a changed
             // snapshot, so the engine resolves the cards again and the next try downloads the
@@ -194,7 +200,14 @@ impl Analyzer {
         let offered = offered.transpose()?;
         let items = items.transpose()?;
         current.check()?;
-        Ok(Analysis { revision: work.revision, catalog: Arc::clone(mapping), locale: work.locale, offered, items })
+        Ok(Analysis {
+            revision: work.revision,
+            arena: None,
+            catalog: Arc::clone(mapping),
+            locale: work.locale,
+            offered,
+            items,
+        })
     }
 }
 

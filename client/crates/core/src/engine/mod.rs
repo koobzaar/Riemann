@@ -2,6 +2,7 @@
 //! (`Event`) with the time, and executes what it returns (`Effect`). It never blocks, never
 //! does IO, and owns every rule about when to analyze and what to show.
 
+mod arena;
 mod command;
 mod event;
 mod game;
@@ -71,10 +72,15 @@ struct Screen {
     /// change.
     refused: HashMap<u64, String>,
     unreadable: Vec<u64>,
+    /// Arena cards whose text may have changed under the same title, to be read again.
+    reread: Vec<u64>,
+    /// Since when a ranked Arena offer reads as unreadable.
+    unreadable_since: Option<f64>,
 }
 
 #[derive(Debug, Default)]
 struct Session {
+    arena: crate::arena::Tracker,
     game: Option<Match>,
     first_legendary: FirstLegendary,
     chosen: Vec<String>,
@@ -152,6 +158,7 @@ impl Engine {
 
     pub fn handle(&mut self, event: Event, now: f64) -> Vec<Effect> {
         match event {
+            Event::ArenaPress(point) => self.arena_press(point, now),
             Event::Window(window) => self.on_window(window),
             Event::Game(read) => self.on_game(read, now),
             Event::Capture(game, capture) => self.on_capture(game, capture, now),
@@ -233,7 +240,7 @@ impl Engine {
     /// catalog in use, else the one on its way.
     fn on_health(&mut self, asked: u64, snapshot: Option<String>) {
         self.health.0 = false;
-        if asked != self.backends {
+        if asked != self.backends || self.session.game.as_ref().is_some_and(|g| g.arena.is_some()) {
             return;
         }
         let Some(answered) = snapshot.filter(|s| !s.is_empty()) else { return };
@@ -280,6 +287,12 @@ impl Engine {
         let first_catalog = self.catalog.is_none();
         self.catalog = Some(Arc::clone(&analysis.catalog));
         self.awaited = None;
+        if let Some(result) = &analysis.arena {
+            if self.arena_result(result, now) {
+                self.show(Some(analysis));
+            }
+            return;
+        }
         // The match's first reading came before any catalog: its Legendaries are known now.
         if first_catalog && self.learn_first_legendary() {
             self.invalidate(false);
@@ -335,14 +348,19 @@ impl Engine {
             self.clear_screen();
         }
         let (pending, last) = self.health;
-        if self.session.shown.is_some() && !pending && now - last >= HEALTH_EVERY_S {
+        if self.session.shown.as_ref().is_some_and(|s| s.arena.is_none()) && !pending && now - last >= HEALTH_EVERY_S {
             self.health = (true, now);
             effects.push(Effect::CheckHealth(self.backends));
         }
         if std::mem::take(&mut self.forget_catalog) {
             effects.push(Effect::ForgetCatalog);
         }
+        let running = self.in_flight.contains(&self.revision);
+        if self.session.arena.standings_due(running) {
+            self.invalidate(false);
+        }
         if let Some(work) = self.due_work(now) {
+            self.session.screen.reread.clear();
             self.in_flight.push(self.revision);
             self.session.submitted = Some(self.revision);
             self.session.retry_at = None;
@@ -354,7 +372,8 @@ impl Engine {
         let session = &self.session;
         let game = session.game.as_ref()?;
         session.screen.client?;
-        let wanted = session.screen.offer.is_some() || session.display != DisplayState::Hidden;
+        let wanted =
+            (session.screen.offer.is_some() && game.arena.is_none()) || session.display != DisplayState::Hidden;
         let due = session.submitted != Some(self.revision) || session.retry_at.is_some_and(|at| now >= at);
         let busy = self.in_flight.contains(&self.revision) || self.in_flight.len() >= MAX_IN_FLIGHT;
         if busy || !self.focused() || !wanted || !due {
@@ -381,6 +400,7 @@ impl Engine {
         });
         Some(Work {
             revision: self.revision,
+            arena: game.arena.as_ref().map(|_| session.arena.input(screen.offer.as_ref())),
             game: game.clone(),
             offer,
             locale: self.locale,

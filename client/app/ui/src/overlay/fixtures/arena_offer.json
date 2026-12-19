@@ -1,0 +1,316 @@
+{
+  "badges": [
+    {
+      "card": {
+        "bottom": 708.0,
+        "left": 798.0,
+        "right": 1122.0,
+        "top": 180.0
+      },
+      "close_call": null,
+      "evidence": {
+        "chance": "Estimativa para esta partida: +0,5 pp top 4",
+        "games": null,
+        "interval": null,
+        "item": null,
+        "margin": "+0,6 pp top 4 à frente de Promessa Empírea",
+        "power": [
+          0.445,
+          "+22,6% vida efetiva · +44,5% dano"
+        ],
+        "standing": "Sem amostra deste campeão. Estimativa do modelo."
+      },
+      "fill": null,
+      "first": true,
+      "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/7102_realityfracture.png",
+      "name": "Fenda Dimensional",
+      "rank": [
+        "✓ Melhor opção",
+        "gold"
+      ],
+      "stats": null,
+      "stats_label": "Top 4",
+      "trap": false,
+      "value": [
+        "+0,5 pp top 4",
+        "bright"
+      ],
+      "why": [
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Dano após as resistências",
+          "tone": "plain",
+          "value": ""
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "+22,6% vida efetiva · +44,5% dano",
+          "tone": "muted",
+          "value": ""
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Sem amostra deste campeão. Estimativa do modelo.",
+          "tone": "muted",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "card": {
+        "bottom": 708.0,
+        "left": 444.0,
+        "right": 765.0,
+        "top": 180.0
+      },
+      "close_call": null,
+      "evidence": {
+        "chance": "Estimativa para esta partida: −0,2 pp top 4",
+        "games": null,
+        "interval": null,
+        "item": null,
+        "margin": null,
+        "power": [
+          0.439,
+          "0,0% vida efetiva · +43,9% dano"
+        ],
+        "standing": "Sem amostra deste campeão. Estimativa do modelo."
+      },
+      "fill": null,
+      "first": false,
+      "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/7105_angelicpromise.png",
+      "name": "Promessa Empírea",
+      "rank": [
+        "#2 Alternativa",
+        "plain"
+      ],
+      "stats": null,
+      "stats_label": "Top 4",
+      "trap": false,
+      "value": [
+        "−0,2 pp top 4",
+        "down"
+      ],
+      "why": [
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Dano após as resistências",
+          "tone": "plain",
+          "value": ""
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "0,0% vida efetiva · +43,9% dano",
+          "tone": "muted",
+          "value": ""
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Sem amostra deste campeão. Estimativa do modelo.",
+          "tone": "muted",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "card": {
+        "bottom": 708.0,
+        "left": 1152.0,
+        "right": 1476.0,
+        "top": 180.0
+      },
+      "close_call": null,
+      "evidence": {
+        "chance": "Estimativa para esta partida: −0,8 pp top 4",
+        "games": null,
+        "interval": null,
+        "item": null,
+        "margin": null,
+        "power": [
+          0.0,
+          "+37,0% vida efetiva · 0,0% dano"
+        ],
+        "standing": "Sem amostra deste campeão. Estimativa do modelo."
+      },
+      "fill": null,
+      "first": false,
+      "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3059_cloakofstarrynight.png",
+      "name": "Manto da Noite Estrelada",
+      "rank": [
+        "#3 Alternativa",
+        "muted"
+      ],
+      "stats": null,
+      "stats_label": "Top 4",
+      "trap": false,
+      "value": [
+        "−0,8 pp top 4",
+        "down"
+      ],
+      "why": [
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Vida contra a mistura de dano após penetração",
+          "tone": "plain",
+          "value": ""
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "+37,0% vida efetiva · 0,0% dano",
+          "tone": "muted",
+          "value": ""
+        },
+        {
+          "code": "",
+          "icon_url": null,
+          "letter": "",
+          "text": "Sem amostra deste campeão. Estimativa do modelo.",
+          "tone": "muted",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "bar": "Arena · Build",
+    "body": {
+      "augments": [],
+      "augments_label": "Augments",
+      "boots": {
+        "kind": "none"
+      },
+      "champion": {
+        "label": "Top 4 57% · Pos. média 3,21 · 1º 20%",
+        "tile": {
+          "coin": false,
+          "delta": null,
+          "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/5.png",
+          "id": "xinzhao",
+          "ledger": null,
+          "letter": "X",
+          "name": "Xin Zhao",
+          "reason": "",
+          "ring": null,
+          "step": null
+        }
+      },
+      "choices": [],
+      "hero": null,
+      "layout": "arena",
+      "mix": "76% físico · 23% mágico · 1% verdadeiro",
+      "notice": null,
+      "opponent": {
+        "champions": [
+          {
+            "coin": false,
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/145.png",
+            "id": "kaisa",
+            "ledger": null,
+            "letter": "K",
+            "name": "Kai'Sa",
+            "reason": "",
+            "ring": null,
+            "step": null
+          },
+          {
+            "coin": false,
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/18.png",
+            "id": "tristana",
+            "ledger": null,
+            "letter": "T",
+            "name": "Tristana",
+            "reason": "",
+            "ring": null,
+            "step": null
+          },
+          {
+            "coin": false,
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/22.png",
+            "id": "ashe",
+            "ledger": null,
+            "letter": "A",
+            "name": "Ashe",
+            "reason": "",
+            "ring": null,
+            "step": null
+          }
+        ],
+        "label": "Próximo oponente · 65% do peso"
+      },
+      "or_label": "Ou",
+      "partial": null,
+      "penetration": "Pen. física 0% + 0 let. · Mágica 0% + 0",
+      "phase": "R2 · Compras",
+      "route": {
+        "count": "0/3",
+        "detail": "Top 4 82% em 95 partidas · posição média 2,27",
+        "heading": [
+          "Build mais vencedora",
+          "gold"
+        ],
+        "steps": [
+          {
+            "coin": false,
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3078_fighter_t4_trinityforce.png",
+            "id": "trinity_force",
+            "ledger": null,
+            "letter": "F",
+            "name": "Força da Trindade",
+            "reason": "",
+            "ring": null,
+            "step": "future"
+          },
+          {
+            "coin": false,
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3071_fighter_t3_blackcleaver.png",
+            "id": "black_cleaver",
+            "ledger": null,
+            "letter": "C",
+            "name": "Cutelo Negro",
+            "reason": "",
+            "ring": null,
+            "step": "future"
+          },
+          {
+            "coin": false,
+            "delta": null,
+            "icon": "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/6609_fighter_t3_chempunkchainsword.png",
+            "id": "chempunk_chainsword",
+            "ledger": null,
+            "letter": "S",
+            "name": "Serrespada Quimiopunk",
+            "reason": "",
+            "ring": null,
+            "step": "future"
+          }
+        ]
+      },
+      "run": null,
+      "swap": null
+    },
+    "minimized": false,
+    "preview": null,
+    "switch_build": null
+  }
+}

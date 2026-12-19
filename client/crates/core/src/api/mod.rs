@@ -18,12 +18,14 @@ pub use self::{catalog::*, requests::*, responses::*};
 #[serde(rename_all = "snake_case")]
 pub enum GameMode {
     AramMayhem,
+    Arena,
 }
 
 impl GameMode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::AramMayhem => "aram_mayhem",
+            Self::Arena => "arena",
         }
     }
 }

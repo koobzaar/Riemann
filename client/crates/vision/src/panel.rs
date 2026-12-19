@@ -1,7 +1,7 @@
 //! The selection panel detector: the probe of the cards' top band, then the cards.
 
 use crate::{
-    card::{Card, Mask, Offer, Title},
+    card::{Card, Details, FrameColor, Mask, Offer, Title},
     frame::{Area, Frame, brightest, gray},
     geometry::{Profile, Rect, top_strip},
     resample::resize_rgb,
@@ -22,6 +22,8 @@ pub enum Blocked {
 pub enum Panel {
     None,
     Offer(Offer),
+    /// Arena: some cards were read, the others are covered or moving (hovered, rerolled, picked).
+    Partial(Vec<Option<Card>>),
     Blocked(Blocked),
 }
 
@@ -146,8 +148,34 @@ fn card_present(frame: &Frame<'_>, card: Rect) -> bool {
     .all(|strip| bright_border(frame, strip, border))
 }
 
-fn read_card(frame: &Frame<'_>, card: Rect) -> Option<Card> {
-    let area = frame.area(Rect::new(card.left + 9, card.top + 78, card.right - 9, card.top + 91))?;
+fn frame_color(frame: &Frame<'_>, card: Rect) -> Option<FrameColor> {
+    let area = frame.area(top_strip(card))?;
+    let mut gold = 0;
+    let mut violet = 0;
+    let mut silver = 0;
+    for [r, g, b] in frame.pixels(area) {
+        if r > 135 && g > 80 && r.saturating_sub(b) > 45 {
+            gold += 1;
+        } else if b > 170 && r > 140 && b.saturating_sub(g) >= 10 {
+            violet += 1;
+        } else if g > 105 && r.abs_diff(b) < 25 {
+            silver += 1;
+        }
+    }
+    if gold * 4 > area.count() {
+        Some(FrameColor::Gold)
+    } else if violet * 8 > area.count() {
+        Some(FrameColor::Prismatic)
+    } else if silver * 3 > area.count() {
+        Some(FrameColor::Silver)
+    } else {
+        None
+    }
+}
+
+fn read_card(frame: &Frame<'_>, card: Rect, details: bool) -> Option<Card> {
+    let inset = if details { 10 } else { 9 };
+    let area = frame.area(Rect::new(card.left + inset, card.top + 78, card.right - inset, card.top + 91))?;
     if !title_unobscured(frame, area) {
         return None;
     }
@@ -156,7 +184,14 @@ fn read_card(frame: &Frame<'_>, card: Rect) -> Option<Card> {
         return None;
     }
     let title = Title::new(area.width, area.height, frame.copy_rgb(area)).ok()?;
-    Some(Card::new(crate::geometry::scaled(card, frame.client()), title, mask))
+    let reading = Card::new(crate::geometry::scaled(card, frame.client()), title, mask);
+    if !details {
+        return Some(reading);
+    }
+    let body = frame.area(Rect::new(card.left + 11, card.top + 96, card.right - 11, card.bottom - 12))?;
+    let numbers = Mask::from_fn(body.width, body.height, |x, y| gray(frame.rgb(body.x + x, body.y + y)) >= TITLE_TEXT);
+    let description = Title::new(body.width, body.height, frame.copy_rgb(body)).ok()?;
+    Some(reading.with_details(Details { description, color: frame_color(frame, card) }, numbers))
 }
 
 /// Inspects the card area. Profiles are tried in order; the first complete one wins.
@@ -168,21 +203,38 @@ pub fn inspect(frame: &Frame<'_>, profiles: &[Profile]) -> Panel {
     for profile in profiles.iter().filter(|p| !p.is_empty()) {
         let present: Vec<bool> = profile.iter().map(|card| card_present(frame, *card)).collect();
         // Two square icons make an item choice: the resize behind each one is skipped after that.
-        let item_selection = profile
-            .iter()
-            .zip(&present)
-            .filter(|(card, visible)| **visible && square_item_icon(frame, **card))
-            .take(2)
-            .count()
-            == 2;
+        let arena = *profile == crate::ARENA_THREE;
+        let item_selection = !arena
+            && profile
+                .iter()
+                .zip(&present)
+                .filter(|(card, visible)| **visible && square_item_icon(frame, **card))
+                .take(2)
+                .count()
+                == 2;
         if item_selection {
             return Panel::Blocked(Blocked::ItemSelection);
+        }
+        if arena {
+            let cards: Vec<Option<Card>> = profile
+                .iter()
+                .zip(&present)
+                .map(|(card, visible)| if *visible { read_card(frame, *card, true) } else { None })
+                .collect();
+            if cards.iter().all(Option::is_some) {
+                return Panel::Offer(Offer { cards: cards.into_iter().flatten().collect() });
+            }
+            if cards.iter().any(Option::is_some) {
+                return Panel::Partial(cards);
+            }
+            incomplete |= present.iter().any(|p| *p);
+            continue;
         }
         if !present.iter().all(|p| *p) {
             incomplete |= present.iter().any(|p| *p);
             continue;
         }
-        let Some(cards) = profile.iter().map(|card| read_card(frame, *card)).collect::<Option<Vec<_>>>() else {
+        let Some(cards) = profile.iter().map(|card| read_card(frame, *card, false)).collect::<Option<Vec<_>>>() else {
             return Panel::Blocked(Blocked::Incomplete);
         };
         return Panel::Offer(Offer { cards });

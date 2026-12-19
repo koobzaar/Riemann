@@ -42,6 +42,9 @@ impl Engine {
     }
 
     fn choose(&mut self, texts: &[String]) {
+        if self.session.game.as_ref().is_some_and(|g| g.arena.is_some()) {
+            return self.arena_chosen(texts);
+        }
         let texts: Vec<&str> = texts.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).collect();
         let named: Vec<Result<String, Unnamed>> = texts
             .iter()

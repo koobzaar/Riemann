@@ -77,6 +77,8 @@ export interface BadgeView {
   value: Toned;
   fill: number | null;
   stats: Toned | null;
+  /** The statistic's label when it is not the win rate (Arena: top 4). */
+  stats_label?: string;
   why: WhyLine[];
 }
 
@@ -164,7 +166,27 @@ export type Body =
   | { layout: "core_complete"; heading: string; count: string; choices: [Tile, string][]; footer: Footer | null }
   | ({ layout: "track" } & Track)
   | ({ layout: "footer" } & Footer)
+  | ({ layout: "arena" } & ArenaBody)
   | { layout: "empty"; text: string };
+
+export interface ArenaBody {
+  champion: Labeled | null;
+  phase: string;
+  opponent: { label: string; champions: Tile[] } | null;
+  mix: string;
+  penetration: string | null;
+  partial: string | null;
+  run: string | null;
+  notice: string | null;
+  hero: Hero | null;
+  route: { heading: Toned; count: string; steps: Tile[]; detail: string } | null;
+  or_label: string;
+  choices: Choice[];
+  boots: Boots;
+  swap: SwapRow | null;
+  augments_label: string;
+  augments: Tile[];
+}
 
 export interface PanelView {
   bar: string;
@@ -179,7 +201,7 @@ export interface View {
   panel: PanelView | null;
 }
 
-export type GameMode = "aram_mayhem";
+export type GameMode = "aram_mayhem" | "arena";
 
 export interface Controls {
   status: string;

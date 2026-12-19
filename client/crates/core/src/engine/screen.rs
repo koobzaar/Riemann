@@ -1,6 +1,8 @@
 //! Captured frames: the client's size, the offered cards and their titles.
 
-use riemann_vision::{Blocked, Panel, stabilize};
+use std::sync::Arc;
+
+use riemann_vision::{Blocked, Offer, Panel, stabilize};
 
 use super::{Capture, Engine, INCOMPLETE_GRACE_S, SAMPLE_MAX_AGE_S, Screen, Status, UNREADABLE_RETRY_S};
 use crate::{
@@ -23,15 +25,29 @@ impl Engine {
             return;
         }
         let (client, panel) = match capture {
+            Capture::Arena { client, panel, hud } => {
+                self.session.arena.screen(hud);
+                (client, panel)
+            }
             Capture::Seen { client, panel } => (client, panel),
             Capture::Missed if self.holds_through_miss(now) => return,
             Capture::Missed | Capture::Unusable => return self.clear_screen(),
         };
         let screen = &mut self.session.screen;
         screen.seen_at = Some(now);
+        let complete = matches!(panel, Panel::Offer(_));
         let (offer, blocked) = match panel {
             // A flickering title keeps its card, so the offer key holds.
             Panel::Offer(offer) => (Some(stabilize(screen.offer.as_ref(), offer, &screen.unreadable)), None),
+            // Covered or moving cards keep what was read on them.
+            Panel::Partial(cards) => match &screen.offer {
+                Some(old) if screen.client == Some(client) && old.cards.len() == cards.len() => {
+                    let cards = old.cards.iter().zip(cards).map(|(old, new)| new.unwrap_or_else(|| old.clone()));
+                    let offer = Offer { cards: cards.collect() };
+                    (Some(stabilize(Some(old), offer, &screen.unreadable)), None)
+                }
+                _ => (None, Some(Blocked::Incomplete)),
+            },
             Panel::Blocked(blocked) => (None, Some(blocked)),
             Panel::None => (None, None),
         };
@@ -42,6 +58,13 @@ impl Engine {
             }
         }
         screen.incomplete_since = None;
+        let closed = offer.is_none() && blocked.is_none();
+        if let Some((augment, _)) = self.session.arena.unnamed().and_then(|card| screen.titles.get(&card)) {
+            self.session.arena.name(augment.clone());
+        }
+        if complete {
+            self.session.arena.standing(now);
+        }
         if blocked == Some(Blocked::UnsupportedLayout) {
             self.status = Status::Blocked(Blocked::UnsupportedLayout);
             screen.offer = None;
@@ -51,23 +74,65 @@ impl Engine {
             return self.refresh_display(true);
         }
         screen.blocked = blocked;
-        let key = |o: &riemann_vision::Offer| o.key();
+        let key = |o: &Offer| o.key();
+        let mut kept: Option<Vec<bool>> = None;
         if offer.as_ref().map(key) == screen.offer.as_ref().map(key) {
-            // The same cards; an unreadable one may carry a newer image.
+            // The same cards; an unreadable one may carry a newer image, and an Arena one other
+            // numbers. Those are read again behind the badges shown.
+            let changed: Vec<u64> = screen
+                .offer
+                .iter()
+                .flat_map(|o| &o.cards)
+                .zip(offer.iter().flat_map(|o| &o.cards))
+                .filter(|(old, new)| match (&old.details, &new.details) {
+                    (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
+                    _ => false,
+                })
+                .map(|(_, new)| new.fingerprint())
+                .collect();
             screen.offer = offer;
+            if !changed.is_empty()
+                && let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut())
+            {
+                req.offer = None;
+                for card in changed {
+                    screen.titles.remove(&card);
+                    if !screen.reread.contains(&card) {
+                        screen.reread.push(card);
+                    }
+                }
+                self.session.retry_at.get_or_insert(now + UNREADABLE_RETRY_S);
+            }
         } else {
+            if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {
+                self.session.arena.changed(req, offer.as_ref());
+                self.session.chosen = req.augments.keys().cloned().collect();
+                kept = Some(match (&screen.offer, &offer) {
+                    (Some(old), Some(new)) if old.cards.len() == new.cards.len() => {
+                        old.cards.iter().zip(&new.cards).map(|(a, b)| a.fingerprint() == b.fingerprint()).collect()
+                    }
+                    _ => Vec::new(),
+                });
+            }
             let fingerprints: Vec<u64> = offer.iter().flat_map(|o| o.cards.iter().map(|c| c.fingerprint())).collect();
             screen.titles.retain(|fp, _| fingerprints.contains(fp));
             screen.corrections.retain(|fp, _| fingerprints.contains(fp));
             screen.read.retain(|fp, _| fingerprints.contains(fp));
             screen.refused.retain(|fp, _| fingerprints.contains(fp));
             screen.unreadable.retain(|fp| fingerprints.contains(fp));
+            screen.reread.clear();
+            screen.unreadable_since = None;
             screen.offer = offer;
-            if let Some(shown) = &mut self.session.shown {
+            if let Some(kept) = kept {
+                self.keep_badges(&kept);
+            } else if let Some(shown) = &mut self.session.shown {
                 shown.offered = None;
                 self.shown_changes += 1;
             }
             self.invalidate(false);
+        }
+        if closed {
+            self.arena_picked();
         }
         if self.session.screen.client != Some(client) {
             self.session.screen.client = Some(client);
@@ -147,6 +212,9 @@ impl Engine {
             return;
         }
         let text = text.trim().to_owned();
+        if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {
+            req.offer = None;
+        }
         screen.titles.remove(&card);
         screen.refused.remove(&card);
         if text.is_empty() {

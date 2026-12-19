@@ -61,6 +61,43 @@ pub fn ocr_input(title: &Title) -> Gray {
     Gray { width: out_width, height: out_height, pixels }
 }
 
+/// Body text and dimmed scoreboard numbers have less contrast than titles.
+pub fn small_text(title: &Title, threshold: u8, scale: usize) -> Gray {
+    let scale = scale.clamp(2, 5);
+    let width = title.width() * scale + 2 * MARGIN;
+    let height = title.height() * scale + 2 * MARGIN;
+    let mut pixels = vec![u8::MAX; width * height];
+    for (i, pixel) in title.rgb().as_chunks::<3>().0.iter().enumerate() {
+        if gray(*pixel) >= threshold {
+            let x = MARGIN + i % title.width() * scale;
+            let y = MARGIN + i / title.width() * scale;
+            for row in y..y + scale {
+                pixels[row * width + x..row * width + x + scale].fill(0);
+            }
+        }
+    }
+    Gray { width, height, pixels }
+}
+
+/// Windows OCR skips isolated two-digit labels. Read the scoreboard as a single line,
+/// keeping a full digit of white space between teams and checking token count downstream.
+pub fn score_input(titles: &[&Title]) -> Option<Gray> {
+    let first = titles.first()?;
+    let (w, h) = (first.width(), first.height());
+    if titles.len() > 16 || titles.iter().any(|t| t.width() != w || t.height() != h) {
+        return None;
+    }
+    let width = (w + 10) * titles.len();
+    let mut rgb = vec![0; 3 * width * h];
+    for (i, title) in titles.iter().enumerate() {
+        for y in 0..h {
+            let start = (y * width + i * (w + 10)) * 3;
+            rgb[start..start + w * 3].copy_from_slice(&title.rgb()[y * w * 3..(y + 1) * w * 3]);
+        }
+    }
+    Some(small_text(&Title::new(width, h, rgb).ok()?, 125, 3))
+}
+
 /// Lit pixels 4-connected to the crop's border (one flood fill, linear time).
 fn touching_edge(lit: &[bool], width: usize, height: usize) -> Vec<bool> {
     let mut seen = vec![false; lit.len()];

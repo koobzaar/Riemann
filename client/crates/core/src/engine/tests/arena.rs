@@ -1,0 +1,368 @@
+use super::*;
+use crate::{
+    arena::{Phase, hud},
+    source::TitleReader,
+    view::{Body, Boots, DesignPoint, DesignRect, Step},
+};
+use riemann_vision::{ARENA, Gray, Rect};
+use std::{collections::VecDeque, sync::Mutex};
+
+const CLIENT: Size = Size::new(1920, 1080);
+
+fn lobby(gold: f64) -> Value {
+    let example: Value =
+        serde_json::from_str(include_str!("../../../tests/fixtures/arena_request.json")).expect("fixture");
+    let players=example["players"].as_array().expect("players").iter().enumerate().map(|(i,p)|
+        json!({"summonerName":format!("player#{i}"),"championName":p["champion"],"level":p["level"],"team":p["team"],"items":[]})
+    ).collect::<Vec<_>>();
+    json!({"gameData":{"gameMode":"CHERRY","gameTime":120,"mapNumber":30},
+        "activePlayer":{"summonerName":"player#0","currentGold":gold,"level":6,
+        "championStats":{"maxHealth":1330,"attackSpeed":1.1,"attackDamage":105,"armor":61,"magicResist":45}},
+        "allPlayers":players})
+}
+
+fn modal() -> Capture {
+    let image = recorded_frame("arena_prismatic_anvil.png");
+    let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, CLIENT, (0, 0)).expect("sized");
+    Capture::Arena { client: CLIENT, panel: inspect(&frame, ARENA), hud: Arc::new(hud::observe(&frame, &frame)) }
+}
+
+fn frame_cards(frame: &Capture) -> Vec<Rect> {
+    match frame {
+        Capture::Arena { panel: Panel::Offer(offer), .. } => offer.cards.iter().map(|c| c.bounds).collect(),
+        _ => panic!("an Arena offer"),
+    }
+}
+
+struct Readings(Mutex<VecDeque<&'static str>>);
+
+impl TitleReader for Readings {
+    fn read(&self, _: &Gray) -> Result<String, SourceError> {
+        Ok(self.0.lock().expect("unpoisoned").pop_front().expect("no repeated OCR on stable frames").to_owned())
+    }
+}
+
+fn harness(backend: &Arc<Recorded>, titles: [&'static str; 3]) -> Harness {
+    let mut h = Harness::with(backend.clone());
+    h.send(Event::Command(Command::Locale(Locale::get("pt_br"))));
+    let reads =
+        VecDeque::from(["RODADA 2", "100 100 100 85 85 85", titles[0], "80 40% 300", titles[1], "", titles[2], ""]);
+    h.analyzer.reader = Arc::new(Readings(Mutex::new(reads)));
+    let events = h.send(Event::Game(Ok(lobby(1050.0))));
+    assert_eq!(rate(&events), Some(CaptureRate::Idle(GameMode::Arena)));
+    h
+}
+
+#[test]
+fn recorded_modal_routes_to_arena_only_and_renders_a_weighted_trio() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+    let frame = modal();
+    let effects = h.grab(frame.clone());
+    let result = h.settle(effects);
+    let view = rendered(&result).expect("Arena view");
+    // One badge over each card, the best on the card where it was read, as in ARAM: Mayhem.
+    assert_eq!(view.badges.len(), 3);
+    let best = view.badges.iter().find(|b| b.first).expect("a best card");
+    assert_eq!(best.name, "Fenda Dimensional");
+    let read = frame_cards(&frame);
+    assert_eq!(best.card, DesignRect::of(read[1], CLIENT));
+    assert!(view.badges.iter().all(|b| b.icon.is_some() && b.stats_label.is_some()));
+    let panel = view.panel.as_ref().expect("Arena panel");
+    let Some(Body::Arena(body)) = &panel.body else {
+        panic!("Arena body");
+    };
+    let opponent = body.opponent.as_ref().expect("next opponent");
+    assert!(opponent.label.contains("65%") && opponent.champions.iter().any(|c| c.name == "Tristana"));
+    // The cards are ranked on screen: the panel keeps context and drops shop picks.
+    assert!(body.hero.is_none() && body.choices.is_empty() && body.notice.is_none());
+    ui_fixture("arena_offer", view);
+    assert!(work(&h.grab(frame)).is_none());
+    assert!(work(&h.send(Event::Game(Ok(lobby(1050.0))))).is_none());
+    let requests = backend.requests();
+    let [r] = requests.as_slice() else {
+        panic!("one request");
+    };
+    assert_eq!(r["players"].as_array().expect("lobby").len(), 18);
+    assert_eq!(r["next_team"], "sentinel");
+    assert_eq!(r["team_health"]["raptor"], 85);
+    assert_eq!(r["offer"][0]["description"], "80 40% 300");
+    assert_eq!(r["offer"][0]["rarity"], "prismatic");
+    assert!(r.get("item_pool").is_none() && !r.to_string().contains("player#"));
+    let effects = h.send(reading(&[NEEDLESSLY_LARGE_ROD]));
+    assert_eq!(rate(&effects), Some(CaptureRate::Idle(GameMode::AramMayhem)));
+    assert!(h.engine.session.screen.offer.is_none());
+    assert!(h.engine.session.game.as_ref().expect("match").arena.is_none());
+}
+
+#[test]
+fn a_shop_round_shows_the_item_to_save_for_the_winning_build_and_boots() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+    let effects = h.grab(modal());
+    h.settle(effects);
+    let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
+    let effects = h.settle(effects);
+    let view = rendered(&effects).expect("the shop view");
+    assert!(view.badges.is_empty() && !view.arena_offer);
+    let Some(Body::Arena(body)) = &view.panel.as_ref().expect("Arena panel").body else {
+        panic!("Arena body");
+    };
+    // 1050 gold buys no legendary: the panel names the one to save for, and the boots apart.
+    let hero = body.hero.as_ref().expect("the item to save for");
+    assert!(hero.label.contains("Junte mais") && hero.tile.icon.is_some() && hero.stat.is_some());
+    assert!(hero.games.as_ref().is_some_and(|line| line.contains("Top 4")));
+    assert!(
+        matches!(&body.boots, Boots::Compact { tile, .. } if tile.reason.contains("Top 4") && tile.ledger.is_some())
+    );
+    let route = body.route.as_ref().expect("the winning build");
+    assert!(route.steps.iter().all(|s| s.icon.is_some()) && route.detail.contains("partidas"));
+    assert!(route.steps.iter().any(|s| s.id == hero.tile.id && s.step == Some(Step::Next)));
+    assert!(body.champion.as_ref().is_some_and(|c| c.label.contains("Pos. média")));
+    ui_fixture("arena_shop", view);
+}
+
+#[test]
+fn purchases_and_selections_are_separate_and_survive_the_next_poll() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Armor Shard +18", "Health Shard +100", "Attack Damage Shard +9"]);
+    h.send(Event::Game(Ok(lobby(300.0))));
+    let effects = h.grab(modal());
+    h.settle(effects);
+    h.send(Event::ArenaPress(DesignPoint { x: 520.0, y: 350.0 }));
+    let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
+    h.settle(effects);
+    h.send(Event::Game(Ok(lobby(300.0))));
+    let req = h.engine.session.game.as_ref().and_then(|g| g.arena.as_ref()).expect("Arena");
+    assert_eq!(req.history.purchased_anvils, 1);
+    assert_eq!(req.history.shard_count, 1);
+    assert_eq!(req.history.shard_stats["armor"], 18.0);
+    assert_eq!(req.phase, Phase::Preparation);
+    assert!(req.offer.is_none());
+    assert_eq!(req.team_health["sentinel"], 85);
+}
+
+#[test]
+fn only_a_confirmed_card_consumes_a_slot_and_manual_corrections_keep_the_level() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
+    let effects = h.grab(modal());
+    h.settle(effects);
+    h.send(Event::ArenaPress(DesignPoint { x: 520.0, y: 350.0 }));
+    assert!(h.engine.session.chosen.is_empty());
+    let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
+    h.settle(effects);
+    assert_eq!(h.engine.session.chosen, ["adapt"]);
+    let effects = h.send(Event::Command(Command::Chosen(vec!["Matriosca +2".into()])));
+    let req = work(&effects).and_then(|w| w.game.arena.as_ref()).expect("corrected Arena request");
+    assert_eq!(req.augments["nesting_doll"], 2);
+    assert!(!req.augments.contains_key("adapt"));
+    h.send(reading(&[]));
+    assert!(h.engine.session.chosen.is_empty());
+}
+
+/// The recorded modal after `edit` touched its pixels, under the same standings.
+fn edited(edit: impl Fn(&mut riemann_testdata::Image)) -> Capture {
+    let mut image = recorded_frame("arena_prismatic_anvil.png");
+    let Capture::Arena { hud, .. } = modal() else { panic!("an Arena capture") };
+    edit(&mut image);
+    let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, CLIENT, (0, 0)).expect("sized");
+    Capture::Arena { client: CLIENT, panel: inspect(&frame, ARENA), hud }
+}
+
+/// Another number in the second card's description.
+fn renumbered() -> Capture {
+    edited(|image| {
+        for y in 550..580 {
+            for x in 900..930 {
+                let at = (y * image.width + x) * 3;
+                image.rgb[at..at + 3].fill(255);
+            }
+        }
+    })
+}
+
+fn ranked() -> (Arc<Recorded>, Harness) {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+    let effects = h.grab(modal());
+    let effects = h.settle(effects);
+    assert_eq!(rendered(&effects).expect("ranked").badges.len(), 3);
+    (backend, h)
+}
+
+#[test]
+fn a_glow_over_the_cards_draws_and_asks_nothing() {
+    let (backend, mut h) = ranked();
+    for step in 1..=4u16 {
+        h.now += 0.125;
+        let effects = h.grab(edited(|image| {
+            for value in &mut image.rgb {
+                *value = (u16::from(*value) * (100 + step) / 100).min(255) as u8;
+            }
+        }));
+        assert!(rendered(&effects).is_none() && work(&effects).is_none(), "glow step {step}");
+    }
+    assert_eq!(backend.requests().len(), 1);
+}
+
+#[test]
+fn another_number_under_the_same_title_is_read_again_behind_the_badges() {
+    let (backend, mut h) = ranked();
+    let effects = h.grab(renumbered());
+    assert!(rendered(&effects).is_none() && work(&effects).is_none(), "the badges hold");
+    let reads = VecDeque::from(["80 40% 300", "Fenda Dimensional", "95", ""]);
+    h.analyzer.reader = Arc::new(Readings(Mutex::new(reads)));
+    h.now += 0.5;
+    let effects = h.grab(renumbered());
+    let effects = h.settle(effects);
+    assert!(rendered(&effects).is_none_or(|view| view.badges.len() == 3));
+    let requests = backend.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1]["offer"][1]["description"], "95");
+}
+
+#[test]
+fn a_spoiled_reading_keeps_the_badges_only_for_a_moment() {
+    let (_, mut h) = ranked();
+    h.grab(renumbered());
+    let mut cleared = None;
+    for step in 1..=8 {
+        h.now += 0.5;
+        let effects = h.grab(renumbered());
+        let Some(asked) = work(&effects) else { continue };
+        h.analyzer.reader = Arc::new(Readings(Mutex::new(VecDeque::from(vec!["x"; 8]))));
+        let mut analysis = h.analyzer.run(asked).expect("analyzed");
+        let decision = &mut analysis.arena.as_mut().expect("Arena").decision;
+        decision.kind = Some(crate::arena::Kind::Unreadable);
+        decision.ranked.clear();
+        let effects = h.send(Event::Analyzed(asked.revision, Ok(Box::new(analysis))));
+        if rendered(&effects).is_some_and(|view| view.badges.is_empty()) {
+            cleared.get_or_insert(step);
+        }
+    }
+    // First spoiled at step 1; the grace is 2 s, four steps later.
+    assert_eq!(cleared, Some(5));
+}
+
+#[test]
+fn standings_that_change_during_an_analysis_do_not_drop_it() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+    let asked = h.grab(modal());
+    let Capture::Arena { client, panel, hud } = modal() else { panic!("an Arena capture") };
+    let mut other = (*hud).clone();
+    other.teams.clear();
+    other.round = None;
+    let effects = h.grab(Capture::Arena { client, panel, hud: Arc::new(other) });
+    assert!(work(&effects).is_none(), "the running analysis goes on");
+    let effects = h.complete(&asked);
+    assert_eq!(rendered(&effects).expect("ranked").badges.len(), 3);
+    assert!(work(&effects).is_some(), "then the new standings are read");
+    h.settle(effects);
+    assert_eq!(backend.requests().len(), 2);
+}
+
+const SECOND_CARD: DesignPoint = DesignPoint { x: 960.0, y: 350.0 };
+
+fn gone() -> Capture {
+    Capture::Seen { client: CLIENT, panel: Panel::None }
+}
+
+/// The second card with a white block over its title, as a tooltip or a hover leaves it.
+fn covered() -> Capture {
+    let capture = edited(|image| {
+        for y in 410..460 {
+            for x in 820..1100 {
+                let at = (y * image.width + x) * 3;
+                image.rgb[at..at + 3].fill(255);
+            }
+        }
+    });
+    let Capture::Arena { panel: Panel::Partial(cards), .. } = &capture else { panic!("a covered card: {capture:?}") };
+    assert_eq!(cards.iter().map(Option::is_some).collect::<Vec<_>>(), [true, false, true]);
+    capture
+}
+
+/// The second card rerolled into one titled as the third.
+fn rerolled() -> Capture {
+    edited(|image| {
+        for y in 410..456 {
+            for x in 820..1100 {
+                let (to, from) = ((y * image.width + x) * 3, (y * image.width + x + 354) * 3);
+                image.rgb.copy_within(from..from + 3, to);
+            }
+        }
+    })
+}
+
+#[test]
+fn a_covered_card_keeps_every_badge_and_its_press_is_the_pick() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
+    let effects = h.grab(modal());
+    let effects = h.settle(effects);
+    let names: Vec<String> = rendered(&effects).expect("ranked").badges.iter().map(|b| b.name.clone()).collect();
+    let hovered = covered();
+    for _ in 0..40 {
+        h.now += 0.125;
+        let effects = h.grab(hovered.clone());
+        assert!(rendered(&effects).is_none() && work(&effects).is_none(), "a hover changes nothing");
+    }
+    h.send(Event::ArenaPress(SECOND_CARD));
+    h.now += 5.0;
+    h.grab(hovered);
+    h.grab(gone());
+    assert_eq!(h.engine.session.chosen.len(), 1, "{names:?}");
+    assert_ne!(h.engine.session.chosen, ["adapt"]);
+}
+
+#[test]
+fn a_reroll_drops_only_the_badge_of_the_card_replaced() {
+    let (_, mut h) = ranked();
+    h.send(Event::ArenaPress(SECOND_CARD));
+    let effects = h.grab(rerolled());
+    let view = rendered(&effects).expect("redrawn");
+    assert_eq!(view.badges.len(), 2);
+    assert!(view.badges.iter().all(|b| !b.first && b.rank.is_none() && b.close_call.is_none()), "no winner yet");
+    let reads = VecDeque::from(["80 40% 300", "Fenda Dimensional", "", ""]);
+    h.analyzer.reader = Arc::new(Readings(Mutex::new(reads)));
+    let effects = h.settle(effects);
+    let view = rendered(&effects).expect("ranked again");
+    assert!(view.badges.len() == 3 && view.badges.iter().any(|b| b.first));
+    h.grab(gone());
+    assert!(h.engine.session.chosen.is_empty(), "the card pressed was replaced");
+}
+
+#[test]
+fn one_unreadable_card_leaves_the_others_scored_and_is_read_again() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Promessa Empírea", "?", "Manto da Noite Estrelada"]);
+    let effects = h.grab(modal());
+    let asked = work(&effects).expect("asked");
+    let mut analysis = h.analyzer.run(asked).expect("analyzed");
+    let decision = &mut analysis.arena.as_mut().expect("Arena").decision;
+    decision.ranked.retain(|c| c.index != Some(1));
+    decision.unreadable = vec![1];
+    let effects = h.send(Event::Analyzed(asked.revision, Ok(Box::new(analysis))));
+    let view = rendered(&effects).expect("drawn");
+    assert!(view.badges.len() == 2 && view.badges.iter().all(|b| b.rank.is_none()));
+    let reads = VecDeque::from(["", "Fenda Dimensional", "", ""]);
+    h.analyzer.reader = Arc::new(Readings(Mutex::new(reads)));
+    h.now += 0.5;
+    let effects = h.grab(modal());
+    let effects = h.settle(effects);
+    assert_eq!(rendered(&effects).expect("ranked").badges.len(), 3);
+}
+
+#[test]
+fn a_press_before_the_ranking_still_counts() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
+    let effects = h.grab(modal());
+    assert!(rendered(&effects).is_some_and(|view| view.arena_offer), "presses are watched at once");
+    h.send(Event::ArenaPress(DesignPoint { x: 520.0, y: 350.0 }));
+    h.settle(effects);
+    h.grab(gone());
+    assert_eq!(h.engine.session.chosen, ["adapt"]);
+}

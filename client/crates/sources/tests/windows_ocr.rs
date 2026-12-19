@@ -16,6 +16,41 @@ fn titles(ocr: &WindowsOcr, name: &str) -> Vec<String> {
 }
 
 #[test]
+fn arena_reads_the_recorded_anvil_and_numeric_description() {
+    let ocr = WindowsOcr::new("pt-BR").expect("pt-BR OCR language pack installed");
+    let image = recorded_frame("arena_prismatic_anvil.png");
+    let frame =
+        Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, Size::new(1920, 1080), (0, 0)).expect("frame");
+    let Panel::Offer(offer) = inspect(&frame, riemann_vision::ARENA) else { panic!("no item offer") };
+    let read: Vec<_> = offer.cards.iter().map(|c| ocr.read(&ocr_input(&c.title)).expect("title")).collect();
+    assert_eq!(read, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+    let body = &offer.cards[1].details.as_ref().expect("details").description;
+    let desc = ocr.read(&riemann_vision::small_text(body, 125, 2)).expect("stats");
+    assert!(desc.contains("80") && desc.contains("40%") && desc.contains("300"), "{desc}");
+}
+
+#[test]
+fn scoreboard_reads_all_team_health_values_and_the_next_match() {
+    let ocr = WindowsOcr::new("pt-BR").expect("pt-BR OCR language pack installed");
+    let image = recorded_frame("arena_prismatic_anvil.png");
+    let frame =
+        Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, Size::new(1920, 1080), (0, 0)).expect("frame");
+    let hud = riemann_core::arena::hud::observe(&frame, &frame);
+    let read = |title: &riemann_vision::Title| ocr.read(&riemann_vision::small_text(title, 125, 3)).expect("HUD");
+    let scores: Vec<_> = hud.teams.iter().filter_map(|t| t.health.as_ref()).collect();
+    let text = ocr.read(&riemann_vision::score_input(&scores).expect("scores")).expect("OCR");
+    let rows: Vec<_> = hud.teams.iter().map(|t| (t.emblem, t.next, t.champions.clone())).collect();
+    assert_eq!(hud.round.as_ref().map(read).as_deref(), Some("RODADA 2"));
+    assert_eq!(hud.phase, riemann_core::arena::Phase::Preparation);
+    assert_eq!(rows.len(), 6);
+    assert_eq!(rows.iter().filter(|r| !r.2.is_empty()).count(), 2, "{rows:?}");
+    assert_eq!(rows[1].2, ["jhin", "leona", "xinzhao"]);
+    assert!(rows[3].1 && rows[3].0 == "sentinel");
+    assert_eq!(rows[3].2, ["kaisa", "ashe", "tristana"]);
+    assert_eq!(text, "100 100 100 85 85 85");
+}
+
+#[test]
 fn reads_every_settled_recorded_title_exactly() {
     let ocr = WindowsOcr::new("pt-BR").expect("pt-BR OCR language pack installed");
     let expected = [

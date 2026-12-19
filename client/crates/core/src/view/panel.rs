@@ -75,6 +75,7 @@ pub enum Body {
     CoreComplete { heading: String, count: String, choices: Vec<(Tile, String)>, footer: Option<Footer> },
     Track(Box<Track>),
     Footer(Footer),
+    Arena(Box<super::arena::ArenaBody>),
     Empty { text: String },
 }
 

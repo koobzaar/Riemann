@@ -50,10 +50,23 @@ impl Engine {
             }
             return;
         };
-        if self.session.game.as_ref().is_some_and(|p| game.clock < p.clock - CLOCK_REWIND_S) {
+        if self.session.game.as_ref().is_some_and(|p| game.mode != p.mode || game.clock < p.clock - CLOCK_REWIND_S) {
             self.reset();
         }
         let previous = self.session.game.take();
+        if let Some(current) = game.arena.as_deref_mut() {
+            self.session.arena.observe(current, previous.as_ref().and_then(|p| p.arena.as_deref()), game.clock);
+            let changed = previous.as_ref().is_none_or(|prev| prev.arena != game.arena);
+            let hide = previous.as_ref().is_none_or(|prev| {
+                prev.items != game.items || prev.arena.as_ref().map(|a| a.phase) != game.arena.as_ref().map(|a| a.phase)
+            });
+            self.session.game = Some(game);
+            self.refresh_display(true);
+            if changed {
+                self.invalidate(hide);
+            }
+            return;
+        }
         if let Some(previous) = previous.as_ref().filter(|p| p.alias == NEEKO) {
             game.alias.clone_from(&previous.alias);
         }

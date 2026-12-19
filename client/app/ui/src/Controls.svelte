@@ -158,6 +158,7 @@
     {:else if ocr?.state === "failed"}
       <p class="problem">{s("controls.ocr_failed", { wanted: ocr.wanted, error: ocr.error })}</p>
     {/if}
+    {#if controls?.mode !== "arena"}
     <label class="check">
       <input
         type="checkbox"
@@ -168,11 +169,13 @@
       {s("controls.confirm_mayhem")}
     </label>
     {@render problem("mayhem")}
+    {/if}
   </section>
 
   {#if controls && controls.cards.length > 0}
     <section>
       <h2>{s("controls.cards")}</h2>
+      {#if controls.mode === "arena"}<p class="muted">{s("controls.arena_cards")}</p>{/if}
       <ol>
         {#each controls.cards as { card, name } (card)}
           <li>
@@ -213,6 +216,7 @@
 
   <section>
     <h2 id="chosen">{s("controls.chosen")}</h2>
+    {#if controls?.mode === "arena"}<p class="muted">{s("controls.arena_levels")}</p>{/if}
     <form
       onsubmit={(event) => {
         event.preventDefault();
@@ -225,6 +229,7 @@
     {@render problem("chosen")}
   </section>
 
+  {#if controls?.mode !== "arena"}
   <section>
     <h2 id="weapon">{s("controls.weapon")}</h2>
     <form
@@ -238,6 +243,7 @@
     </form>
     {@render problem("weapon")}
   </section>
+  {/if}
 
   <section>
     <h2>{s("controls.settings")}</h2>

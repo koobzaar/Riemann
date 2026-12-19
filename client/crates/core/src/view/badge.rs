@@ -43,6 +43,9 @@ pub struct BadgeView {
     /// The strength bar's filled share, when the standing is known.
     pub fill: Option<f64>,
     pub stats: Option<(String, Tone)>,
+    /// The statistic's label when it is not the win rate (Arena: top 4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stats_label: Option<String>,
     pub why: Vec<WhyLine>,
 }
 
@@ -103,6 +106,7 @@ fn augment_badge(badge: &Badge, card: DesignRect, neutral: bool, locale: Locale)
         // A sliver stays visible even for the last place.
         fill: top.map(|t| (f64::from(100u32.saturating_sub(t)) / 100.0).max(0.04)),
         stats,
+        stats_label: None,
         why: capped(why_lines(badge, locale)),
     }
 }
