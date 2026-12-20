@@ -34,31 +34,33 @@ Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp
 - **机制建模 + 真实胜率结合：** 将真实 16.24 胜率、验证过的强化符文三件套组合与当前出装、已选符文和敌方阵容结合，识破"纸面伤害很高但实战掉胜率"的陷阱。
 - **可核验的透明明细：** 悬停任意强化符文或装备即可查看有效样本数、90% 胜率区间、纸面机制伤害对比、样本偏差敏感度以及计入敌方穿透后的防御收益。
 
-## 真实对局示例（16.24 版本）
+## 推荐示例（16.24 版本）
 
-### 1. 按真实胜率贡献（pp）与逐项协同明细排序
+以下示例将样例出装重新提交给在线推荐服务，并将游戏内的面板并排展示，方便比较。
 
-<p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="真实 Ryze 16.24 强化符文覆盖层" width="820" />
-</p>
-
-真实 **Ryze** 对局（已持有 *Rod of Ages*、*Archangel's Staff* 与 *Mind to Matter*）：**Overflow** 达到 **+9.4 pp**（**基础 +4.4 pp · 协同 +5.1 pp**），侧边栏逐行展示每个协同项的 **`pp`** 与 **`%` 机制伤害**（*Mind to Matter +3.0 pp*、*Archangel's Staff +1.0 pp / +19%*、*Rod of Ages +1.0 pp / +16%*），同时识破纸面增伤 **+96%** 但实战 **−2.6 pp** 的 **Jeweled Gauntlet**。
-
-### 2. 强化符文驱动的出装推荐与逐项 pp · 机制伤害明细
+### 1. 增伤最高，为什么瑞兹还要放弃它？
 
 <p align="center">
-  <img src="assets/overlay/build-why.png" alt="真实 Jinx 16.24 出装面板与装备明细" width="740" />
+  <img src="assets/overlay/augment-offer.png" alt="瑞兹的三个强化符文中，Overflow 以 +6.1 pp 排在第一，下一件推荐装备是 Actualizer。" width="820" />
 </p>
 
-携带 **Big Shot** 与 **It's Critical** 的真实 **Jinx** 对局：**Infinity Edge** 达到 **+9.1 pp**（**+1.2 pp** 基础 + **+8.0 pp** 协同），逐行给出每个强化符文、已购装备与敌方因素的 **`pp`** 贡献以及 **+186% 机制伤害**拆解。
+**Jeweled Gauntlet** 的模拟增伤高达 **+96%**，预估胜率变化却是 **−2.5 个百分点（pp）**。再看 **Overflow**，35,757 场有效样本给出的基础估计为 **+4.1 pp**。瑞兹已经买了 Rod of Ages 和 Archangel's Staff，两件装备各贡献约 1 pp，让 Overflow 以 **+6.1 pp** 排在第一。选中它后，下一件推荐装备是 **Actualizer**。
 
-### 3. 多路线开局选择与穿透后防御计算
+### 2. 金克丝该先买哪一件？
 
 <p align="center">
-  <img src="assets/overlay/build-defense.png" alt="真实 Ezreal 16.24 多路线选择器与穿透后防御明细" width="740" />
+  <img src="assets/overlay/build-why.png" alt="金克丝的装备推荐。Infinity Edge 以 +6.3 pp 领先 Runaan's Hurricane 1.6 个百分点。" width="820" />
 </p>
 
-真实 **Ezreal** 双路线开局（**Tear of the Goddess → Trinity Force → Manamune → Serylda's Grudge +0.17** 对比 **Hextech Gunblade → Lich Bane → Manamune +0.06**）与穿透后防御明细：完整计入敌方物理/魔法伤害占比与每个敌人的百分比穿甲、穿甲和法穿，实时给出每金币有效生命值排序（`Armor 1.18×` > `Health 1.00×` > `MR 0.61×`）。
+金克丝选了 **Big Shot** 和 **It's Critical**。**Infinity Edge（+6.3 pp）** 领先 **Runaan's Hurricane（+4.7 pp）** 1.6 个百分点。但在这个装备栏位购买 Infinity Edge 的样本只有 214 场，两件装备的预估范围有重叠。买下 Infinity Edge 后，下一件推荐的正是 Runaan's Hurricane。
+
+### 3. 伊泽瑞尔买护甲比堆生命值划算多少？
+
+<p align="center">
+  <img src="assets/overlay/build-defense.png" alt="伊泽瑞尔的三条开局路线和防御面板。每金币带来的防御收益以生命值为 1，护甲为 1.38，魔抗为 0.38。" width="820" />
+</p>
+
+三条路线都从 **Tear of the Goddess** 起步。预计承受的伤害有 **82%** 是物理伤害。逐个计入敌人的穿甲效果后，85 点护甲平均相当于 68.2 点。即便如此，花同样的金币买护甲，增加的有效生命值仍比买生命值 **多 38%**。
 
 ## 下载与快速开始
 

@@ -31,59 +31,55 @@
 
 ### Would you pass up +96% power?
 
-You're playing **Ryze**. You have Rod of Ages, Archangel's Staff and Mind to Matter. Riemann ranks the three cards as soon as they appear.
+You're **Ryze**. You have Rod of Ages, Archangel's Staff and Mind to Matter. **Jeweled Gauntlet** adds the most damage in a simulated fight. So why does Riemann flag it as a trap?
 
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="Ryze's offer. Riemann recommends Overflow and shows how each item and augment contributes." width="880" />
+  <img src="assets/overlay/augment-offer.png" alt="Ryze's offer. Overflow leads at +6.1 pp and previews Actualizer. ADAPt has too few games for a win-rate badge. Jeweled Gauntlet shows +96% power and −2.5 pp." width="820" />
+  <br /><sub>These examples replay sample builds through the live backend. The overlay panels are grouped for readability.</sub>
 </p>
 
-| Augment | [Mechanical power](MATH.md#mechanical-power) | Estimated win-rate change |
-| --- | ---: | ---: |
-| **Overflow** | +38% | **+9.4 pp** |
-| ADAPt | +31% | −1.5 pp |
-| Jeweled Gauntlet | **+96%** | −2.6 pp |
+**Take Overflow.** Its results on Ryze put it **4.1 percentage points (pp)** above the baseline across **35,757 effective games**. Rod of Ages and Archangel's Staff add about **1 point each**. That brings Overflow to **+6.1 pp** and puts **Actualizer** next in the shop.
 
-**Take Overflow.** Jeweled Gauntlet wins the damage comparison. Overflow has the stronger record on Ryze, and all three pieces of your build make it better. Mind to Matter alone contributes **+3.0 percentage points (pp)**.
+Jeweled Gauntlet's **+96%** measures [extra damage before dying](MATH.md#mechanical-power), relative to Ryze with no items or augments. Its win-rate estimate is **−2.5 pp**. Those two numbers answer different questions.
 
-Hover Overflow to see the evidence from **16,526 effective games**. Before you commit, the overlay even previews your next buy, **Whispering Circlet**.
+<details>
+<summary><b>What does +6.1 pp mean for my chances?</b></summary>
 
-> **How to read the table**
->
-> Power estimates how much extra damage Ryze can deal before dying, measured against Ryze with no items or augments. Win-rate points put each pick on a common 50% baseline. **+9.4 pp** means **59.4%** on that scale. Your actual odds depend on the rest of the match.
+Riemann starts every pick at 50% so you can compare them on the same scale. Overflow lands at **56.1%** on that scale. Your actual odds also depend on the players, the teams and how the game is going.
+
+With too little match history, as for ADAPt here, the overlay shows **few games**. You can still compare the modeled damage on hover.
+
+[See how the model combines match history and your build](MATH.md#mayhem).
+
+</details>
 
 ## Arena
 
 ### How can a 54% top-4 rate be a trap?
 
-In Arena, Riemann ranks picks by their estimated effect on a **top-four finish**. In this sample match, Skarner has a 54% historical top-4 rate with **Mystic Punch** across 1,098 games. That trails his other popular picks. **Goliath** reached 59% over 3,667 games.
+In Arena, the goal is a **top-four finish**. Skarner made the top four in **54%** of 1,098 games with Mystic Punch. That sounds promising until you see how often he gets there with other augments. With **Goliath**, he made it in **59%** of 3,667 games.
 
 <p align="center">
-  <img src="assets/overlay/arena-offer.png" alt="Arena round eight. Skarner's next opponents get 65% of the weight. Goliath leads and Mystic Punch is flagged as a popular trap." width="880" />
+  <img src="assets/overlay/arena-offer.png" alt="Skarner in round eight. Goliath leads at +2.4 top-4 points, Courage of the Colossus is level with the average card and Mystic Punch trails at −2.4." width="820" />
 </p>
 
-Riemann gives the next team **65% of the weight** while other opponents remain. Against this lobby, **Goliath** sits **2.4 pp above** the average eligible card and **Mystic Punch** sits **2.4 pp below**. That's a **4.8-point gap** between the two choices.
+**Goliath gives Skarner 15% more effective health** against this lobby. The model gives the next team **65% of the weight** while other opponents remain. Compared with the average eligible card, Goliath scores **+2.4 pp** and Mystic Punch scores **−2.4 pp**.
 
 Press <kbd>Tab</kbd> to update the augments and levels visible on the scoreboard. Riemann catches swaps, too. If two augments share an icon, hover it on the scoreboard to identify the right one. The overlay also ranks legendary, prismatic and stat offers.
 
 ### Would you buy the item with a 66% top-4 rate?
 
-It's round eight. With 3,000 gold, Skarner can afford any of these items. Which one would you buy?
-
-| Item | Top-4 rate on Skarner | Games |
-| --- | ---: | ---: |
-| Thornmail | 66% | 5,132 |
-| Jak'Sho, The Protean | 62% | 4,675 |
-| Sunfire Aegis | 57% | 5,285 |
+It's round eight. Skarner has **3,000 gold**. His historical top-4 rates favor **Thornmail (66%)** over **Jak'Sho (62%)** and **Sunfire Aegis (57%)**. All three are affordable. Which would you buy?
 
 <details>
 <summary><b>Reveal Riemann's pick</b></summary>
 
-**Sunfire Aegis** comes first at **+2.0 pp** toward a top-four finish, just ahead of Jak'Sho (+1.9) and Thornmail (+1.8).
+**Sunfire Aegis** comes first at **+2.0 pp**, just ahead of Jak'Sho (+1.9) and Thornmail (+1.8).
 
-The historical table has a catch. Teams that survive longer get to buy more items, so a late purchase can look especially strong. Riemann estimates what you gain if you buy each item **right now**. Against this lobby, Sunfire adds **13.0% effective health** and **24.7% damage**.
+Teams that survive longer get to buy more items, so a late purchase can look especially strong. Riemann estimates what you gain if you buy each item **right now**. Against this lobby, Sunfire adds **13.0% effective health** and **24.7% damage**.
 
 <p align="center">
-  <img src="assets/overlay/arena-shop.png" alt="Skarner's shop. Sunfire Aegis ranks first for this match despite its lower historical top-4 rate." width="620" />
+  <img src="assets/overlay/arena-shop.png" alt="Skarner's shop. Sunfire Aegis costs 2,500 gold and ranks first despite its lower historical top-4 rate." width="820" />
 </p>
 
 </details>
@@ -121,36 +117,45 @@ Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'
 
 ## Inside a Mayhem build
 
-### Infinity Edge or Bloodthirster on Jinx?
+### Which item should Jinx buy next?
 
-You own **Yun Tal Wildarrows** and picked **Big Shot** and **It's Critical**. Riemann puts **Infinity Edge** at **+9.1 pp** and **Bloodthirster** at **+9.0 pp**. Hover Infinity Edge and the biggest reason stands out. Big Shot alone adds **4.0 pp**.
+You have **Yun Tal Wildarrows**, **Big Shot** and **It's Critical**. Riemann recommends **Infinity Edge** at **+6.3 pp**. Look at the runner-up, **Runaan's Hurricane**. It's also the first item Riemann wants you to buy *after* Infinity Edge.
 
 <p align="center">
-  <img src="assets/overlay/build-why.png" alt="Jinx's Infinity Edge breakdown. Big Shot contributes 4.0 points and It's Critical contributes 2.0." width="740" />
+  <img src="assets/overlay/build-why.png" alt="Jinx's next purchase. Infinity Edge leads Runaan's Hurricane by 1.6 points. Both benefit from Big Shot, and Riemann flags a close call." width="820" />
 </p>
 
-**Why does the breakdown say +9.2 when the card says +9.1?** The breakdown uses a straight line so you can add the pieces. Match history contributes **+1.2 pp** and the mechanics of this build add **+8.0 pp**. The card uses a curve to keep win rates between 0% and 100%.
+**Why is it close?** Infinity Edge leads by **1.6 pp**, but only **214 games** inform its estimate in this slot. The two items' plausible scores overlap. Hover to see how much of the lead comes from your build and how much uncertainty remains.
 
-Near 50%, the curve rises at 25 percentage points per unit of score. Divide the rounded total by 25 to get back to the model's scale, then apply the curve.
+<details>
+<summary><b>Why does the breakdown show 0.6 + 5.8 = 6.3?</b></summary>
+
+Riemann adds the contributions before rounding. Match history contributes about **0.564 pp** and the mechanics of this build contribute **5.757 pp**. Round them separately and you see 0.6 and 5.8. Add them first and you get **6.321 pp**, which rounds to **6.3**.
+
+The item badge uses a curve that keeps the estimate between 0% and 100%. Here the model's score is about 0.253.
 
 ```math
-100\left(\frac{1}{1+e^{-9.2/25}}-0.5\right)\approx +9.1\ \text{pp}
+100\left(\frac{1}{1+e^{-0.253}}-0.5\right)\approx +6.3\ \text{pp}
 ```
 
-[Follow the calculation from match data to the overlay](MATH.md#mayhem), including how the model handles rare picks, shares credit for synergies and flags close calls.
+[Follow the calculation from the raw scores to the overlay](MATH.md#reading-the-hover-details).
+
+</details>
 
 ### How much is armor worth on Ezreal?
 
-Riemann estimates that **87% of incoming damage is physical**. After enemy penetration, Ezreal's 85 armor works like 62 on average. Even then, armor gives **41% more protection per gold** than health.
+Riemann estimates that **82% of incoming damage is physical**. After enemy penetration, Ezreal's 85 armor works like 68.2 on average. Even then, armor gives **38% more protection per gold** than health.
 
 <details>
-<summary>Compare two opening builds and see each enemy's penetration</summary>
+<summary><b>Compare three openings and inspect each enemy's penetration</b></summary>
 
 <p align="center">
-  <img src="assets/overlay/build-defense.png" alt="Ezreal's two opening routes and defense panel. Armor gives 1.41 times the protection per gold of health, and magic resistance gives 0.25 times." width="740" />
+  <img src="assets/overlay/build-defense.png" alt="Ezreal's three opening routes and defense panel. Per gold, armor gives 1.38 times the protection of health and magic resistance gives 0.38 times." width="820" />
 </p>
 
-Both routes start with Tear of the Goddess. Choose Trinity Force or Hextech Gunblade and Riemann follows that route as you shop. The defense panel accounts for Jinx's 35% armor penetration, Caitlyn's 10 lethality and Zed's 36 lethality separately.
+All three routes start with Tear of the Goddess. The two most common routes swap the order of Trinity Force and Manamune, then finish Spear of Shojin. Riemann's route starts with Trinity Force and Manamune, then takes **Endless Hunger**.
+
+The [defense calculation](MATH.md#armor-magic-resistance-and-health) accounts for Jinx's 35% armor penetration, Caitlyn's 10 lethality and Zed's 36 lethality separately.
 
 </details>
 

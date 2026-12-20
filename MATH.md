@@ -1,14 +1,12 @@
 # How Riemann ranks a pick
 
-On Ryze, **Big Brain** can show **+19% mechanical power** and **−1.8 percentage points (pp)** at the same time. The first number measures what the augment adds in a modeled fight. The second compares its match results with a baseline and adjusts for the items and augments you already have.
+In the [Ryze replay](README.md#aram-mayhem), **Jeweled Gauntlet** shows **+96% power** and **−2.5 percentage points (pp)**. The numbers make sense together once you ask what each one compares.
+
+- [Mechanical power](#mechanical-power) asks how much more damage you can deal before dying. It measures the gain against the champion alone.
+- [Mayhem win-rate points](#mayhem) put every choice on the same 50% baseline, using match results and the mechanics of your build.
+- [Arena top-4 points](#arena) measure the effect on a top-four finish. On an offer, zero marks the average eligible card in your current state.
 
 The [Windows client](client/crates/sources/src/backend.rs) sends your match state to the backend, which scores the choices. The overlay turns the returned rankings into badges and hover details.
-
-| What you see | What it compares |
-| --- | --- |
-| [Mayhem win-rate pp](#mayhem) | The pick against a common 50% starting point |
-| [Mechanical power](#mechanical-power) | The extra combat power from the pick, measured against the champion alone |
-| [Arena top-4 pp](#arena) | On an offer, the pick against the average eligible card in your current state |
 
 These are estimates from observed picks and modeled fights. Players choose what to buy and when. For example, a costly item can have a high win rate simply because players who are already ahead finish it more often.
 
@@ -33,13 +31,20 @@ A score of **+3 pp** means 53% on this standardized scale. The 50% baseline stay
 
 ### A Ryze offer, line by line
 
-In this [recorded offer](client/crates/core/tests/fixtures/api/augments.json), Ryze owns Rod of Ages. The entry for `big_brain` gives these values, rounded to six decimals.
+Take **Overflow** in the [README replay](README.md#aram-mayhem). Its historical score on Ryze is $A\approx0.16345$. With Rod of Ages and Archangel's Staff, the live adjustment is $M\approx0.07977$. The overlay rounds the result to **+6.1 pp**.
 
-| Term | Log-odds | Interpretation |
-| --- | ---: | --- |
-| Historical association | −0.044832 | Big Brain trails its comparison group over 12,198 effective games. |
-| Interaction with Rod of Ages | +0.014279 | Owning the item makes the augment stronger. |
-| Reference adjustment | −0.042672 | Remove the mechanical benefit already represented in typical builds. |
+```math
+\begin{aligned}
+S &\approx 0.16345+0.07977=0.24322 \\
+100\bigl(\sigma(S)-0.5\bigr)&\approx 6.051\ \text{pp}
+\end{aligned}
+```
+
+How can a helpful interaction still leave a card below zero? In a separate [recorded offer](client/crates/core/tests/fixtures/api/augments.json), Ryze owns Rod of Ages and the card is **Big Brain**.
+
+1. **Start with the match history.** Across 12,198 effective games, Big Brain trails its comparison group by 0.044832 log-odds.
+2. **Add the synergy.** Rod of Ages contributes +0.014279.
+3. **Remove the usual benefit.** Typical builds already account for 0.042672 in the historical score. Subtract it to avoid counting it twice.
 
 ```math
 \begin{aligned}
@@ -109,7 +114,7 @@ For an augment, the reference averages its gain across the champion's core build
 
 The subtraction prevents the model from crediting the same typical benefit twice. Additional rules cover effects such as wasted crit chance, item timing and ally or enemy matchups. When a positive pair bonus overlaps a computed interaction, only the excess is added. An empirical trio can add a bonus when you complete it, after accounting for positive pair synergy.
 
-**Shop and opening routes.** Inventory rules can take precedence over score. For example, Weapon of Destiny can dictate the first Legendary. To plan the core build, Riemann simulates buying the leading item, updates the inventory and scores the remaining choices again. The [opening picker](client/crates/core/src/view/panel.rs) shows the sum of the successive composite scores along each route. A route labeled **+0.17** uses log-odds units.
+**Shop and opening routes.** Inventory rules can take precedence over score. For example, Weapon of Destiny can dictate the first Legendary. To plan the core build, Riemann simulates buying the leading item, updates the inventory and scores the remaining choices again. The [opening picker](client/crates/core/src/view/panel.rs) shows the sum of the successive composite scores along each route. A route labeled **+0.31** uses log-odds units.
 
 ### Armor, magic resistance and health
 
@@ -119,7 +124,7 @@ The [defense panel](client/crates/core/src/analysis/defense.rs) asks where the n
 V_x=\frac{1}{c_x}\frac{\partial\ln E}{\partial x}.
 ```
 
-The panel divides each value by the value of health. In the [Ezreal example](README.md#how-much-is-armor-worth-on-ezreal), $V_{\mathrm{armor}}/V_{\mathrm{health}}=1.41$. The next gold buys 41% more protection as armor, even after penetration.
+The panel divides each value by the value of health. In the [Ezreal example](README.md#how-much-is-armor-worth-on-ezreal), $V_{\mathrm{armor}}/V_{\mathrm{health}}\approx1.38$. The next gold buys 38% more protection as armor, even after penetration.
 
 ### Mechanical power
 
@@ -143,7 +148,16 @@ The [item ledger](client/crates/core/src/why/item.rs) and individual [synergy li
 100\bigl(\sigma(x)-0.5\bigr)\approx25x
 ```
 
-For example, a 0.04 shift adds 1.0 pp to the ledger. In the [Jinx example](README.md#infinity-edge-or-bloodthirster-on-jinx), the rounded ledger total of +9.2 pp corresponds to a score of about $9.2/25=0.368$. The sigmoid gives +9.1 pp on the item row. Conversion and rounding can make the displayed parts differ from the total. The [augment list](client/crates/core/src/why/augment.rs) also omits the standalone and reference terms.
+For example, a 0.04 shift adds 1.0 pp to the ledger. In the [Jinx replay](README.md#which-item-should-jinx-buy-next), Infinity Edge has $A\approx0.02257$ and $M\approx0.23028$. Here is what the two calculations give before the last rounding step.
+
+```math
+\begin{aligned}
+\text{Ledger} &= 25(A+M) \approx 6.32\ \text{pp}\\
+\text{Badge} &= 100\bigl(\sigma(A+M)-0.5\bigr) \approx 6.29\ \text{pp}
+\end{aligned}
+```
+
+Both round to **+6.3 pp**. The ledger rounds each part independently, so its two lines show **+0.6** and **+5.8**. The [augment list](client/crates/core/src/why/augment.rs) also omits the standalone and reference terms.
 
 **Top percentage.** This is the champion-wide standing before live adjustments. Rank 24 of 104 gives $\lceil100\cdot24/104\rceil=24$, or **Top 24%**. The best of the offered cards can still be far from the champion's best overall.
 
@@ -204,7 +218,9 @@ The backend orders calibrated cards by $T$. When it can score the eligible pool 
 \text{Offer pp}_i=T_i-\frac{1}{|\mathcal{C}|}\sum_{j\in\mathcal{C}}T_j
 ```
 
-In the [recorded Arena offer](client/crates/core/tests/fixtures/api/arena_augment.json), Gamba Anvil has a 64.7% historical top-4 rate over 864 games. Its calibrated score is 1.0956. Subtracting the pool mean of about 0.3825 leaves **+0.713 pp**, shown as **+0.7 pp**. Shop recommendations skip this offer adjustment.
+For [Skarner's Goliath](README.md#arena), $T=2.9002$. Subtracting the pool mean of about 0.469 leaves **+2.431 pp**, shown as **+2.4 pp**. Shop recommendations skip this offer adjustment.
+
+You can check the same calculation in the [recorded Arena offer](client/crates/core/tests/fixtures/api/arena_augment.json). Gamba Anvil has a 64.7% historical top-4 rate over 864 games. Its calibrated score of 1.0956 minus the pool mean of about 0.3825 gives **+0.713 pp**, shown as **+0.7 pp**.
 
 The [Arena view](client/crates/core/src/view/arena.rs) shows the historical rate separately. Its approximate 95% interval describes the observed difference from the peer average, using a half-width of $196\sqrt{p(1-p)/n}$ pp. Gamba Anvil's observed difference is +0.215 pp with a half-width of about 3.19 pp. On Arena cards, a popular trap needs at least 1,000 games and an observed difference of −2 pp or worse.
 

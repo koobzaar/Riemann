@@ -34,31 +34,33 @@ Riemann은 진행 중인 ARAM: Mayhem 게임을 읽고 어떤 증강을 고를�
 - **메커니즘 + 실제 승률 결합:** 실제 16.24 승률 데이터와 검증된 증강 트리오에 현재 빌드·선택한 증강·상대 조합의 메커니즘을 함께 반영하여, 이론상 딜만 높아 보이는 함정 선택을 걸러냅니다.
 - **투명한 근거 카드:** 카드에 마우스를 올리면 유효 표본 수, 90% 승률 구간, 이론 피해량 비교, 표본 편향 민감도, 상대 관통력 반영 방어 효율까지 모두 확인할 수 있습니다.
 
-## 실제 게임 화면 (16.24 패치)
+## 오버레이 예시 (16.24 패치)
 
-### 1. 실제 승률 기여도(pp), 파트너별 시너지 및 메커니즘 상세 분해
+아래는 예시 빌드를 서버에 다시 입력해 얻은 추천입니다. 비교하기 쉽도록 오버레이 패널을 나란히 배치했습니다.
 
-<p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="실제 Ryze 16.24 증강 선택 오버레이" width="820" />
-</p>
-
-실제 **Ryze** 선택 화면(*Rod of Ages*, *Archangel's Staff*, *Mind to Matter* 보유): **Overflow**가 **+9.4 pp** (**Base +4.4 pp · Synergies +5.1 pp**)로 1위이며, *Mind to Matter (+3.0 pp)*, *Archangel's Staff (+1.0 pp / +19%)*, *Rod of Ages (+1.0 pp / +16%)* 등 각 시너지의 기여도가 한 줄씩 투명하게 표시됩니다.
-
-### 2. 증강 시너지 아이템 피벗과 pp · 메커니즘 근거 카드
+### 1. Ryze가 추가 피해량이 가장 높은 증강을 거르는 이유
 
 <p align="center">
-  <img src="assets/overlay/build-why.png" alt="실제 Jinx 16.24 빌드 패널과 아이템 근거 카드" width="740" />
+  <img src="assets/overlay/augment-offer.png" alt="Ryze의 증강 선택 화면. Overflow가 +6.1 pp로 1위이며 다음 아이템은 Actualizer입니다." width="820" />
 </p>
 
-**Big Shot**과 **It's Critical**을 고른 실제 **Jinx** 게임: **Infinity Edge**가 **+9.1 pp**(**+1.2 pp** 기본 + **+8.0 pp** 시너지)로 올라오며, 증강·보유 아이템·상대 조합별 **pp** 기여도와 **+186% Mechanical Power** 세부 내역을 한눈에 보여 줍니다.
+**Jeweled Gauntlet**은 쓰러지기 전까지 가할 수 있는 추가 피해량이 **+96%**로 가장 높지만, 예상 승률 변화는 **−2.5 pp**입니다. 반면 **Overflow**는 유효 표본 35,757게임에서 **+4.1 pp**를 기록했습니다. 여기에 Rod of Ages와 Archangel's Staff가 각각 약 1 pp씩 더해져 **+6.1 pp**로 1위에 올랐습니다. 다음 추천 아이템은 **Actualizer**입니다.
 
-### 3. 멀티 루트 오프닝 선택 및 관통력 반영 방어 계산
+### 2. Jinx가 먼저 살 아이템은?
 
 <p align="center">
-  <img src="assets/overlay/build-defense.png" alt="실제 Ezreal 16.24 빌드 루트 선택기와 방어 근거 카드" width="740" />
+  <img src="assets/overlay/build-why.png" alt="Jinx의 아이템 추천. Infinity Edge가 +6.3 pp로 Runaan's Hurricane보다 1.6 pp 앞섭니다." width="820" />
 </p>
 
-실제 **Ezreal** 오프닝 루트(**Tear of the Goddess → Trinity Force → Manamune → Serylda's Grudge +0.17** vs **Hextech Gunblade → Lich Bane → Manamune +0.06**)와 상대의 방어구 관통·물리 관통력·마법 관통력을 모두 반영한 골드당 유효 체력 비교(*Armor 1.18× > Health 1.00× > MR 0.61×*)입니다.
+**Big Shot**과 **It's Critical**을 선택한 Jinx에게는 **Infinity Edge(+6.3 pp)**가 1순위입니다. **Runaan's Hurricane(+4.7 pp)**과의 격차는 1.6 pp입니다. 이 순서에 Infinity Edge를 구매한 표본이 214게임뿐이라 두 아이템의 예상 범위가 겹칩니다. Infinity Edge를 사고 나면 다음 추천은 Runaan's Hurricane입니다.
+
+### 3. Ezreal에게 방어력은 체력보다 얼마나 유리할까요?
+
+<p align="center">
+  <img src="assets/overlay/build-defense.png" alt="Ezreal의 시작 빌드 세 가지와 적의 관통력을 반영한 방어 효율 비교. 골드당 방어 효율은 체력 대비 방어력 1.38배, 마법 저항력 0.38배입니다." width="820" />
+</p>
+
+세 빌드 모두 **Tear of the Goddess**로 시작합니다. 예상 피해의 **82%**가 물리 피해이고, 적의 관통력을 반영하면 방어력 85는 평균 68.2만큼 효과를 냅니다. 이 상황에서는 같은 골드로 체력 대신 방어력을 사면 **유효 체력이 38% 더 많이 증가**합니다.
 
 ## 다운로드 및 빠른 시작
 
