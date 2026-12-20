@@ -25,6 +25,20 @@ pub fn process_id(window: &HWND) -> u32 {
     window.GetWindowThreadProcessId().1
 }
 
+const GAME_EXE: &str = "league of legends.exe";
+
+/// A minimized or loading game still needs the overlay. If Windows cannot confirm
+/// the game is absent, defer any operation that could interrupt it.
+pub fn game_running() -> bool {
+    let Ok(mut processes) = w::HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None) else {
+        return true;
+    };
+    processes.iter_processes().any(|entry| match entry {
+        Ok(process) => process.szExeFile().eq_ignore_ascii_case(GAME_EXE),
+        Err(_) => true,
+    })
+}
+
 /// The game's executable when `window` belongs to the game. Asked once per window that comes
 /// to the foreground, never per tick.
 pub fn game_exe(window: &HWND) -> Option<PathBuf> {
@@ -32,7 +46,7 @@ pub fn game_exe(window: &HWND) -> Option<PathBuf> {
     let path = HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, process_id(window))
         .and_then(|process| process.QueryFullProcessImageName(co::PROCESS_NAME::WIN32))
         .ok()?;
-    let is_game = path.rsplit('\\').next().is_some_and(|name| name.eq_ignore_ascii_case("league of legends.exe"));
+    let is_game = path.rsplit('\\').next().is_some_and(|name| name.eq_ignore_ascii_case(GAME_EXE));
     is_game.then(|| PathBuf::from(path))
 }
 

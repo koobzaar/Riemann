@@ -17,52 +17,17 @@ pub enum DisplayState {
     Chip,
 }
 
-pub const RESPAWN_WINDOW_S: f64 = 20.0;
-pub const PURCHASE_WINDOW_S: f64 = 10.0;
-/// Gold falling this much between two reads is a purchase.
-pub const PURCHASE_GOLD_DROP: f64 = 300.0;
-/// The opening (fountain) phase of a Mayhem match.
-pub const OPENING_S: f64 = 60.0;
-/// Mayhem: the Build panel stays open this long at the start, before the opening picker closes.
-const MAYHEM_START_SHOP_S: f64 = 45.0;
+const RESPAWN_WINDOW_S: f64 = 3.0;
+const MAYHEM_START_SHOP_S: f64 = 20.0;
 
-/// The same items regardless of order (a swap between slots is not a purchase).
-fn same_items(a: &[u32], b: &[u32]) -> bool {
-    if a == b || a.len() != b.len() {
-        return a == b;
+/// Inventory changes can happen in combat. Only a buy phase can expand the panel automatically.
+pub(crate) fn auto_open(now: &Match, respawned_at: Option<f64>) -> bool {
+    if let Some(arena) = &now.arena {
+        return arena.phase == crate::arena::Phase::Preparation;
     }
-    let (mut a, mut b) = (a.to_vec(), b.to_vec());
-    a.sort_unstable();
-    b.sort_unstable();
-    a == b
-}
-
-/// ARAM: Mayhem buys only at the fountain or dead: when the last respawn and purchase happened.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct BuyWindow {
-    pub respawned_at: Option<f64>,
-    pub bought_at: Option<f64>,
-}
-
-impl BuyWindow {
-    /// The window after a new read, and whether the Build panel opens now. Reads come at 1 Hz.
-    pub fn advance(self, previous: Option<&Match>, now: &Match) -> (Self, bool) {
-        let mut window = self;
-        if let Some(previous) = previous {
-            if previous.is_dead && !now.is_dead {
-                window.respawned_at = Some(now.clock);
-            }
-            if !same_items(&now.items, &previous.items) || previous.gold - now.gold >= PURCHASE_GOLD_DROP {
-                window.bought_at = Some(now.clock);
-            }
-        }
-        let within = |start: Option<f64>, span: f64| start.is_some_and(|s| (0.0..=span).contains(&(now.clock - s)));
-        let open = now.is_dead
-            || now.clock < OPENING_S
-            || within(window.respawned_at, RESPAWN_WINDOW_S)
-            || within(window.bought_at, PURCHASE_WINDOW_S);
-        (window, open)
-    }
+    now.is_dead
+        || now.clock < MAYHEM_START_SHOP_S
+        || respawned_at.is_some_and(|at| (0.0..RESPAWN_WINDOW_S).contains(&(now.clock - at)))
 }
 
 /// The item view for the current screen: the full panel while the player can buy (the opening
@@ -148,38 +113,8 @@ mod tests {
     }
 
     #[test]
-    fn mayhem_panel_opens_at_respawn_and_purchase_and_closes_after() {
-        let mut window = BuyWindow::default();
-        let mut step = |prev: &Match, now: &Match| {
-            let (next, open) = window.advance(Some(prev), now);
-            window = next;
-            open
-        };
-        let alive = at(200.0);
-        let dead = Match { is_dead: true, ..at(201.0) };
-        assert!(step(&alive, &dead), "dead: can buy");
-        let respawn = at(230.0);
-        assert!(step(&dead, &respawn));
-        assert!(step(&respawn, &at(250.0)), "20 s after respawn: still open (inclusive)");
-        assert!(!step(&at(250.0), &at(251.0)), "past the respawn window");
-        // Reordering the inventory is not a purchase; a new item is.
-        let two = Match { items: vec![1055, 1036], ..at(299.0) };
-        let reordered = Match { items: vec![1036, 1055], ..at(300.0) };
-        assert!(!step(&two, &reordered));
-        let bought = Match { items: vec![1036, 1055, 1042], ..at(301.0) };
-        assert!(step(&reordered, &bought));
-        // So is a 300-gold drop with the same items (a component replaced a stack).
-        let spent = Match { gold: 200.0, ..at(400.0) };
-        assert!(step(&at(399.0), &spent));
-        assert!(!step(&spent, &Match { gold: 200.0, ..at(411.0) }));
-    }
-
-    #[test]
     fn mayhem_window_ignores_a_clock_that_went_backwards() {
-        // A reconnect can report an earlier clock: a purchase "in the future" never opens.
-        let window = BuyWindow { respawned_at: None, bought_at: Some(500.0) };
-        let (_, open) = window.advance(None, &at(495.0));
-        assert!(!open);
+        assert!(!auto_open(&at(495.0), Some(500.0)));
     }
 
     #[test]
@@ -188,7 +123,7 @@ mod tests {
         use DisplayState::*;
         assert_eq!(display_state(&mayhem, true), Shop, "opening picker");
         assert_eq!(display_state(&mayhem, false), Chip);
-        assert_eq!(display_state(&at(44.0), false), Shop, "the start of the match");
+        assert_eq!(display_state(&at(19.0), false), Shop, "the start of the match");
         assert_eq!(display_state(&Match { is_dead: true, ..mayhem.clone() }, false), Shop);
     }
 

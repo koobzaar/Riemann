@@ -376,6 +376,41 @@ fn an_overlay_switched_off_before_launch_captures_nothing() {
 }
 
 #[test]
+fn mayhem_folds_early_and_inventory_changes_cannot_reopen_the_panel_in_lane() {
+    let mut h = Harness::with(Arc::new(Recorded::default()));
+    h.send(moment(1.0, false));
+    assert!(!h.engine.session.minimized);
+    h.send(moment(20.0, false));
+    assert!(h.engine.session.minimized, "the opening shop is over");
+
+    h.send(moment(120.0, false));
+    h.send(holding(&[HEXTECH_GUNBLADE], 121.0, false));
+    assert!(h.engine.session.minimized, "losing a component is not a shopping window");
+    h.send(moment(122.0, false));
+    assert!(h.engine.session.minimized, "neither is gaining an item");
+
+    h.send(moment(130.0, true));
+    assert!(!h.engine.session.minimized, "shop while dead");
+    h.send(moment(140.0, false));
+    h.send(moment(142.0, false));
+    assert!(!h.engine.session.minimized);
+    h.send(holding(&[HEXTECH_GUNBLADE], 143.0, false));
+    assert!(h.engine.session.minimized, "inventory changes cannot extend the respawn window");
+}
+
+#[test]
+fn a_gold_drop_does_not_expand_the_panel_mid_fight() {
+    let mut h = Harness::in_match();
+    for (clock, gold) in [(748.0, 900.0), (749.0, 200.0)] {
+        let mut data = recorded(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]);
+        data["gameData"]["gameTime"] = json!(clock);
+        data["activePlayer"]["currentGold"] = json!(gold);
+        h.send(Event::Game(Ok(data)));
+    }
+    assert!(h.engine.session.minimized);
+}
+
+#[test]
 fn a_click_on_the_panel_holds_until_the_buy_window_changes() {
     let mut h = Harness::in_match();
     assert!(h.engine.session.minimized, "alive past the opening: closed");

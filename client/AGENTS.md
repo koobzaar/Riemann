@@ -100,7 +100,7 @@ the controls window.
 
 - **Logs.** `eprintln!` lines from Rust show in the terminal that runs `npx tauri dev`. Release
   builds have no console; problems the player must see go to the controls window instead.
-- **Pages.** Debug builds have the WebView2 inspector: right-click a page, Inspect. Every
+- **Pages.** In debug builds, right-click Controls and choose Inspect. The in-game overlay blocks the context menu. Every
   output is also kept for the `snapshot` command, so a reloaded page shows the current state.
 - **Settings** live in `%LOCALAPPDATA%\Riemann\settings.json`. Delete it to start fresh.
 - **Recorded match.** Point the game source at a recorded `allgamedata` document:

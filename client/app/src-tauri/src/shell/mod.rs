@@ -7,6 +7,7 @@ mod commands;
 mod info;
 mod overlay;
 mod tray;
+mod updates;
 
 use std::{
     error::Error,
@@ -181,13 +182,21 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
     };
     overlay.navigate(origin.join("overlay.html")?)?;
     controls.navigate(origin.join("controls.html")?)?;
+    if !tauri::is_dev() {
+        updates::start(handle.clone())?;
+    }
     thread::Builder::new().name("settings".into()).spawn(move || changes::apply_all(&handle, saver, &pending))?;
     Ok(())
 }
 
 pub fn run() -> tauri::Result<()> {
-    let mut slot = Some(settings::open());
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if !crate::win::game_running() {
+                show_controls(app);
+            }
+        }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
             commands::strings,
@@ -196,7 +205,7 @@ pub fn run() -> tauri::Result<()> {
             commands::drag,
             commands::overlay_ready,
         ])
-        .setup(move |app| setup(app, slot.take().ok_or("setup runs once")?))
+        .setup(|app| setup(app, settings::open()))
         .on_window_event(|window, event| {
             let WindowEvent::CloseRequested { api, .. } = event else { return };
             match window.label() {

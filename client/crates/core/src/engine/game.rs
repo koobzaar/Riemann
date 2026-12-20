@@ -6,7 +6,7 @@ use super::{CLOCK_REWIND_S, DISCONNECT_GRACE_S, Engine, FirstLegendary, Status, 
 use crate::{
     api::GameMode,
     game::{Match, MatchError, parse_match},
-    rules::{AnalysisInputs, DisplayState, display_state},
+    rules::{AnalysisInputs, DisplayState, auto_open, display_state},
     source::SourceError,
 };
 
@@ -73,12 +73,8 @@ impl Engine {
         self.see_legendaries(&game);
         let bound = self.bind_first_legendary_in(&game);
         let session = &mut self.session;
-        // Only a change of the automatic state moves the panel, so a click holds until then.
-        let (window, open) = session.buy_window.advance(previous.as_ref(), &game);
-        session.buy_window = window;
-        if session.auto_open != Some(open) {
-            session.auto_open = Some(open);
-            session.minimized = !open;
+        if previous.as_ref().is_some_and(|p| p.is_dead) && !game.is_dead {
+            session.respawned_at = Some(game.clock);
         }
         let catalog = self.catalog.as_deref();
         let changed =
@@ -145,15 +141,21 @@ impl Engine {
 
     /// The item view for the current screen; `hide` drops what is shown when it turns hidden.
     pub(super) fn refresh_display(&mut self, hide: bool) {
-        let session = &self.session;
+        let session = &mut self.session;
         let Some(game) = &session.game else { return };
-        // An offer on screen leaves the Build panel as it is.
+        // Arena phase changes arrive from the HUD as well as the Live Client. A manual
+        // toggle holds until the next transition, even when new recommendations arrive.
+        let open = auto_open(game, session.respawned_at);
+        if session.auto_open != Some(open) {
+            session.auto_open = Some(open);
+            session.minimized = !open;
+        }
         let state = if self.overlay { display_state(game, !session.opening_done) } else { DisplayState::Hidden };
         let before = session.display;
         if state == before {
             return;
         }
-        self.session.display = state;
+        session.display = state;
         // The Build panel's content is the same minimized or open: only showing it or not
         // asks for a new analysis.
         if !matches!(

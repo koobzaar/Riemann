@@ -12,7 +12,7 @@
   <p><i>made by the math nerds</i></p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe"><b>⬇ Windows용 다운로드 (v0.2.0)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe"><b>⬇ Windows용 다운로드 (v0.2.1)</b></a>
     ·
     <a href="https://github.com/koobzaar/Riemann/releases/latest">Releases</a>
   </p>
@@ -64,12 +64,14 @@ Riemann은 진행 중인 ARAM: Mayhem 게임을 읽고 어떤 증강을 고를�
 
 ## 다운로드 및 빠른 시작
 
+이전 버전을 사용 중이라면 **v0.2.1**을 한 번 직접 설치하세요. 이후에는 실행 시와 30분마다 GitHub에서 업데이트를 확인합니다. 게임이 끝나고 설정 창을 닫으면 서명과 버전을 확인한 뒤 자동으로 설치하고 다시 시작합니다. 다시 실행해도 창이 중복으로 뜨지 않습니다.
+
 **Windows 10 또는 11**이 필요하며, **접근 키나 계정은 필요하지 않습니다.**
 
 ### 1. 다운로드 및 설치
 
-1. **[Riemann_0.2.0_x64-setup.exe 다운로드](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe)** 를 클릭하거나 **[Releases 페이지](https://github.com/koobzaar/Riemann/releases/latest)** 의 **Assets**에서 `Riemann_0.2.0_x64-setup.exe`를 받으세요.
-2. 다운로드한 `Riemann_0.2.0_x64-setup.exe`를 실행합니다(사용자별 설치, 관리자 권한 불필요).
+1. **[Riemann_0.2.1_x64-setup.exe 다운로드](https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe)** 를 클릭하거나 **[Releases 페이지](https://github.com/koobzaar/Riemann/releases/latest)** 의 **Assets**에서 `Riemann_0.2.1_x64-setup.exe`를 받으세요.
+2. 다운로드한 `Riemann_0.2.1_x64-setup.exe`를 실행합니다(사용자별 설치, 관리자 권한 불필요).
    - *Windows SmartScreen 경고가 뜨면 **추가 정보** → **실행**을 누르세요.*
 3. 기본으로 공개 백엔드(`https://35-211-234-65.sslip.io`)에 연결되어 있으므로 별도 설정 없이 바로 사용할 수 있습니다.
 
@@ -83,7 +85,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# 출력: client/target/release/bundle/nsis/Riemann_0.2.0_x64-setup.exe
+# 출력: client/target/release/bundle/nsis/Riemann_0.2.1_x64-setup.exe
 ```
 
 </details>

@@ -25,7 +25,7 @@ use crate::{
     api::{AugmentBindings, LiveMapping},
     game::{CritUnit, Match},
     i18n::Locale,
-    rules::{BuyWindow, DisplayState},
+    rules::DisplayState,
 };
 
 /// A match survives a Live Client outage this long.
@@ -88,7 +88,7 @@ struct Session {
     chosen: Vec<String>,
     binding: Option<AugmentBindings>,
     selected_core_build: Option<Vec<String>>,
-    buy_window: BuyWindow,
+    respawned_at: Option<f64>,
     auto_open: Option<bool>,
     minimized: bool,
     opening_done: bool,

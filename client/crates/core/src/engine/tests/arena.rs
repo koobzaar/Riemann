@@ -54,6 +54,26 @@ fn harness(backend: &Arc<Recorded>, titles: [&'static str; 3]) -> Harness {
 }
 
 #[test]
+fn arena_opens_for_shopping_and_folds_for_combat_without_undoing_manual_toggles() {
+    let mut h = Harness::with(Arc::new(Recorded::default()));
+    let phase = |name: &str| {
+        let mut data = lobby(1050.0);
+        data["gameData"]["phase"] = json!(name);
+        Event::Game(Ok(data))
+    };
+    h.send(phase("shopping"));
+    assert!(!h.engine.session.minimized);
+    h.send(Event::Command(Command::TogglePanel));
+    h.send(phase("shopping"));
+    assert!(h.engine.session.minimized, "keep the player's choice");
+    h.send(Event::Command(Command::TogglePanel));
+    h.send(phase("combat"));
+    assert!(h.engine.session.minimized, "fold as combat starts");
+    h.send(phase("shopping"));
+    assert!(!h.engine.session.minimized, "a new shop opens the panel again");
+}
+
+#[test]
 fn recorded_modal_routes_to_arena_only_and_renders_a_weighted_trio() {
     let backend = Arc::new(Recorded::default());
     let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);

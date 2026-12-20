@@ -15,7 +15,7 @@
   <p><sub>Free · No account or access key · Patch 16.24 · <i>made by the math nerds</i></sub></p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe"><b>⬇ Download for Windows (v0.2.0)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe"><b>⬇ Download for Windows (v0.2.1)</b></a>
     ·
     <a href="https://github.com/koobzaar/Riemann/releases/latest">All releases</a>
     ·
@@ -96,9 +96,11 @@ With a best card worth 2 points, Riemann would suggest rerolling. With 3, it wou
 
 ## Quick start
 
+Install **v0.2.1** once if you're on an earlier version. Riemann then checks GitHub for updates on startup and every 30 minutes. It verifies each update's signature and version before installing and restarting. Updates wait until League and Controls are closed. Opening Riemann again uses the existing instance.
+
 You need **Windows 10 or 11** and League in **Borderless** mode at **1920×1080** or **2560×1440**.
 
-1. [Download Riemann for Windows](https://github.com/koobzaar/Riemann/releases/latest/download/Riemann_0.2.0_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning because the installer is unsigned.
+1. [Download Riemann for Windows](https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning. The installer lacks a Windows publisher certificate. Riemann verifies future updates with its own signing key.
 2. Launch Riemann. To change the overlay language, open **Controls** from the system tray and choose **English** or **Portuguese**.
 3. Queue for **ARAM: Mayhem** or **Arena**. The overlay appears when the match loads. Hover a card or item to see why it ranks where it does.
 
@@ -165,7 +167,7 @@ The [defense calculation](MATH.md#armor-magic-resistance-and-health) accounts fo
 2. **Rank the choices.** The client sends your match state to the configured backend. The private recommendation engine combines patch 16.24 match results with the mechanics of your build. It follows stat conversions like mana into health and attack speed into crit damage, and checks which augment trios have worked together in real games.
 3. **Show the evidence.** The click-through overlay puts the ranking on the cards and the next purchase in the Build panel. Hover to inspect the sample size, uncertainty and match-specific effects.
 
-The client talks only to the configured backend, Riot's local API and CommunityDragon for icons. It never reads or modifies game memory. The overlay requests exclusion from screen capture.
+The client contacts the configured backend, Riot's local API, CommunityDragon for icons and GitHub for updates. It never reads or modifies game memory. The overlay requests exclusion from screen capture.
 
 ## Development
 
@@ -191,10 +193,12 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.2.0_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.2.1_x64-setup.exe
 ```
 
 </details>
+
+For maintainers, [build-release.ps1](client/scripts/build-release.ps1) builds the hosted version and signs the installer with the private update key. Attach the installer, its signature and `latest.json` to the same versioned GitHub release.
 
 ## Data attribution and legal
 
