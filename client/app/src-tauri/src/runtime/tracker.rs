@@ -66,7 +66,7 @@ pub fn track(shared: &Shared, overlay: &dyn Overlay, events: &SyncSender<Event>)
             .and_then(|game| win::client_rect(&game.window).filter(|r| r.width() > 0 && r.height() > 0));
         tracker.cover(overlay, client);
         if let Some(point) = tracker.point(shared, overlay, client)
-            && events.send(Event::ArenaPress(point)).is_err()
+            && events.send(Event::Press(point)).is_err()
         {
             return;
         }
@@ -125,7 +125,7 @@ impl Tracker {
     /// from the game. Elsewhere the page hears nothing: each message wakes the web view.
     fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) -> Option<DesignPoint> {
         let shown = shared.shown.load(Ordering::Acquire);
-        let offer = shared.arena_offer.load(Ordering::Acquire);
+        let offer = shared.offer.load(Ordering::Acquire);
         let at = client.filter(|_| shown || offer).and_then(|client| {
             let (x, y) = win::cursor()?;
             let inside = x >= client.left && x < client.right && y >= client.top && y < client.bottom;
@@ -149,7 +149,7 @@ impl Tracker {
             overlay.cursor(hover);
             self.cursor = hover;
         }
-        // Only an observed press while a focused Arena offer is visible. The game keeps input.
+        // Observed only while cards are on offer in the focused game, which keeps the input.
         let pressed = at.is_some() && !interactive && offer && win::primary_button_down();
         let rising = pressed && !self.pressed;
         self.pressed = pressed;

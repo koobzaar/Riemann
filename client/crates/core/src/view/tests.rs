@@ -1,6 +1,6 @@
 //! What the badges and the Build panel say in each phase, from hand-made analyses.
 
-use super::{badge::badges, panel::body, *};
+use super::{panel::body, *};
 use crate::{
     analysis::{
         Analysis, Badge, BuildOption, DefenseChip, DefenseSummary, ItemRow, Items, Ledger, OfferStatus, Offered,
@@ -16,10 +16,11 @@ fn pt() -> Locale {
     Locale::get("pt_br")
 }
 
-fn card(n: usize) -> DesignRect {
-    let left = 300.0 * n as f64;
-    DesignRect { left, top: 200.0, right: left + 250.0, bottom: 600.0 }
+const fn card(left: f64) -> Option<DesignRect> {
+    Some(DesignRect { left, top: 200.0, right: left + 250.0, bottom: 600.0 })
 }
+
+const CARDS: [Option<DesignRect>; 3] = [card(0.0), card(300.0), card(600.0)];
 
 fn badge(rank: usize, wr_delta: f64) -> Badge {
     Badge {
@@ -51,15 +52,39 @@ fn offered(badges: Vec<Badge>, partial: bool) -> Offered {
     }
 }
 
-#[test]
-fn an_unreadable_card_leaves_every_badge_neutral() {
-    let cards = [card(0), card(1), card(2)];
-    let shown = badges(&offered(vec![badge(1, 0.02), badge(2, -0.03)], true), &cards, pt());
-    for b in &shown {
-        assert_eq!((b.rank.as_ref(), b.first, b.close_call.as_ref()), (None, false, None), "it could be the best");
+fn analysis(offered: Offered, items: Option<Items>) -> Analysis {
+    Analysis {
+        revision: 1,
+        arena: None,
+        catalog: std::sync::Arc::new(crate::testing::fixture("live_mapping_aram_mayhem")),
+        locale: pt(),
+        offered: Some(offered),
+        items,
     }
-    let full = badges(&offered(vec![badge(1, 0.02)], false), &cards, pt());
+}
+
+fn shown(offered: Offered) -> Vec<BadgeView> {
+    compose(&analysis(offered, None), &CARDS, false, false).0
+}
+
+#[test]
+fn an_unreadable_card_or_one_replaced_a_while_ago_leaves_every_badge_neutral() {
+    let two = |partial| analysis(offered(vec![badge(1, 0.02), badge(2, -0.03)], partial), None);
+    for (partial, outdated) in [(true, false), (false, true)] {
+        for b in compose(&two(partial), &CARDS, false, outdated).0 {
+            assert_eq!((b.rank, b.first, b.close_call), (None, false, None), "the other card could be the best");
+        }
+    }
+    let (full, _) = compose(&two(false), &CARDS, false, false);
     assert!(full[0].first && full[0].close_call.is_some());
+}
+
+#[test]
+fn a_card_just_replaced_takes_its_badge_and_leaves_the_others_their_places() {
+    let ranked = analysis(offered(vec![badge(1, 0.0), badge(2, 0.0), badge(3, 0.0)], false), None);
+    let (left, _) = compose(&ranked, &[None, CARDS[1], CARDS[2]], false, false);
+    let places: Vec<_> = left.iter().map(|b| (b.name.as_str(), b.rank.is_some())).collect();
+    assert_eq!(places, [("Augment 2", true), ("Augment 3", true)]);
 }
 
 #[test]
@@ -68,8 +93,7 @@ fn a_trap_and_a_clear_loss_are_flagged_and_long_synergies_collapse() {
     trap.trap = true;
     trap.icon = Some("icon.png".into());
     trap.why = (0..6).map(|n| WhyLine::new(format!("synergy {n}"), "+0.10", Tone::Up)).collect();
-    let cards = [card(0), card(1), card(2)];
-    let shown = badges(&offered(vec![trap, badge(2, -0.01), badge(3, -0.03)], false), &cards, pt());
+    let shown = shown(offered(vec![trap, badge(2, -0.01), badge(3, -0.03)], false));
     let ranks: Vec<Option<(String, Tone)>> = shown.iter().map(|b| b.rank.clone()).collect();
     let says = |text: String, tone: Tone| Some((text, tone));
     assert_eq!(
@@ -91,7 +115,7 @@ fn a_trap_and_a_clear_loss_are_flagged_and_long_synergies_collapse() {
 fn winrate_badges_keep_best_pick_headline_while_exposing_sidebar_power() {
     let mut best = badge(1, 0.03);
     best.evidence.power = Some((0.25, "+25%".into()));
-    let shown = badges(&offered(vec![best, badge(2, 0.0), badge(3, -0.02)], false), &[card(0), card(1), card(2)], pt());
+    let shown = shown(offered(vec![best, badge(2, 0.0), badge(3, -0.02)], false));
     assert_eq!(shown[0].rank.as_ref().map(|(t, _)| t.as_str()), Some(pt().t("ui.best_aug")));
     assert!(!shown[0].power_ranked);
     assert_eq!(shown[0].evidence.power.as_ref().map(|(_, s)| s.as_str()), Some("+25%"));
@@ -220,20 +244,12 @@ fn swaps_show_two_at_most_and_an_anti_synergy_one_in_red() {
 
 #[test]
 fn badges_sit_beside_the_shop_and_a_minimized_panel_keeps_only_its_bar() {
-    let analysis = Analysis {
-        revision: 1,
-        arena: None,
-        catalog: std::sync::Arc::new(crate::testing::fixture("live_mapping_aram_mayhem")),
-        locale: pt(),
-        offered: Some(offered(vec![badge(1, 0.0), badge(2, 0.0)], false)),
-        items: Some(items(Vec::new(), vec![row("riftmaker", false)])),
-    };
-    let cards = [Rect::new(0, 0, 100, 200), Rect::new(120, 0, 220, 200)];
-    let client = Size::new(1920, 1080);
-    let ranked = compose(&analysis, &cards, client, false);
-    assert_eq!(ranked.badges.len(), 2);
-    assert!(matches!(ranked.panel.and_then(|p| p.body), Some(Body::Track(_))), "the shop");
-    let minimized = compose(&analysis, &cards, client, true).panel.expect("the bar");
+    let shop = items(Vec::new(), vec![row("riftmaker", false)]);
+    let analysis = analysis(offered(vec![badge(1, 0.0), badge(2, 0.0)], false), Some(shop));
+    let (badges, panel) = compose(&analysis, &CARDS, false, false);
+    assert_eq!(badges.len(), 2);
+    assert!(matches!(panel.and_then(|p| p.body), Some(Body::Track(_))), "the shop");
+    let minimized = compose(&analysis, &CARDS, true, false).1.expect("the bar");
     assert!(minimized.body.is_none() && minimized.switch_build.is_none());
 }
 

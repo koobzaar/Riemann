@@ -76,11 +76,11 @@ pub struct PanelView {
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct View {
+    /// The cards on offer, with a badge or without: the page keeps clear of them, and the app
+    /// watches presses on them to learn the pick.
+    pub cards: Vec<DesignRect>,
     pub badges: Vec<BadgeView>,
     pub panel: Option<PanelView>,
-    /// Arena cards are on screen: the app watches presses on them to learn the pick.
-    #[serde(skip)]
-    pub arena_offer: bool,
 }
 
 impl View {
@@ -89,16 +89,24 @@ impl View {
     }
 }
 
-/// `cards`: the offered cards' client rectangles, left to right. Written in the analysis'
-/// language, so a view never mixes two.
-pub fn compose(analysis: &Analysis, cards: &[Rect], client: Size, minimized: bool) -> View {
+/// The badges and the Build panel. `cards`: the offered cards, left to right, `None` for one that
+/// gets no badge. `outdated`: a card the analysis ranked is gone, so the others keep their scores
+/// and lose their places. Written in the analysis' language, so a view never mixes two.
+pub fn compose(
+    analysis: &Analysis,
+    cards: &[Option<DesignRect>],
+    minimized: bool,
+    outdated: bool,
+) -> (Vec<BadgeView>, Option<PanelView>) {
     let locale = analysis.locale;
-    let design: Vec<DesignRect> = cards.iter().map(|card| DesignRect::of(*card, client)).collect();
     if let Some(result) = &analysis.arena {
-        let (badges, panel) = arena::compose(result, &analysis.catalog, locale, &design, minimized);
-        return View { badges, panel, arena_offer: !design.is_empty() };
+        return arena::compose(result, &analysis.catalog, locale, cards, minimized, outdated);
     }
-    let badges = analysis.offered.as_ref().map(|offered| badge::badges(offered, &design, locale)).unwrap_or_default();
+    let badges = analysis
+        .offered
+        .as_ref()
+        .map(|offered| badge::badges(offered, cards, offered.partial || outdated, locale))
+        .unwrap_or_default();
     let panel = analysis.items.as_ref().map(|items| PanelView {
         bar: locale.t("ui.build_bar").to_owned(),
         minimized,
@@ -109,5 +117,5 @@ pub fn compose(analysis: &Analysis, cards: &[Rect], client: Size, minimized: boo
         }),
         body: (!minimized).then(|| panel::body(items, locale)),
     });
-    View { badges, panel, arena_offer: false }
+    (badges, panel)
 }

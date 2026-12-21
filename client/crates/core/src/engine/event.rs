@@ -8,7 +8,7 @@ use crate::{
     analysis::{Analysis, AnalysisError, Work},
     i18n::Locale,
     source::SourceError,
-    view::View,
+    view::{DesignPoint, View},
 };
 
 /// The League window, as the tracker sees it.
@@ -69,7 +69,8 @@ pub enum Command {
 
 #[derive(Debug)]
 pub enum Event {
-    ArenaPress(crate::view::DesignPoint),
+    /// The primary button went down over the game while cards were on offer.
+    Press(DesignPoint),
     Window(Option<Window>),
     Game(Result<Value, SourceError>),
     /// A grab, with the `CaptureOrder::game` it was ordered in.

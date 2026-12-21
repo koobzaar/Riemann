@@ -2,13 +2,10 @@
 
 use std::sync::Arc;
 
-use riemann_vision::{Blocked, Offer, Panel, Size, stabilize};
+use riemann_vision::{Blocked, Card, Offer, Panel, Size};
 
 use super::{Capture, Engine, INCOMPLETE_GRACE_S, SAMPLE_MAX_AGE_S, Screen, Status, UNREADABLE_RETRY_S};
-use crate::{
-    analysis::{Analysis, BackendFailure},
-    rules::DisplayState,
-};
+use crate::analysis::{Analysis, BackendFailure, WorkCard};
 
 impl Screen {
     /// What a catalog that is gone said of the cards: an id may have moved, and a text it
@@ -16,6 +13,39 @@ impl Screen {
     pub(super) fn forget_titles(&mut self) {
         self.titles.clear();
         self.refused.clear();
+    }
+
+    /// What is known of any other card goes.
+    pub(super) fn keep_only(&mut self, cards: &[u64]) {
+        self.titles.retain(|card, _| cards.contains(card));
+        self.readings.retain(|card, _| cards.contains(card));
+        self.corrections.retain(|card, _| cards.contains(card));
+        self.read.retain(|card, _| cards.contains(card));
+        self.refused.retain(|card, _| cards.contains(card));
+        self.unreadable.retain(|card| cards.contains(card));
+        self.reread.retain(|card| cards.contains(card));
+    }
+
+    pub(super) fn fingerprints(&self) -> Vec<u64> {
+        self.offer.iter().flat_map(|offer| offer.cards.iter().map(Card::fingerprint)).collect()
+    }
+
+    /// What an analysis is to do with a card.
+    pub(super) fn work(&self, card: &Card) -> WorkCard {
+        let fingerprint = card.fingerprint();
+        let title = || Arc::clone(&card.title);
+        let known = if let Some(reading) = self.readings.get(&fingerprint) {
+            WorkCard::Read(reading.clone())
+        } else if let Some((id, name)) = self.titles.get(&fingerprint) {
+            WorkCard::Known(id.clone(), name.clone())
+        } else if let Some(text) = self.refused.get(&fingerprint) {
+            return WorkCard::Refused(text.clone());
+        } else if let Some(text) = self.corrections.get(&fingerprint) {
+            return WorkCard::Corrected(text.clone());
+        } else {
+            return WorkCard::Unread(title());
+        };
+        if self.reread.contains(&fingerprint) { WorkCard::Changed(title(), Box::new(known)) } else { known }
     }
 }
 
@@ -31,7 +61,8 @@ impl Engine {
             }
             Capture::Board { client, board } => return self.board_open(client, board, now),
             Capture::Seen { client, panel } => (client, panel),
-            Capture::Missed if self.holds_through_miss(now) => return,
+            // The screen did not change that fast.
+            Capture::Missed if self.session.screen.seen_at.is_some_and(|at| now - at < SAMPLE_MAX_AGE_S) => return,
             Capture::Missed | Capture::Unusable => return self.clear_screen(),
         };
         self.session.arena.board_closed();
@@ -39,21 +70,16 @@ impl Engine {
         screen.board = false;
         screen.seen_at = Some(now);
         let complete = matches!(panel, Panel::Offer(_));
-        let (offer, blocked) = match panel {
-            // A flickering title keeps its card, so the offer key holds.
-            Panel::Offer(offer) => (Some(stabilize(screen.offer.as_ref(), offer, &screen.unreadable)), None),
-            // Covered or moving cards keep what was read on them.
-            Panel::Partial(cards) => match &screen.offer {
-                Some(old) if screen.client == Some(client) && old.cards.len() == cards.len() => {
-                    let cards = old.cards.iter().zip(cards).map(|(old, new)| new.unwrap_or_else(|| old.clone()));
-                    let offer = Offer { cards: cards.collect() };
-                    (Some(stabilize(Some(old), offer, &screen.unreadable)), None)
-                }
-                _ => (None, Some(Blocked::Incomplete)),
+        let (followed, blocked) = match panel {
+            Panel::Offer(offer) => (self.session.follow(offer.cards.into_iter().map(Some).collect()), None),
+            Panel::Partial(cards) => match self.session.follow(cards) {
+                Some(followed) => (Some(followed), None),
+                None => (None, Some(Blocked::Incomplete)),
             },
             Panel::Blocked(blocked) => (None, Some(blocked)),
             Panel::None => (None, None),
         };
+        let screen = &mut self.session.screen;
         if blocked == Some(Blocked::Incomplete) && screen.client == Some(client) && screen.offer.is_some() {
             let since = *screen.incomplete_since.get_or_insert(now);
             if now - since < INCOMPLETE_GRACE_S {
@@ -61,13 +87,9 @@ impl Engine {
             }
         }
         screen.incomplete_since = None;
-        let closed = offer.is_none() && blocked.is_none();
-        if let Some((augment, _)) = self.session.arena.unnamed().and_then(|card| screen.titles.get(&card)) {
-            self.session.arena.name(augment.clone());
-        }
-        if complete {
-            self.session.arena.standing(now);
-        }
+        let closed = followed.is_none() && blocked.is_none();
+        self.session.follow_press(followed.as_ref().filter(|_| complete).map(|f| &f.offer), now);
+        let screen = &mut self.session.screen;
         if blocked == Some(Blocked::UnsupportedLayout) {
             self.status = Status::Blocked(Blocked::UnsupportedLayout);
             screen.offer = None;
@@ -77,71 +99,49 @@ impl Engine {
             return self.refresh_display(true);
         }
         screen.blocked = blocked;
-        let key = |o: &Offer| o.key();
-        let mut kept: Option<Vec<bool>> = None;
-        if offer.as_ref().map(key) == screen.offer.as_ref().map(key) {
-            // The same cards; an unreadable one may carry a newer image, and an Arena one other
-            // numbers. Those are read again behind the badges shown.
-            let changed: Vec<u64> = screen
-                .offer
-                .iter()
-                .flat_map(|o| &o.cards)
-                .zip(offer.iter().flat_map(|o| &o.cards))
-                .filter(|(old, new)| match (&old.details, &new.details) {
-                    (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
-                    _ => false,
-                })
-                .map(|(_, new)| new.fingerprint())
-                .collect();
-            screen.offer = offer;
-            if !changed.is_empty()
-                && let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut())
-            {
-                req.offer = None;
-                for card in changed {
-                    screen.titles.remove(&card);
-                    if !screen.reread.contains(&card) {
-                        screen.reread.push(card);
-                    }
-                }
+        let before = screen.fingerprints();
+        let (offer, changed) = followed.map_or((None, Vec::new()), |f| (Some(f.offer), f.changed));
+        let last = std::mem::replace(&mut screen.offer, offer);
+        if screen.fingerprints() != before {
+            self.cards_replaced(last, now);
+        }
+        self.read_again(changed, now);
+        if closed {
+            self.picked();
+        }
+        self.visible(client);
+        self.refresh_display(true);
+    }
+
+    /// Other cards are on screen than `last`: an offer opened, closed or had cards rerolled.
+    fn cards_replaced(&mut self, last: Option<Offer>, now: f64) {
+        let session = &mut self.session;
+        session.failures = 0;
+        let cards = session.screen.fingerprints();
+        match last {
+            Some(last) if cards.is_empty() => session.close(last),
+            Some(_) => session.screen.keep_only(&cards),
+            None => session.open(&cards),
+        }
+        if let Some(shown) = &mut session.shown {
+            shown.follow(&cards, now);
+        }
+        session.arena.changed();
+        session.unpick_offered();
+        self.shown_changes += 1;
+        self.invalidate(false);
+    }
+
+    /// Cards that may say something else are read again soon, behind the badges they have. What
+    /// the player typed on a card stands.
+    fn read_again(&mut self, changed: Vec<u64>, now: f64) {
+        let screen = &mut self.session.screen;
+        for card in changed {
+            if !screen.corrections.contains_key(&card) && !screen.reread.contains(&card) {
+                screen.reread.push(card);
                 self.session.retry_at.get_or_insert(now + UNREADABLE_RETRY_S);
             }
-        } else {
-            if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {
-                self.session.arena.changed(req, offer.as_ref());
-                self.session.chosen = req.augments.keys().cloned().collect();
-                kept = Some(match (&screen.offer, &offer) {
-                    (Some(old), Some(new)) if old.cards.len() == new.cards.len() => {
-                        old.cards.iter().zip(&new.cards).map(|(a, b)| a.fingerprint() == b.fingerprint()).collect()
-                    }
-                    _ => Vec::new(),
-                });
-            }
-            let fingerprints: Vec<u64> = offer.iter().flat_map(|o| o.cards.iter().map(|c| c.fingerprint())).collect();
-            screen.titles.retain(|fp, _| fingerprints.contains(fp));
-            screen.corrections.retain(|fp, _| fingerprints.contains(fp));
-            screen.read.retain(|fp, _| fingerprints.contains(fp));
-            screen.refused.retain(|fp, _| fingerprints.contains(fp));
-            screen.unreadable.retain(|fp| fingerprints.contains(fp));
-            screen.reread.clear();
-            screen.unreadable_since = None;
-            screen.offer = offer;
-            if let Some(kept) = kept {
-                self.keep_badges(&kept);
-            } else if let Some(shown) = &mut self.session.shown {
-                shown.offered = None;
-                self.shown_changes += 1;
-            }
-            self.invalidate(false);
         }
-        if closed {
-            self.arena_picked();
-        }
-        if self.session.screen.client != Some(client) {
-            self.session.screen.client = Some(client);
-            self.invalidate(true);
-        }
-        self.refresh_display(true);
     }
 
     /// The scoreboard says nothing of the cards behind it: they stay as they were.
@@ -150,33 +150,29 @@ impl Engine {
         screen.seen_at = Some(now);
         screen.incomplete_since = None;
         if !std::mem::replace(&mut screen.board, true) {
-            self.session.arena.board_opened();
+            self.session.leave_press_to_the_board();
         }
         if let Some(board) = board {
             self.session.arena.board(board);
         }
-        if screen.client != Some(client) {
-            screen.client = Some(client);
-            self.invalidate(true);
-        }
+        self.visible(client);
         self.refresh_display(true);
     }
 
-    /// A failed grab while the Build panel shows: the screen did not change that fast.
-    fn holds_through_miss(&self, now: f64) -> bool {
-        let session = &self.session;
-        session.shown.is_some()
-            && matches!(session.display, DisplayState::Shop | DisplayState::Chip)
-            && session.screen.seen_at.is_some_and(|at| now - at < SAMPLE_MAX_AGE_S)
+    /// The game is on screen, `client` large.
+    fn visible(&mut self, client: Size) {
+        if self.session.screen.client.replace(client) != Some(client) {
+            self.invalidate(false);
+        }
     }
 
-    /// Nothing usable on screen. The offer stays: back on the same cards, their titles and
-    /// corrections still hold.
+    /// Nothing usable on screen, so nothing is drawn. The offer and what was shown stay: back on
+    /// the same cards, the overlay is there with the first frame and a new ranking follows.
     pub(super) fn clear_screen(&mut self) {
         let screen = &mut self.session.screen;
         screen.incomplete_since = None;
         if screen.client.take().is_some() {
-            self.invalidate(true);
+            self.invalidate(false);
         }
     }
 
@@ -221,8 +217,7 @@ impl Engine {
             _ => {}
         }
         if !screen.unreadable.is_empty() {
-            let due = now + UNREADABLE_RETRY_S;
-            session.retry_at = Some(session.retry_at.map_or(due, |at| at.min(due)));
+            self.retry_unreadable(now);
         }
     }
 
@@ -233,10 +228,8 @@ impl Engine {
             return;
         }
         let text = text.trim().to_owned();
-        if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {
-            req.offer = None;
-        }
         screen.titles.remove(&card);
+        screen.readings.remove(&card);
         screen.refused.remove(&card);
         if text.is_empty() {
             screen.corrections.remove(&card);

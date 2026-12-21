@@ -118,9 +118,9 @@ test("a minimized panel draws only its bar", () => {
 });
 
 test("card hover reveals evidence while the default focus keeps only the item and margin", () => {
-  const { badges } = fixture<View>("mayhem_offer");
+  const { cards, badges } = fixture<View>("mayhem_offer");
   const best = badges.find(b => b.first)!;
-  const props = { badges, strings: {}, stage: { width: 1920, height: 1080 }, panel: null };
+  const props = { cards, badges, strings: {}, stage: { width: 1920, height: 1080 }, panel: null };
   const idle = render(Offers, { props: { ...props, cursor: null } }).body;
   assert.ok(idle.includes(best.evidence.item![0]) && idle.includes(best.evidence.margin!));
   assert.ok(!idle.includes(best.evidence.interval!));
@@ -136,6 +136,16 @@ test("card hover reveals evidence while the default focus keeps only the item an
     }
     assert.equal(count(hovered, /<button/), 0);
   }
+});
+
+test("the side card stays off a card that has no badge yet", () => {
+  const { cards, badges } = fixture<View>("mayhem_offer");
+  const outer = cards[0]!;
+  const others = badges.filter((badge) => badge.card.left !== outer.left);
+  assert.equal(others.length, 2);
+  const props = { cards, badges: others, strings: {}, stage: { width: 1920, height: 1080 }, panel: null, cursor: null };
+  const html = render(Offers, { props }).body;
+  assert.match(html, new RegExp(`<aside[^>]*right: ${1920 - outer.left + 20}px`));
 });
 
 test("the recorded route keeps the starter separate and compares defense after penetration", () => {

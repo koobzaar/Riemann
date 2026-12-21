@@ -82,6 +82,7 @@ impl Engine {
             return;
         }
         self.session.chosen = chosen;
+        self.session.learned.clear();
         self.bind_first_legendary();
         self.invalidate(true);
     }

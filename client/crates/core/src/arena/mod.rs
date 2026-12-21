@@ -4,6 +4,7 @@
 pub mod board;
 pub mod hud;
 mod live;
+mod names;
 #[cfg(test)]
 mod tests;
 mod tracking;
@@ -13,8 +14,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub(crate) use live::parse;
+pub(crate) use names::without_heading;
+pub(crate) use tracking::Tracker;
 pub use tracking::{Input, ResultData};
-pub(crate) use tracking::{Press, Tracker};
 
 /// The slots the scoreboard draws for each player.
 pub const MAX_AUGMENTS: usize = 6;
@@ -91,6 +93,7 @@ pub struct Request {
     pub team_health: BTreeMap<String, u32>,
     pub augments: BTreeMap<String, u8>,
     pub history: History,
+    /// The cards on screen as read; only the analysis fills it in.
     pub offer: Option<Vec<Card>>,
     pub rerolls: Option<u32>,
     pub locale: &'static str,
@@ -224,4 +227,11 @@ pub struct Decision {
     pub champion: Option<ChampionStats>,
     pub run: Run,
     pub threat: Threat,
+}
+
+impl Decision {
+    /// Whether the offered card at `index` came to nothing.
+    pub(crate) fn unread(&self, index: usize) -> bool {
+        self.kind == Some(Kind::Unreadable) || self.unreadable.contains(&index)
+    }
 }

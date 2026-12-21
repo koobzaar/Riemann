@@ -25,7 +25,7 @@
   const stage = $derived({ width: DESIGN_WIDTH, height: innerHeight / scale });
   const saved = $derived(clampBar(bar ?? info?.bar ?? DEFAULT_BAR, stage.height, body));
   const at = $derived(dragging || !view?.panel ? saved :
-    besideOffer(saved, view.badges.map(b => b.card), view.panel.minimized));
+    besideOffer(saved, view.cards, view.panel.minimized));
   const panelRect = $derived({
     left: at.x,
     top: at.y,
@@ -115,7 +115,7 @@
 <div class="stage" style:transform="scale({scale})" style:height="{stage.height}px">
   <div bind:this={panelElement}>
     {#if view?.badges.length}
-      <Offers badges={view.badges} {cursor} {stage} {strings} panel={view.panel?.body ? panelRect : null} />
+      <Offers cards={view.cards} badges={view.badges} {cursor} {stage} {strings} panel={view.panel?.body ? panelRect : null} />
     {/if}
     {#if view?.panel}
       <Panel {strings} panel={view.panel} {at} {scale} onmove={move} ondrop={drop} bind:body />

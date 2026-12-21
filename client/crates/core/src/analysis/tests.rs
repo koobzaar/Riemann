@@ -55,6 +55,7 @@ fn reading(backend: Arc<impl Backend + 'static>, text: &str) -> Analyzer {
         reader: Arc::new(Reader { text: text.to_owned(), ..Reader::default() }),
         catalog: Arc::new(Catalog::default()),
         last_items: Arc::default(),
+        last_decision: Arc::default(),
         revision: Arc::new(AtomicU64::new(7)),
     }
 }
@@ -198,6 +199,22 @@ fn a_title_read_exactly_in_the_game_language_needs_no_backend() {
     let offered = reading(Arc::clone(&backend), "BIG  BRAIN").run(&w).expect("recorded").offered.expect("an offer");
     assert_eq!(offered.titles[0], Some(("big_brain".to_owned(), "Big Brain".to_owned())), "the catalog's name");
     assert_eq!(backend.resolve_calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_card_that_may_have_changed_is_read_again_and_keeps_its_title_when_that_comes_to_nothing() {
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    let WorkCard::Unread(image) = unread() else { unreachable!("a card to read") };
+    let (adapt, goliath) = (known("adapt", "ADAPte-se"), known("goliath", "Golias"));
+    for (before, text) in [(goliath, "ADAPte-se"), (adapt.clone(), "ADAP"), (adapt, "")] {
+        let changed = WorkCard::Changed(Arc::clone(&image), Box::new(before));
+        let others = [known("apex_inventor", "Inventor Apex"), known("big_brain", "Inteligência Essencial")];
+        w.offer = Some(WorkOffer { cards: [changed].into_iter().chain(others).collect() });
+        let analysis = reading(Arc::new(Recorded::default()), text).run(&w).expect("recorded responses");
+        let titles = analysis.offered.expect("an augment offer").titles;
+        assert_eq!(titles[0].as_ref().map(|title| title.0.as_str()), Some("adapt"), "read as {text:?}");
+    }
 }
 
 #[test]

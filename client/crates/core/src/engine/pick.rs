@@ -1,0 +1,117 @@
+//! What the player picks: the card pressed last, once the panel closes.
+
+use riemann_vision::Offer;
+
+use super::{Engine, MAX_CHOSEN, Session};
+use crate::{
+    arena::{Action, Choice},
+    view::{DesignPoint, DesignRect},
+};
+
+/// A press on a card that leaves every card in place this long picked nothing.
+const PICK_S: f64 = 2.0;
+
+/// The player's last press on an offered card.
+#[derive(Debug)]
+pub(super) struct Press {
+    index: usize,
+    /// The card's identity on screen.
+    card: u64,
+    /// What it is, as soon as that is known.
+    meaning: Option<Meaning>,
+    at: f64,
+}
+
+#[derive(Debug)]
+pub(super) enum Meaning {
+    /// As the Arena recommendation shown tells it.
+    Ranked(Box<Choice>),
+    /// The augment its title resolved to.
+    Titled(String),
+}
+
+impl Session {
+    fn meaning(&self, index: usize, card: u64) -> Option<Meaning> {
+        self.shown
+            .as_ref()
+            .filter(|shown| shown.ranks(index, card))
+            .and_then(|shown| shown.analysis.arena.as_ref())
+            .and_then(|result| result.decision.ranked.iter().find(|choice| choice.index == Some(index)))
+            .map(|choice| Meaning::Ranked(Box::new(choice.clone())))
+            .or_else(|| self.screen.titles.get(&card).map(|(augment, _)| Meaning::Titled(augment.clone())))
+    }
+
+    /// A new frame; `complete` has the offer when every card in it is readable. Then a press this
+    /// old, or on a card since replaced, picked nothing. Before that the panel may be closing: a
+    /// light sweeps over the card picked and makes it look like another.
+    pub(super) fn follow_press(&mut self, complete: Option<&Offer>, now: f64) {
+        if let Some(offer) = complete {
+            let there = |press: &Press| offer.cards.get(press.index).is_some_and(|c| c.fingerprint() == press.card);
+            self.press.take_if(|press| now - press.at > PICK_S || !there(press));
+        }
+        let unknown = self.press.as_ref().filter(|press| press.meaning.is_none());
+        let meaning = unknown.and_then(|press| self.meaning(press.index, press.card));
+        if let Some(press) = self.press.as_mut().filter(|_| meaning.is_some()) {
+            press.meaning = meaning;
+        }
+    }
+
+    /// The scoreboard covers the cards, and shows an augment pressed just before.
+    pub(super) fn leave_press_to_the_board(&mut self) {
+        self.press.take_if(|press| match &press.meaning {
+            Some(Meaning::Ranked(choice)) => matches!(choice.action, Action::New | Action::Upgrade),
+            Some(Meaning::Titled(_)) | None => true,
+        });
+    }
+
+    /// An augment on offer again was not picked: the scoreboard or the options hid the cards
+    /// right after a press the game did not take.
+    pub(super) fn unpick_offered(&mut self) -> bool {
+        let Self { screen, learned, chosen, .. } = self;
+        let cards = screen.offer.iter().flat_map(|offer| &offer.cards);
+        let offered: Vec<&String> =
+            cards.filter_map(|card| screen.titles.get(&card.fingerprint())).map(|(augment, _)| augment).collect();
+        let before = learned.len();
+        chosen.retain(|augment| !learned.contains(augment) || !offered.contains(&augment));
+        learned.retain(|augment| !offered.contains(&augment));
+        learned.len() != before
+    }
+}
+
+impl Engine {
+    pub(super) fn on_press(&mut self, point: DesignPoint, now: f64) {
+        if !self.focused() || self.session.screen.board {
+            return;
+        }
+        let screen = &self.session.screen;
+        let (Some(offer), Some(client)) = (&screen.offer, screen.client) else {
+            return;
+        };
+        let Some(index) = offer.cards.iter().position(|c| DesignRect::of(c.bounds, client).contains(point)) else {
+            return;
+        };
+        let card = offer.cards[index].fingerprint();
+        let meaning = self.session.meaning(index, card);
+        self.session.press = Some(Press { index, card, meaning, at: now });
+    }
+
+    /// The panel closed: the card pressed last was picked. A reroll or a hover is not a pick.
+    pub(super) fn picked(&mut self) {
+        let Some(meaning) = self.session.press.take().and_then(|press| press.meaning) else {
+            return;
+        };
+        if self.session.game.as_ref().is_some_and(|game| game.arena.is_some()) {
+            return self.arena_picked(meaning);
+        }
+        let Meaning::Titled(augment) = meaning else {
+            return;
+        };
+        let session = &mut self.session;
+        if session.chosen.len() < MAX_CHOSEN && !session.chosen.contains(&augment) {
+            session.chosen.push(augment.clone());
+            session.learned.push(augment);
+            self.bind_first_legendary();
+            self.invalidate(false);
+        }
+    }
+}

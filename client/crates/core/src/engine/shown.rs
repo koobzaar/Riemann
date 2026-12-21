@@ -1,0 +1,115 @@
+//! What the overlay shows, against the cards on screen now.
+
+use riemann_vision::{Card, Followed, Offer, stabilize};
+
+use super::{Engine, INCOMPLETE_GRACE_S, Session};
+use crate::analysis::{Analysis, Standing};
+
+/// An analysis and the cards it ranked, by fingerprint: its badges are drawn on those alone, so
+/// a reroll takes one badge away and leaves the others as they are.
+#[derive(Debug, Clone)]
+pub(super) struct Shown {
+    pub analysis: Box<Analysis>,
+    cards: Vec<u64>,
+    /// Since when it is behind the screen: a card it ranked was replaced, or the last reading
+    /// came out worse.
+    behind_since: Option<f64>,
+}
+
+impl Shown {
+    pub fn new(analysis: Box<Analysis>, cards: Vec<u64>) -> Self {
+        Self { analysis, cards, behind_since: None }
+    }
+
+    /// Whether the card on screen at `index` is the one ranked there.
+    pub fn ranks(&self, index: usize, card: u64) -> bool {
+        self.cards.get(index) == Some(&card)
+    }
+
+    /// The cards on screen changed. Once none of them is ranked there is nothing to outdate.
+    pub fn follow(&mut self, cards: &[u64], now: f64) {
+        let ranked = |index: usize| self.analysis.standing(index) > Standing::Unread;
+        let kept = cards.iter().enumerate().any(|(index, card)| self.ranks(index, *card) && ranked(index));
+        if !kept {
+            self.behind_since = None;
+        } else if self.cards != cards {
+            self.behind_since.get_or_insert(now);
+        }
+    }
+
+    /// It has been behind for so long that its places no longer count.
+    pub fn outdated(&self, now: f64) -> bool {
+        self.behind_since.is_some_and(|at| now - at >= INCOMPLETE_GRACE_S)
+    }
+
+    /// Whether `next` says less of a card still on screen.
+    fn loses_to(&self, next: &Analysis, cards: &[u64]) -> bool {
+        cards
+            .iter()
+            .enumerate()
+            .any(|(index, card)| self.ranks(index, *card) && next.standing(index) < self.analysis.standing(index))
+    }
+}
+
+/// The offer that left the screen last, and what was shown of it. The scoreboard, the options and
+/// the panel's own button only hide the cards: back again, they have their badges at once.
+#[derive(Debug)]
+pub(super) struct Closed {
+    offer: Offer,
+    shown: Shown,
+}
+
+impl Session {
+    /// The offer on screen, in a frame that shows these cards: the one up, else the one that
+    /// closed last when every card is the same again, else a new one.
+    pub(super) fn follow(&self, seen: Vec<Option<Card>>) -> Option<Followed> {
+        let screen = &self.screen;
+        let waiting = |card: u64| screen.unreadable.contains(&card) || screen.reread.contains(&card);
+        let closed = self.closed.as_ref().filter(|_| screen.offer.is_none() && seen.iter().all(Option::is_some));
+        closed
+            .and_then(|closed| {
+                stabilize(Some(&closed.offer), seen.clone(), waiting).filter(|f| f.offer.key() == closed.offer.key())
+            })
+            .or_else(|| stabilize(screen.offer.as_ref(), seen, waiting))
+    }
+
+    /// The offer left the screen. What is known of its cards waits for it to come back; the
+    /// Build panel stays up without their badges.
+    pub(super) fn close(&mut self, offer: Offer) {
+        self.closed = self.shown.clone().map(|shown| Closed { offer: offer.hidden(), shown });
+        if let Some(shown) = &mut self.shown {
+            shown.cards.clear();
+        }
+    }
+
+    /// An offer opened. The one that closed last goes on from where it was. Any other starts from
+    /// nothing: a card with the same title in the same place may have other numbers.
+    pub(super) fn open(&mut self, cards: &[u64]) {
+        let Some(closed) = self.closed.take().filter(|closed| closed.offer.key().fingerprints == cards) else {
+            return self.screen.keep_only(&[]);
+        };
+        let mut back = closed.shown;
+        // The Build panel may have moved on in the meantime.
+        if let Some(items) = self.shown.take().and_then(|shown| shown.analysis.items) {
+            back.analysis.items = Some(items);
+        }
+        self.shown = Some(back);
+    }
+}
+
+impl Engine {
+    /// Shows a new analysis, unless it knows less of the cards on screen (a new card read
+    /// mid-animation, a backend that failed once): that waits a moment for a better one.
+    pub(super) fn replace_shown(&mut self, analysis: Box<Analysis>, now: f64) {
+        let cards = self.session.screen.fingerprints();
+        if let Some(shown) = &mut self.session.shown
+            && shown.loses_to(&analysis, &cards)
+        {
+            shown.behind_since.get_or_insert(now);
+            if !shown.outdated(now) {
+                return;
+            }
+        }
+        self.show(Some(analysis));
+    }
+}

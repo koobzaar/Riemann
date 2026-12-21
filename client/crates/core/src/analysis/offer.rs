@@ -1,7 +1,10 @@
 //! The cards on screen: their titles (known, corrected or read) resolved to catalog entries,
 //! then ranked by `/v1/recommend/augments`.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use super::{AnalysisError, Current, Work, WorkCard, WorkOffer, rows::RowMaker, same_snapshot};
 use crate::{
@@ -178,7 +181,15 @@ impl Resolver<'_> {
             WorkCard::Refused(text) => {
                 return Resolved { text: Some(text.clone()), outcome: Ok(Outcome::Failed(BackendFailure::Broken)) };
             }
+            WorkCard::Changed(title, before) => {
+                let read = self.resolve(&WorkCard::Unread(Arc::clone(title)));
+                return match read.outcome {
+                    Ok(Outcome::Title(Some(_))) | Err(_) => read,
+                    Ok(Outcome::Title(None) | Outcome::Failed(_)) => self.resolve(before),
+                };
+            }
             WorkCard::Corrected(text) => (text.clone(), true),
+            WorkCard::Read(card) => (card.title.clone(), false),
             // An unreadable card is read again from a later frame; the controls window says
             // why the reader fails.
             WorkCard::Unread(title) => match self.reader.read(&riemann_vision::ocr_input(title)) {

@@ -5,7 +5,7 @@
 
 use riemann_sources::windows_ocr::{OcrError, OcrInitError, WindowsOcr};
 use riemann_testdata::recorded_frame;
-use riemann_vision::{Frame, Layout, MAYHEM, Panel, Size, inspect, ocr_input};
+use riemann_vision::{ARENA, Frame, Layout, MAYHEM, Panel, Size, inspect, ocr_input};
 
 fn titles(ocr: &WindowsOcr, name: &str) -> Vec<String> {
     let image = recorded_frame(&format!("mayhem_{name}.png"));
@@ -21,7 +21,7 @@ fn arena_reads_the_recorded_anvil_and_numeric_description() {
     let image = recorded_frame("arena_prismatic_anvil.png");
     let frame =
         Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, Size::new(1920, 1080), (0, 0)).expect("frame");
-    let Panel::Offer(offer) = inspect(&frame, riemann_vision::ARENA) else { panic!("no item offer") };
+    let Panel::Offer(offer) = inspect(&frame, ARENA) else { panic!("no item offer") };
     let read: Vec<_> = offer.cards.iter().map(|c| ocr.read(&ocr_input(&c.title)).expect("title")).collect();
     assert_eq!(read, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
     let body = &offer.cards[1].details.as_ref().expect("details").description;
@@ -59,9 +59,51 @@ fn reads_every_settled_recorded_title_exactly() {
         ("13-45", ["Axioma Arcano", "Inventor Apex", "Pão com Queijo"]),
         ("silver", ["Aprimorar Dança da Morte", "Aprimorar Coletora", "Mente Materializada"]),
         ("entrance_settled", ["Laceração Dourada", "Bola de Neve Sagrada", "Coragem do Colosso"]),
+        ("two_lines", ["Caçada Noturna", "Arma do Destino", "Aprimorar Ápice da Tempestade"]),
     ];
     for (name, want) in expected {
         assert_eq!(titles(&ocr, name), want, "{name}");
+    }
+}
+
+#[test]
+fn a_title_over_two_lines_is_read_whole_at_both_sizes() {
+    let ocr = WindowsOcr::new("pt-BR").expect("pt-BR OCR language pack installed");
+    let expected = [
+        ("mayhem_two_lines", (328, 256), MAYHEM, 2, "Aprimorar Ápice da Tempestade"),
+        ("arena_gold", (592, 240), ARENA, 1, "Fragmento de Velocidade de Ataque"),
+        ("arena_silver", (592, 240), ARENA, 1, "Fragmento de Aceleração de Habilidade"),
+    ];
+    for (name, (x, y), profiles, card, want) in expected {
+        let full = recorded_frame(&format!("{name}.png"));
+        let small = full.three_quarters();
+        for (image, client, origin) in
+            [(&full, Size::new(2560, 1440), (x, y)), (&small, Size::new(1920, 1080), (x / 4 * 3, y / 4 * 3))]
+        {
+            let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("frame");
+            let Panel::Offer(offer) = inspect(&frame, profiles) else { panic!("{name}: no offer") };
+            let read = ocr.read(&ocr_input(&offer.cards[card].title)).expect("read");
+            // An accent lost at the smaller size still resolves.
+            assert_eq!(read.replace('Á', "A"), want.replace('Á', "A"), "{client:?}");
+        }
+    }
+}
+
+/// Arena writes a heading over some names; the reader sees the pale ones.
+#[test]
+fn the_name_under_a_heading_is_read_with_it_or_alone() {
+    let ocr = WindowsOcr::new("pt-BR").expect("pt-BR OCR language pack installed");
+    let full = recorded_frame("arena_headings.png");
+    let small = full.three_quarters();
+    for (image, client, origin) in
+        [(&full, Size::new(2560, 1440), (592, 240)), (&small, Size::new(1920, 1080), (444, 180))]
+    {
+        let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("frame");
+        let Panel::Offer(offer) = inspect(&frame, ARENA) else { panic!("no offer") };
+        // An accent lost at the smaller size still resolves.
+        let read = |card: &riemann_vision::Card| ocr.read(&ocr_input(&card.title)).expect("read").replace('í', "i");
+        let read: Vec<_> = offer.cards.iter().map(read).collect();
+        assert_eq!(read, ["Vinculo Espiritual", "Agouro", "Grande Azar: Pacto Nefasto"], "{client:?}");
     }
 }
 

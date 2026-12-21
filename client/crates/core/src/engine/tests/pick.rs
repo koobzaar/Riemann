@@ -1,0 +1,148 @@
+//! Mayhem picks, learned from the card pressed as the panel closes.
+use super::*;
+use crate::view::DesignPoint;
+
+fn press(h: &mut Harness, position: usize) {
+    let offer = h.engine.session.screen.offer.as_ref().expect("an offer");
+    let card = DesignRect::of(offer.cards[position].bounds, QHD);
+    h.send(Event::Press(DesignPoint { x: (card.left + card.right) / 2.0, y: (card.top + card.bottom) / 2.0 }));
+}
+
+fn closes(h: &mut Harness) -> Vec<Effect> {
+    h.now += 0.5;
+    h.grab(shows(Panel::None))
+}
+
+fn chosen(h: &Harness) -> &[String] {
+    &h.engine.session.chosen
+}
+
+#[test]
+fn the_card_pressed_as_the_panel_closes_joins_the_picks() {
+    let mut h = ranked();
+    press(&mut h, 1);
+    assert!(chosen(&h).is_empty(), "the panel is still up");
+    let effects = closes(&mut h);
+    assert_eq!(controls(&effects).expect("updated").chosen, [TITLES[1]]);
+    assert_eq!(work(&effects).expect("ranked with it").chosen, ["apex_inventor"]);
+}
+
+#[test]
+fn a_press_that_leaves_the_cards_up_or_misses_them_picks_nothing() {
+    let mut h = ranked();
+    press(&mut h, 1);
+    h.now += 2.1;
+    h.grab(seen("05-29"));
+    closes(&mut h);
+    assert!(chosen(&h).is_empty(), "the cards stayed after it");
+
+    let mut h = ranked();
+    h.send(Event::Press(DesignPoint { x: 960.0, y: 800.0 }));
+    closes(&mut h);
+    assert!(chosen(&h).is_empty(), "a reroll button");
+}
+
+/// The game sweeps a light over the card picked while the others fade.
+#[test]
+fn the_closing_animation_does_not_pass_for_a_reroll() {
+    let mut h = ranked();
+    let (Panel::Offer(mut offer), Panel::Offer(other)) = (panel("05-29"), panel("08-48")) else { panic!("two offers") };
+    press(&mut h, 1);
+    h.grab(shows(Panel::Partial(vec![None, Some(other.cards[1].clone()), None])));
+    closes(&mut h);
+    assert_eq!(chosen(&h), ["apex_inventor"]);
+
+    let mut h = ranked();
+    press(&mut h, 1);
+    offer.cards[1] = other.cards[1].clone();
+    h.grab(shows(Panel::Offer(offer)));
+    closes(&mut h);
+    assert!(chosen(&h).is_empty(), "rerolled: every card is readable again");
+}
+
+#[test]
+fn an_augment_on_offer_again_was_not_picked() {
+    let mut h = ranked();
+    press(&mut h, 1);
+    let effects = closes(&mut h);
+    h.settle(effects);
+    assert_eq!(chosen(&h), ["apex_inventor"], "the scoreboard hid the cards right after a press the game did not take");
+    let effects = h.grab(seen("05-29"));
+    assert!(work(&effects).expect("ranked without it").chosen.is_empty());
+    assert_eq!(rendered(&effects).expect("redrawn").badges.len(), 3);
+    h.settle(effects);
+
+    // Another card was rerolled meanwhile, so the offer is a new one until its titles are read.
+    press(&mut h, 1);
+    let effects = closes(&mut h);
+    h.settle(effects);
+    let (Panel::Offer(mut offer), Panel::Offer(other)) = (panel("05-29"), panel("08-48")) else { panic!("two offers") };
+    offer.cards[2] = other.cards[2].clone();
+    let asked = h.grab(shows(Panel::Offer(offer)));
+    h.complete(&asked);
+    assert_eq!(chosen(&h), ["apex_inventor"]);
+    let card = h.card(1);
+    let asked = h.send(Event::Command(Command::Correct { card, text: TITLES[1].into() }));
+    let effects = h.complete(&asked);
+    assert!(work(&effects).expect("ranked without it").chosen.is_empty());
+}
+
+#[test]
+fn picks_the_player_typed_stand() {
+    let mut h = ranked();
+    press(&mut h, 1);
+    let effects = closes(&mut h);
+    h.settle(effects);
+    let typed = h.send(Event::Command(Command::Chosen(vec![TITLES[1].into()])));
+    h.settle(typed);
+    h.grab(seen("05-29"));
+    assert_eq!(chosen(&h), ["apex_inventor"]);
+}
+
+#[test]
+fn a_match_takes_four_picks_and_none_twice() {
+    for (typed, held) in [
+        (vec!["Goliath", TITLES[1]], ["goliath", "apex_inventor"].as_slice()),
+        (vec!["Goliath", "Dual Wield", "Donation"], &["goliath", "dual_wield", "donation", "apex_inventor"]),
+        (vec!["Goliath", "Dual Wield", "Donation", "Firefox"], &["goliath", "dual_wield", "donation", "firefox"]),
+    ] {
+        let mut h = ranked();
+        let effects = h.send(Event::Command(Command::Chosen(typed.into_iter().map(str::to_owned).collect())));
+        h.settle(effects);
+        press(&mut h, 1);
+        closes(&mut h);
+        assert_eq!(chosen(&h), held);
+    }
+}
+
+#[test]
+fn a_picked_weapon_of_destiny_binds_to_the_legendary_held() {
+    let mut h = ranked();
+    let asked = h.send(reading(&[HEXTECH_GUNBLADE]));
+    h.settle(asked);
+    let card = h.card(1);
+    h.engine.session.screen.titles.insert(card, ("weapon_of_destiny".into(), "Arma do Destino".into()));
+    press(&mut h, 1);
+    let effects = closes(&mut h);
+    let work = work(&effects).expect("ranked with it");
+    assert_eq!(work.binding, Some(locked("hextech_gunblade".into())));
+}
+
+/// The Build panel and the side cards are laid out around them.
+#[test]
+fn every_card_on_offer_is_in_the_view_with_a_badge_or_without() {
+    let mut h = Harness::in_match();
+    let effects = h.grab(seen("05-29"));
+    let Panel::Offer(offer) = panel("05-29") else { panic!("an offer") };
+    let cards: Vec<_> = offer.cards.iter().map(|card| DesignRect::of(card.bounds, QHD)).collect();
+    let view = rendered(&effects).expect("told at once");
+    assert!(view.badges.is_empty() && view.cards == cards);
+
+    let mut h = ranked();
+    let Panel::Offer(other) = panel("08-48") else { panic!("an offer") };
+    let mut rerolled = offer.clone();
+    rerolled.cards[2] = other.cards[2].clone();
+    let effects = h.grab(shows(Panel::Offer(rerolled)));
+    let view = rendered(&effects).expect("redrawn");
+    assert!(view.badges.len() == 2 && view.cards == cards);
+}

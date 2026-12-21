@@ -21,22 +21,6 @@ pub struct ResultData {
     pub(crate) knowledge: Knowledge,
 }
 
-/// A press on a card that leaves every card in place this long picked nothing.
-const PICK_S: f64 = 2.0;
-
-/// The player's last press on an offered card.
-#[derive(Debug)]
-pub(crate) struct Press {
-    pub index: usize,
-    /// The card's identity on screen.
-    pub card: u64,
-    /// What the recommendation shown said of it, if one was there.
-    pub choice: Option<Choice>,
-    /// Else the augment its title resolved to since.
-    pub named: Option<String>,
-    pub at: f64,
-}
-
 #[derive(Default, Debug)]
 pub(crate) struct Tracker {
     hud: Option<Arc<Hud>>,
@@ -53,7 +37,6 @@ pub(crate) struct Tracker {
     last_stat: Option<f64>,
     stat_paid: bool,
     last_live: Option<(u32, Phase)>,
-    press: Option<Press>,
     anvil_cost: Option<u32>,
 }
 
@@ -98,7 +81,6 @@ impl Tracker {
         current.history = history;
         current.locale = prev.locale;
         current.augments.clone_from(&prev.augments);
-        current.offer.clone_from(&prev.offer);
         for (team, hp) in &prev.team_health {
             if *hp == 0 || !current.team_health.contains_key(team) {
                 current.team_health.insert(team.clone(), *hp);
@@ -146,11 +128,6 @@ impl Tracker {
         }
     }
 
-    /// The scoreboard covers the cards: an augment pressed just before shows on it.
-    pub fn board_opened(&mut self) {
-        self.press.take_if(|p| p.choice.as_ref().is_none_or(|c| matches!(c.action, Action::New | Action::Upgrade)));
-    }
-
     /// Opened again, even with the same content, it is read again.
     pub fn board_closed(&mut self) {
         if !self.board_dirty && !self.board_due {
@@ -185,6 +162,7 @@ impl Tracker {
         self.board_dirty = false;
         self.anvil_cost = Some(result.decision.run.anvil_cost);
         current.clone_from(&result.request);
+        current.offer = None;
         if result.decision.kind == Some(Kind::Stat) && !self.stat_paid {
             self.last_stat = Some(clock);
             self.payment(current, clock);
@@ -192,51 +170,14 @@ impl Tracker {
         current.history.purchased_anvils != result.request.history.purchased_anvils
     }
 
-    pub fn pressed(&mut self, press: Press) {
-        self.press = Some(press);
-    }
-
-    /// The card pressed, when its recommendation was not there yet.
-    pub fn unnamed(&self) -> Option<u64> {
-        self.press.as_ref().filter(|p| p.choice.is_none() && p.named.is_none()).map(|p| p.card)
-    }
-
-    pub fn name(&mut self, augment: String) {
-        if let Some(press) = &mut self.press {
-            press.named = Some(augment);
-        }
-    }
-
-    /// The offer changed. A press on a card that was replaced picked nothing.
-    pub fn changed(&mut self, req: &mut Request, offer: Option<&Offer>) {
-        req.offer = None;
+    /// Other cards are on screen, or none.
+    pub fn changed(&mut self) {
         self.stat_paid = false;
-        if let Some(offer) = offer {
-            self.press.take_if(|p| offer.cards.get(p.index).is_none_or(|card| card.fingerprint() != p.card));
-        }
     }
 
-    /// Every card is still up and readable: a press this old picked nothing.
-    pub fn standing(&mut self, now: f64) {
-        self.press.take_if(|p| now - p.at > PICK_S);
-    }
-
-    /// The panel closed: the card pressed last was picked. A reroll or hover is not a pick.
-    pub fn picked(&mut self, req: &mut Request, levels: impl Fn(&str) -> Option<u8>) -> bool {
-        let Some(press) = self.press.take() else {
-            return false;
-        };
-        // A scoreboard read before this pick does not have it.
-        self.board = None;
-        self.board_dirty = false;
-        self.board_due = false;
-        let Some(choice) = press.choice else {
-            let Some((id, most)) = press.named.and_then(|id| levels(&id).map(|most| (id, most))) else {
-                return false;
-            };
-            let level = req.augments.get(&id).map_or(1, |held| (held + 1).min(most));
-            return hold(req, id, level);
-        };
+    /// A card was picked, as the recommendation shown told it.
+    pub fn picked(&mut self, req: &mut Request, choice: Choice) -> bool {
+        self.forget_board();
         match choice.action {
             Action::New | Action::Upgrade => return choice.level.is_some_and(|level| hold(req, choice.id, level)),
             Action::Shard => {
@@ -253,6 +194,20 @@ impl Tracker {
             Action::Item | Action::Buy | Action::Swap => return false,
         }
         true
+    }
+
+    /// An augment of at most `most` levels was picked before a recommendation told its level.
+    pub fn picked_unranked(&mut self, req: &mut Request, id: String, most: u8) -> bool {
+        self.forget_board();
+        let level = req.augments.get(&id).map_or(1, |held| (held + 1).min(most));
+        hold(req, id, level)
+    }
+
+    /// A scoreboard read before a pick does not have it.
+    fn forget_board(&mut self) {
+        self.board = None;
+        self.board_dirty = false;
+        self.board_due = false;
     }
 }
 

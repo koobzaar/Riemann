@@ -49,11 +49,11 @@ pub struct BadgeView {
     pub why: Vec<WhyLine>,
 }
 
-pub(super) fn badges(offered: &Offered, cards: &[DesignRect], locale: Locale) -> Vec<BadgeView> {
+pub(super) fn badges(offered: &Offered, cards: &[Option<DesignRect>], neutral: bool, locale: Locale) -> Vec<BadgeView> {
     offered
         .badges
         .iter()
-        .filter_map(|badge| Some(augment_badge(badge, *cards.get(badge.position)?, offered.partial, locale)))
+        .filter_map(|badge| Some(augment_badge(badge, (*cards.get(badge.position)?)?, neutral, locale)))
         .collect()
 }
 

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::{
-    analysis::{AnalysisError, Analyzer, BackendFailure, Catalog},
+    analysis::{AnalysisError, Analyzer, BackendFailure, Catalog, WorkCard},
     api::{BuildFilter, GameMode, ItemPool, ItemsResponse},
     source::SourceError,
     testing::{Reader, Recorded, Rewritten, fixture},
@@ -30,6 +30,7 @@ const HEXTECH_GUNBLADE: u32 = 3146;
 const SHADOWFLAME: u32 = 4645;
 
 mod arena;
+mod pick;
 
 fn panel(name: &str) -> Panel {
     let image = recorded_frame(&format!("mayhem_{name}.png"));
@@ -96,6 +97,7 @@ impl Harness {
             reader: Arc::clone(&reader) as Arc<dyn crate::source::TitleReader>,
             catalog: Arc::new(Catalog::default()),
             last_items: Arc::default(),
+            last_decision: Arc::default(),
             revision: Arc::new(AtomicU64::new(0)),
         };
         let mut harness = Self {
@@ -209,10 +211,7 @@ fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
     let asked = h.grab(seen("05-29"));
     let effects = h.complete(&asked);
     if en() {
-        let retry = {
-            h.after(0.4);
-            h.after(0.1)
-        };
+        let retry = h.after(UNREADABLE_RETRY_S);
         h.complete(&retry);
         let first = h.correct(["ADAPt", "Apex Inventor", "Big Brain"]);
         let effects = h.settle(first);
@@ -222,8 +221,8 @@ fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
     assert_eq!(h.reader.reads(), 3);
     assert_eq!(names(&effects), [None, None, None]);
 
-    assert!(work(&h.after(0.4)).is_none(), "the retry waits for a newer frame");
-    let retry = h.after(0.1);
+    assert!(work(&h.after(UNREADABLE_RETRY_S / 2.0)).is_none(), "the retry waits for a newer frame");
+    let retry = h.after(UNREADABLE_RETRY_S / 2.0);
     h.complete(&retry);
     assert_eq!(h.reader.reads(), 6, "every unreadable card is read again");
 
@@ -267,22 +266,123 @@ fn corrections_belong_to_the_card_they_were_typed_for() {
 }
 
 #[test]
-fn a_covered_title_keeps_the_badges_for_a_moment() {
+fn a_title_that_never_resolves_is_read_less_and_less_often() {
     let mut h = Harness::in_match();
+    let frame = seen("05-29");
+    let asked = h.grab(frame.clone());
+    h.complete(&asked);
+    let mut waits = Vec::new();
+    for _ in 0..6 {
+        let failed_at = h.now;
+        let retry = loop {
+            h.now += 0.125;
+            let effects = h.grab(frame.clone());
+            if work(&effects).is_some() {
+                break effects;
+            }
+        };
+        waits.push(h.now - failed_at);
+        h.complete(&retry);
+    }
+    assert_eq!(waits, [0.25, 0.5, 1.0, 2.0, 4.0, 4.0]);
+
+    let other = h.grab(seen("08-48"));
+    h.complete(&other);
+    assert!(work(&h.after(UNREADABLE_RETRY_S)).is_some(), "another offer starts over");
+}
+
+/// The 05-29 offer with a badge on each card.
+fn ranked() -> Harness {
+    ranked_in(Harness::in_match())
+}
+
+fn ranked_in(mut h: Harness) -> Harness {
     let asked = h.grab(seen("05-29"));
     h.complete(&asked);
     let first = h.correct(TITLES);
-    let effects = h.send(h.answer(work(&first).expect("analyzed")));
-    let effects = h.complete(&effects);
+    let effects = h.settle(first);
     assert_eq!(rendered(&effects).expect("badges").badges.len(), 3);
+    h
+}
 
-    assert!(matches!(panel("08-51"), Panel::Blocked(Blocked::Incomplete)));
-    assert!(rendered(&h.grab(seen("08-51"))).is_none());
+fn shows(panel: Panel) -> Capture {
+    Capture::Seen { client: QHD, panel }
+}
+
+#[test]
+fn a_tooltip_over_every_title_leaves_the_badges_for_as_long_as_it_stays() {
+    let mut h = ranked();
+    let hidden = seen("tooltip");
+    for _ in 0..80 {
+        h.now += 0.125;
+        let effects = h.grab(hidden.clone());
+        assert!(rendered(&effects).is_none() && work(&effects).is_none());
+    }
+    let effects = h.grab(seen("05-29"));
+    assert!(rendered(&effects).is_none() && work(&effects).is_none(), "nothing happened");
+}
+
+#[test]
+fn a_lone_shape_that_may_be_a_card_keeps_the_badges_only_for_a_moment() {
+    let mut h = ranked();
+    let shape = || shows(Panel::Blocked(Blocked::Incomplete));
+    assert!(rendered(&h.grab(shape())).is_none());
     h.now += INCOMPLETE_GRACE_S - 0.1;
-    assert!(rendered(&h.grab(seen("08-51"))).is_none(), "within the grace");
+    assert!(rendered(&h.grab(shape())).is_none(), "within the grace");
     h.now += 0.1;
-    let effects = h.grab(seen("08-51"));
+    let effects = h.grab(shape());
     assert!(rendered(&effects).expect("redrawn").badges.is_empty());
+}
+
+#[test]
+fn a_reroll_takes_one_badge_and_the_others_keep_their_places_while_it_is_read() {
+    let mut h = ranked();
+    let (Panel::Offer(mut offer), Panel::Offer(other)) = (panel("05-29"), panel("08-48")) else { panic!("two offers") };
+    let [first, second, _] = &offer.cards[..] else { panic!("three cards") };
+    let moving = Panel::Partial(vec![Some(first.clone()), Some(second.clone()), None]);
+    let effects = h.grab(shows(moving));
+    assert!(rendered(&effects).is_none() && work(&effects).is_none(), "the card turns under its badge");
+
+    offer.cards[2] = other.cards[2].clone();
+    let effects = h.grab(shows(Panel::Offer(offer.clone())));
+    let places = |effects: &[Effect]| -> Vec<(String, bool)> {
+        let view = rendered(effects).expect("redrawn");
+        view.badges.iter().map(|badge| (badge.name.clone(), badge.rank.is_some())).collect()
+    };
+    let left = |placed: bool| TITLES[..2].iter().map(|name| ((*name).to_owned(), placed)).collect::<Vec<_>>();
+    assert_eq!(places(&effects), left(true));
+    let cards = &work(&effects).expect("the new card is read").offer.as_ref().expect("cards").cards;
+    assert!(matches!(cards[..], [WorkCard::Known(..), WorkCard::Known(..), WorkCard::Unread(_)]), "{cards:?}");
+
+    // The new card comes out unreadable: it could be the best, and the others wait a moment.
+    assert!(rendered(&h.complete(&effects)).is_none());
+    h.now += INCOMPLETE_GRACE_S;
+    let effects = h.grab(shows(Panel::Offer(offer)));
+    assert_eq!(places(&effects), left(false));
+}
+
+#[test]
+fn an_offer_back_on_screen_has_its_badges_at_once() {
+    let mut h = ranked();
+    let closes = |h: &mut Harness| {
+        let effects = h.grab(shows(Panel::None));
+        assert!(rendered(&effects).is_none_or(|view| view.badges.is_empty()));
+        h.settle(effects);
+    };
+    let reads = h.reader.reads();
+    closes(&mut h);
+    let effects = h.grab(seen("05-29"));
+    assert_eq!(rendered(&effects).expect("redrawn").badges.len(), 3);
+    h.settle(effects);
+    assert_eq!(h.reader.reads(), reads, "its titles are known");
+
+    closes(&mut h);
+    let effects = h.grab(seen("08-48"));
+    assert!(rendered(&effects).is_none_or(|view| view.badges.is_empty()), "another offer has none");
+    h.settle(effects);
+    closes(&mut h);
+    let effects = h.grab(seen("05-29"));
+    assert!(rendered(&effects).is_none_or(|view| view.badges.is_empty()), "only the last offer is kept");
 }
 
 #[test]
@@ -511,15 +611,45 @@ fn a_lost_focus_hides_everything_and_the_titles_hold_until_it_returns() {
     let first = h.correct(TITLES);
     h.settle(first);
     let reads = h.reader.reads();
+    h.send(Event::Health(h.engine.backends, None));
 
     let away = h.send(Event::Window(Some(Window { id: 1, focused: false, language: None })));
     assert_eq!(rendered(&away), Some(&View::default()));
     assert!(rate(&away) == Some(CaptureRate::Off));
+    let later = h.after(HEALTH_EVERY_S);
+    assert!(!later.contains(&Effect::CheckHealth(h.engine.backends)), "nothing is shown");
     h.send(Event::Window(Some(Window { id: 1, focused: true, language: None })));
     let back = h.grab(seen("05-29"));
     let cards = &work(&back).expect("analyzed again").offer.as_ref().expect("the same cards").cards;
     assert!(cards.iter().all(|c| matches!(c, WorkCard::Known(..))), "{cards:?}");
     assert_eq!((h.reader.reads(), h.engine.session.screen.corrections.len()), (reads, 3));
+}
+
+#[test]
+fn what_an_unusable_game_hid_is_back_with_the_next_frame() {
+    let mut h = ranked();
+    for away in [Capture::Unusable, Capture::Missed] {
+        h.now += SAMPLE_MAX_AGE_S;
+        assert_eq!(rendered(&h.grab(away)), Some(&View::default()));
+        let effects = h.grab(seen("05-29"));
+        let view = rendered(&effects).expect("redrawn");
+        assert!(view.badges.len() == 3 && view.panel.is_some(), "{view:?}");
+        h.settle(effects);
+    }
+    h.grab(Capture::Unusable);
+    let effects = h.grab(seen("08-48"));
+    let view = rendered(&effects).expect("redrawn");
+    assert!(view.badges.is_empty() && view.panel.is_some(), "other cards: {view:?}");
+}
+
+#[test]
+fn a_missed_grab_does_not_drop_the_first_reading_of_an_offer() {
+    let mut h = Harness::in_match();
+    let asked = h.grab(seen("05-29"));
+    h.now += SAMPLE_MAX_AGE_S / 2.0;
+    h.grab(Capture::Missed);
+    h.complete(&asked);
+    assert_eq!(h.engine.session.failures, 1, "read, though no title resolved");
 }
 
 #[test]
@@ -626,6 +756,23 @@ fn a_picked_core_build_holds_through_a_purchase_on_its_route() {
     let diverged = h.send(holding(&[6657, HEXTECH_GUNBLADE], 750.0, true));
     h.settle(diverged);
     assert_eq!(h.engine.session.selected_core_build, None);
+}
+
+#[test]
+fn an_offer_back_on_screen_leaves_the_build_panel_as_it_became_meanwhile() {
+    let mut h = Harness::with(Arc::new(Rewritten::items(Box::new(opening))));
+    h.send(holding(&[NEEDLESSLY_LARGE_ROD], 748.0, true));
+    let mut h = ranked_in(h);
+    let effects = h.grab(shows(Panel::None));
+    let panel = rendered(&effects).and_then(|view| view.panel.clone()).expect("the Build panel");
+    h.settle(effects);
+    let Some(Body::Picker { builds, .. }) = panel.body else { panic!("the picker: {:?}", panel.body) };
+    let effects = h.send(Event::Command(Command::SelectBuild(builds[0].ids.clone())));
+    h.settle(effects);
+    let effects = h.grab(seen("05-29"));
+    let view = rendered(&effects).expect("redrawn");
+    let panel = view.panel.as_ref().expect("the Build panel");
+    assert!(view.badges.len() == 3 && matches!(panel.body, Some(Body::Track(_))), "{panel:?}");
 }
 
 /// The 05-29 offer answered without a ranking: its middle card failed on the backend.

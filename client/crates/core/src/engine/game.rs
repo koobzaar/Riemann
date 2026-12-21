@@ -57,13 +57,10 @@ impl Engine {
         if let Some(current) = game.arena.as_deref_mut() {
             self.session.arena.observe(current, previous.as_ref().and_then(|p| p.arena.as_deref()), game.clock);
             let changed = previous.as_ref().is_none_or(|prev| prev.arena != game.arena);
-            let hide = previous.as_ref().is_none_or(|prev| {
-                prev.items != game.items || prev.arena.as_ref().map(|a| a.phase) != game.arena.as_ref().map(|a| a.phase)
-            });
             self.session.game = Some(game);
             self.refresh_display(true);
             if changed {
-                self.invalidate(hide);
+                self.invalidate(previous.is_none());
             }
             return;
         }

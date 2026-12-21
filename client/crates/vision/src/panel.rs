@@ -10,7 +10,7 @@ use crate::{
 /// Why a panel on screen gives no rankable offer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Blocked {
-    /// Some cards are visible but not all, or a title is covered (tooltip, reveal animation).
+    /// What may be a card, and no title to read (a reveal animation, a window over the panel).
     Incomplete,
     /// An item choice (an event pick) instead of augment cards.
     ItemSelection,
@@ -22,7 +22,7 @@ pub enum Blocked {
 pub enum Panel {
     None,
     Offer(Offer),
-    /// Arena: some cards were read, the others are covered or moving (hovered, rerolled, picked).
+    /// The cards are up and some, or all, are covered or moving (a tooltip, a reroll, the pick).
     Partial(Vec<Option<Card>>),
     Blocked(Blocked),
 }
@@ -30,16 +30,30 @@ pub enum Panel {
 /// Text threshold of the title signature and the OCR input.
 pub(crate) const TITLE_TEXT: u8 = 165;
 
-fn bright_border(frame: &Frame<'_>, reference: Rect, threshold: f64) -> bool {
-    let Some(area) = frame.area(reference) else { return false };
-    let count = area.count();
-    if count == 0 || threshold > 255.0 {
-        return false;
+/// A title's rows from the card's top, between the round art (which ends by 63) and the tag
+/// pills. One line spans 81 to 87; a long title, or a heading in Arena, puts another above it,
+/// from 73.
+const TITLE_TOP: i32 = 70;
+const TITLE_BOTTOM: i32 = 91;
+/// Half of a readable title's crop is darker than this. The reveal's glow, which OCR misreads,
+/// lifts it above: over 271 recorded Arena cards, titles read right 99 times in 100 below 61.
+const TITLE_BACKGROUND: u8 = 64;
+/// The card's frame, the dimmest one under a glow included.
+const FRAME_LIGHT: u8 = 90;
+
+/// The share of `reference` whose pixels pass `test`; none of it outside the frame.
+fn share(frame: &Frame<'_>, reference: Rect, test: impl Fn([u8; 3]) -> bool) -> f64 {
+    let Some(area) = frame.area(reference) else { return 0.0 };
+    match area.count() {
+        0 => 0.0,
+        count => frame.pixels(area).filter(|p| test(*p)).count() as f64 / count as f64,
     }
+}
+
+fn bright_border(frame: &Frame<'_>, reference: Rect, threshold: f64) -> bool {
     // `brightest >= threshold` on integers: the threshold is in 0..=255 here.
     let cutoff = threshold.max(0.0).ceil() as u8;
-    let bright = frame.pixels(area).filter(|p| brightest(*p) >= cutoff).count();
-    bright as f64 / count as f64 >= 0.30
+    threshold <= 255.0 && share(frame, reference, |p| brightest(p) >= cutoff) >= 0.30
 }
 
 /// Whether enough top strips of one profile are bright, stopping as soon as it is decided.
@@ -109,12 +123,12 @@ fn pixel(rgb: &[u8], width: usize, x: usize, y: usize) -> [u8; 3] {
     [rgb[at], rgb[at + 1], rgb[at + 2]]
 }
 
-/// A hovered card grows and its bright inner frame enters the title crop; a tooltip makes
-/// the crop bright. Either way the title cannot be trusted.
-fn title_unobscured(frame: &Frame<'_>, area: Area) -> bool {
+/// Whether a title can be trusted: a tooltip hides part of it, a glow washes it out, and a
+/// hovered card grows until its bright inner frame enters the crop.
+fn title_unobscured(frame: &Frame<'_>, card: Rect, area: Area) -> bool {
     let (width, height) = (area.width, area.height);
-    let dark = frame.pixels(area).filter(|p| gray(*p) < 135).count();
-    if (dark as f64) < (width * height) as f64 * 0.45 {
+    let dark = frame.pixels(area).filter(|p| gray(*p) < TITLE_BACKGROUND).count();
+    if dark * 2 <= width * height || !framed(frame, card) {
         return false;
     }
     // Skip 3 reference pixels on each side, where a hovered card's frame starts.
@@ -127,6 +141,17 @@ fn title_unobscured(frame: &Frame<'_>, area: Area) -> bool {
     let full_column = (0..inner).any(|x| (0..height).filter(|y| bright(x, *y)).count() as f64 >= height as f64 * 0.85);
     let full_row = (0..height).any(|y| (0..inner).filter(|x| bright(*x, y)).count() as f64 >= inner as f64 * 0.85);
     !full_column && !full_row
+}
+
+/// Whether the card's frame runs down both sides of its title. A tooltip has a dark background
+/// and small text, much like a title: what gives it away is the frame it hides.
+fn framed(frame: &Frame<'_>, card: Rect) -> bool {
+    [(card.left + 1, card.left + 6), (card.right - 6, card.right - 1)].into_iter().all(|(left, right)| {
+        frame.area(Rect::new(left, card.top + TITLE_TOP, right, card.top + TITLE_BOTTOM)).is_some_and(|side| {
+            let lit = |y: &usize| (0..side.width).any(|x| brightest(frame.rgb(side.x + x, side.y + y)) >= FRAME_LIGHT);
+            (0..side.height).filter(lit).count() * 10 >= side.height * 9
+        })
+    })
 }
 
 fn card_present(frame: &Frame<'_>, card: Rect) -> bool {
@@ -148,35 +173,50 @@ fn card_present(frame: &Frame<'_>, card: Rect) -> bool {
     .all(|strip| bright_border(frame, strip, border))
 }
 
+/// Whether the top of a card shows: its lit edge and sides around a dark corner. A tooltip can
+/// hide all three titles at once, and leaves this.
+fn card_top(frame: &Frame<'_>, card: Rect) -> bool {
+    let Rect { left, top, right, .. } = card;
+    let rows = |from: i32, to: i32| Rect::new(from, top + 12, to, top + 24);
+    let mostly = |area: Rect, test: fn([u8; 3]) -> bool| share(frame, area, test) >= 0.6;
+    mostly(Rect::new(left + 15, top + 1, right - 15, top + 6), |p| brightest(p) >= 135)
+        && [rows(left + 1, left + 6), rows(right - 6, right - 1)]
+            .into_iter()
+            .all(|side| mostly(side, |p| brightest(p) >= 100))
+        && [rows(left + 14, left + 30), rows(right - 30, right - 14)]
+            .into_iter()
+            .all(|corner| mostly(corner, |p| brightest(p) < 80))
+}
+
+/// The rarity a card's frame shows, by how much redder than blue its top edge is. Measured on 268
+/// recorded cards: +12% of the brightest channel for gold, none for silver, -7% for prismatic,
+/// whose shimmer comes close to silver. Between two bands, washed out by a hover's glow or still
+/// fading in, it says nothing.
 fn frame_color(frame: &Frame<'_>, card: Rect) -> Option<FrameColor> {
     let area = frame.area(top_strip(card))?;
-    let mut gold = 0;
-    let mut violet = 0;
-    let mut silver = 0;
-    for [r, g, b] in frame.pixels(area) {
-        if r > 135 && g > 80 && r.saturating_sub(b) > 45 {
-            gold += 1;
-        } else if b > 170 && r > 140 && b.saturating_sub(g) >= 10 {
-            violet += 1;
-        } else if g > 105 && r.abs_diff(b) < 25 {
-            silver += 1;
-        }
+    let lit: Vec<[u8; 3]> = frame.pixels(area).filter(|p| brightest(*p) >= 105).collect();
+    if lit.is_empty() {
+        return None;
     }
-    if gold * 4 > area.count() {
-        Some(FrameColor::Gold)
-    } else if violet * 8 > area.count() {
-        Some(FrameColor::Prismatic)
-    } else if silver * 3 > area.count() {
-        Some(FrameColor::Silver)
-    } else {
-        None
+    let brightness = lit.iter().map(|p| usize::from(brightest(*p))).sum::<usize>() / lit.len();
+    let warmth = |[r, g, b]: [u8; 3]| (i32::from(r) - i32::from(b)) * 1000 / i32::from(brightest([r, g, b]));
+    let mut warmth: Vec<i32> = lit.into_iter().map(warmth).collect();
+    let middle = warmth.len() / 2;
+    let (_, median, _) = warmth.select_nth_unstable(middle);
+    match (*median, brightness) {
+        (_, 250..) => None,
+        (50.., _) => Some(FrameColor::Gold),
+        (-6..=20, _) => Some(FrameColor::Silver),
+        (..=-30, 230..) => Some(FrameColor::Prismatic),
+        (..=-7 | 21..=49, _) => None,
     }
 }
 
-fn read_card(frame: &Frame<'_>, card: Rect, details: bool) -> Option<Card> {
-    let inset = if details { 10 } else { 9 };
-    let area = frame.area(Rect::new(card.left + inset, card.top + 78, card.right - inset, card.top + 91))?;
-    if !title_unobscured(frame, area) {
+fn read_card(frame: &Frame<'_>, card: Rect, arena: bool) -> Option<Card> {
+    let inset = if arena { 10 } else { 9 };
+    let rows = (card.top + TITLE_TOP, card.top + TITLE_BOTTOM);
+    let area = frame.area(Rect::new(card.left + inset, rows.0, card.right - inset, rows.1))?;
+    if !title_unobscured(frame, card, area) {
         return None;
     }
     let mask = Mask::from_fn(area.width, area.height, |x, y| gray(frame.rgb(area.x + x, area.y + y)) >= TITLE_TEXT);
@@ -185,21 +225,23 @@ fn read_card(frame: &Frame<'_>, card: Rect, details: bool) -> Option<Card> {
     }
     let title = Title::new(area.width, area.height, frame.copy_rgb(area)).ok()?;
     let reading = Card::new(crate::geometry::scaled(card, frame.client()), title, mask);
-    if !details {
+    if !arena {
         return Some(reading);
     }
     let body = frame.area(Rect::new(card.left + 11, card.top + 96, card.right - 11, card.bottom - 12))?;
-    let numbers = Mask::from_fn(body.width, body.height, |x, y| gray(frame.rgb(body.x + x, body.y + y)) >= TITLE_TEXT);
     let description = Title::new(body.width, body.height, frame.copy_rgb(body)).ok()?;
-    Some(reading.with_details(Details { description, color: frame_color(frame, card) }, numbers))
+    Some(reading.with_details(Details { description, color: frame_color(frame, card) }))
 }
 
-/// Inspects the card area. Profiles are tried in order; the first complete one wins.
+/// Inspects the card area. Profiles are tried in order: the first complete one wins, else the
+/// one with the most readable cards.
 pub fn inspect(frame: &Frame<'_>, profiles: &[Profile]) -> Panel {
     if !frame.client().is_supported() || profiles.iter().all(|p| p.is_empty()) {
         return Panel::Blocked(Blocked::UnsupportedLayout);
     }
-    let mut incomplete = false;
+    // The readable cards, then the ones in sight.
+    let mut most = (0, 0);
+    let mut partial = Vec::new();
     for profile in profiles.iter().filter(|p| !p.is_empty()) {
         let present: Vec<bool> = profile.iter().map(|card| card_present(frame, *card)).collect();
         // Two square icons make an item choice: the resize behind each one is skipped after that.
@@ -215,29 +257,26 @@ pub fn inspect(frame: &Frame<'_>, profiles: &[Profile]) -> Panel {
         if item_selection {
             return Panel::Blocked(Blocked::ItemSelection);
         }
-        if arena {
-            let cards: Vec<Option<Card>> = profile
-                .iter()
-                .zip(&present)
-                .map(|(card, visible)| if *visible { read_card(frame, *card, true) } else { None })
-                .collect();
-            if cards.iter().all(Option::is_some) {
-                return Panel::Offer(Offer { cards: cards.into_iter().flatten().collect() });
-            }
-            if cards.iter().any(Option::is_some) {
-                return Panel::Partial(cards);
-            }
-            incomplete |= present.iter().any(|p| *p);
-            continue;
+        let cards: Vec<Option<Card>> = profile
+            .iter()
+            .zip(&present)
+            .map(|(card, visible)| if *visible { read_card(frame, *card, arena) } else { None })
+            .collect();
+        let readable = cards.iter().flatten().count();
+        if readable == cards.len() {
+            return Panel::Offer(Offer { cards: cards.into_iter().flatten().collect() });
         }
-        if !present.iter().all(|p| *p) {
-            incomplete |= present.iter().any(|p| *p);
-            continue;
+        let in_sight =
+            profile.iter().zip(&present).filter(|(card, visible)| **visible || card_top(frame, **card)).count();
+        if (readable, in_sight) > most {
+            most = (readable, in_sight);
+            partial = cards;
         }
-        let Some(cards) = profile.iter().map(|card| read_card(frame, *card, false)).collect::<Option<Vec<_>>>() else {
-            return Panel::Blocked(Blocked::Incomplete);
-        };
-        return Panel::Offer(Offer { cards });
     }
-    if incomplete { Panel::Blocked(Blocked::Incomplete) } else { Panel::None }
+    match most {
+        (0, 0) => Panel::None,
+        // One dark shape in the scenery can look like a card: it holds an offer only for a while.
+        (0, 1) => Panel::Blocked(Blocked::Incomplete),
+        _ => Panel::Partial(partial),
+    }
 }

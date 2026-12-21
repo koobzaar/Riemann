@@ -198,6 +198,8 @@ export interface PanelView {
 }
 
 export interface View {
+  /** The cards on offer, with a badge or without. */
+  cards: DesignRect[];
   badges: BadgeView[];
   panel: PanelView | null;
 }

@@ -1,7 +1,7 @@
 //! What the engine hands out: the overlay view, the controls window, the capture rate and the
 //! language of the titles to read, each sent only when it changed.
 
-use riemann_vision::{Blocked, MAYHEM, Profile, Rect, Size};
+use riemann_vision::{Blocked, Card, MAYHEM, Profile, Rect, Size};
 use serde::Serialize;
 
 use super::{Effect, Engine};
@@ -10,7 +10,7 @@ use crate::{
     api::{AugmentBindings, GameMode},
     game::MatchError,
     i18n::Locale,
-    view::{View, compose},
+    view::{DesignRect, View, compose},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -128,9 +128,11 @@ struct ViewKey {
     shown: u64,
     client: Option<Size>,
     minimized: bool,
-    cards: Vec<Rect>,
-    /// The scoreboard is over the cards: nothing is drawn on them.
-    board: bool,
+    /// The offered cards, and whether each gets a badge: what is shown ranked it, and the
+    /// scoreboard is not over it.
+    cards: Vec<(Rect, bool)>,
+    /// What is shown has been behind the cards for too long to tell their places.
+    outdated: bool,
 }
 
 #[derive(Debug, Default)]
@@ -167,34 +169,33 @@ impl Sent {
 }
 
 impl Engine {
-    pub(super) fn outputs(&self) -> Outputs {
+    pub(super) fn outputs(&self, now: f64) -> Outputs {
         let session = &self.session;
+        let shown = session.shown.as_ref();
+        let badged = |(index, card): (usize, &Card)| {
+            let ranked = shown.is_some_and(|shown| shown.ranks(index, card.fingerprint()));
+            (card.bounds, ranked && !session.screen.board)
+        };
         let view_key = ViewKey {
             shown: self.shown_changes,
             client: session.screen.client,
             minimized: session.minimized,
-            cards: session.screen.offer.iter().flat_map(|o| o.cards.iter().map(|c| c.bounds)).collect(),
-            board: session.screen.board,
+            cards: session.screen.offer.iter().flat_map(|o| o.cards.iter().enumerate().map(badged)).collect(),
+            outdated: shown.is_some_and(|shown| shown.outdated(now)),
         };
         let view = (self.sent.view_key.as_ref() != Some(&view_key)).then(|| self.view(&view_key));
         Outputs { view_key, view, controls: self.controls(), capture: self.capture_order(), reading: self.reading() }
     }
 
     fn view(&self, key: &ViewKey) -> View {
-        let view = self.uncovered_view(key);
-        if key.board { View { badges: Vec::new(), arena_offer: false, ..view } } else { view }
-    }
-
-    fn uncovered_view(&self, key: &ViewKey) -> View {
-        match (&self.session.shown, key.client) {
-            (Some(analysis), Some(client)) => compose(analysis, &key.cards, client, key.minimized),
-            // Presses are watched from the first sight of the cards.
-            _ => View {
-                arena_offer: !key.cards.is_empty()
-                    && self.session.game.as_ref().is_some_and(|g| g.mode == GameMode::Arena),
-                ..View::default()
-            },
-        }
+        let Some(client) = key.client else { return View::default() };
+        let cards: Vec<DesignRect> = key.cards.iter().map(|(card, _)| DesignRect::of(*card, client)).collect();
+        let (badges, panel) = self.session.shown.as_ref().map_or_else(Default::default, |shown| {
+            let badged: Vec<_> =
+                cards.iter().zip(&key.cards).map(|(card, (_, badged))| badged.then_some(*card)).collect();
+            compose(&shown.analysis, &badged, key.minimized, key.outdated)
+        });
+        View { cards, badges, panel }
     }
 
     fn controls(&self) -> Controls {

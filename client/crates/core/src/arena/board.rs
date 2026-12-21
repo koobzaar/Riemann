@@ -8,7 +8,11 @@ use riemann_vision::{
     ocr_input, small_text,
 };
 
-use super::{Request, hud::Knowledge};
+use super::{
+    Request,
+    hud::Knowledge,
+    names::{distance, letters},
+};
 use crate::{api::LiveMapping, source::TitleReader};
 
 /// Every augment icon, and the augments drawn with it.
@@ -183,24 +187,6 @@ fn who(row: &Row, request: &Request, reader: &dyn TitleReader, catalog: &LiveMap
         }
     }
     best.and_then(|(_, one)| one).or_else(|| row.own.then_some(request.active_index))
-}
-
-fn letters(text: &str) -> Vec<char> {
-    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
-/// Edits between two names, letters only.
-fn distance(a: &str, b: &str) -> usize {
-    let (a, b) = (letters(a), letters(b));
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, x) in a.iter().enumerate() {
-        let mut corner = std::mem::replace(&mut row[0], i + 1);
-        for (j, y) in b.iter().enumerate() {
-            let edit = (corner + usize::from(x != y)).min(row[j] + 1).min(row[j + 1] + 1);
-            corner = std::mem::replace(&mut row[j + 1], edit);
-        }
-    }
-    row[b.len()]
 }
 
 /// The augments drawn with an icon of `Slot::Seen`.

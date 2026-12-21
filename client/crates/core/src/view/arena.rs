@@ -260,8 +260,9 @@ pub(super) fn compose(
     data: &ResultData,
     catalog: &LiveMapping,
     l: Locale,
-    cards: &[DesignRect],
+    cards: &[Option<DesignRect>],
     minimized: bool,
+    outdated: bool,
 ) -> (Vec<BadgeView>, Option<PanelView>) {
     let d = &data.decision;
     let req = &data.request;
@@ -274,8 +275,8 @@ pub(super) fn compose(
     }
     let champion = me.map(|p| catalog.champion_names.get(&p.champion).cloned().unwrap_or_else(|| p.champion.clone()));
     let cx = Context { catalog, l, champion: champion.unwrap_or_default() };
-    let badges = badges(&cx, data, cards);
-    let body = (!minimized).then(|| Body::Arena(Box::new(body(&cx, data, !badges.is_empty()))));
+    let badges = badges(&cx, data, cards, outdated);
+    let body = (!minimized).then(|| Body::Arena(Box::new(body(&cx, data))));
     let hero = d.shop.first().or(d.next_buy.as_ref());
     let panel = PanelView {
         bar: l.t("arena.bar").to_owned(),
@@ -287,20 +288,20 @@ pub(super) fn compose(
     (badges, Some(panel))
 }
 
-fn badges(cx: &Context<'_>, data: &ResultData, cards: &[DesignRect]) -> Vec<BadgeView> {
+fn badges(cx: &Context<'_>, data: &ResultData, cards: &[Option<DesignRect>], outdated: bool) -> Vec<BadgeView> {
     let d = &data.decision;
     let l = cx.l;
     let t = &d.threat;
     let kind = d.kind;
     // With a card unread, no other is the best, nor how far ahead is known.
-    let partial = !d.unreadable.is_empty();
+    let partial = !d.unreadable.is_empty() || outdated;
     let second = d.ranked.get(1).filter(|_| !partial);
     let peak = d.ranked.iter().map(|c| c.damage_pct.abs()).fold(0.0, f64::max);
     d.ranked
         .iter()
         .enumerate()
         .filter_map(|(rank, c)| {
-            let card = *cards.get(c.index?)?;
+            let card = (*cards.get(c.index?)?)?;
             let first = rank == 0 && !d.reroll && !partial;
             let trap = c.basis.as_deref() == Some("empirical")
                 && c.observed.is_some_and(|o| o <= TRAP_POINTS)
@@ -396,8 +397,12 @@ fn badges(cx: &Context<'_>, data: &ResultData, cards: &[DesignRect]) -> Vec<Badg
         .collect()
 }
 
-fn body(cx: &Context<'_>, data: &ResultData, offer: bool) -> ArenaBody {
+fn body(cx: &Context<'_>, data: &ResultData) -> ArenaBody {
     let d = &data.decision;
+    // An offer ranked card by card has its badges: the panel keeps the context and drops the
+    // shop. It says so of the decision, not of the cards on screen, or it would be laid out
+    // twice whenever an offer opens or closes.
+    let offer = d.ranked.iter().any(|c| c.index.is_some());
     let req = &data.request;
     let t = &d.threat;
     let l = cx.l;

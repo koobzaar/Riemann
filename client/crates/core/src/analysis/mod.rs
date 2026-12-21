@@ -16,6 +16,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
+pub use arena::LastDecision;
 pub use catalog::Catalog;
 pub use defense::{DefenseChip, DefenseSummary};
 pub use items::CORE_ITEMS;
@@ -36,9 +37,14 @@ use crate::{
 pub enum WorkCard {
     /// Resolved by an earlier analysis of the same card: `(id, name)`, not read again.
     Known(String, String),
+    /// The same for an Arena card: its text, which the evaluator resolves.
+    Read(crate::arena::Card),
     /// The title the player typed, used instead of the image.
     Corrected(String),
     Unread(Arc<riemann_vision::Title>),
+    /// It may say something else than it did: read again, and what it was if that comes to
+    /// nothing.
+    Changed(Arc<riemann_vision::Title>, Box<WorkCard>),
     /// A text the backend refused for good: not asked again until it or the catalog changes.
     Refused(String),
 }
@@ -76,6 +82,33 @@ pub struct Analysis {
     pub items: Option<Items>,
 }
 
+/// How much an analysis says of an offered card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Standing {
+    Unread,
+    /// Scored without a place: another card is unread.
+    Scored,
+    Ranked,
+}
+
+impl Analysis {
+    pub(crate) fn standing(&self, index: usize) -> Standing {
+        let (scored, partial) = if let Some(result) = &self.arena {
+            let decision = &result.decision;
+            (decision.ranked.iter().any(|c| c.index == Some(index)), !decision.unreadable.is_empty())
+        } else if let Some(offered) = &self.offered {
+            (offered.badges.iter().any(|badge| badge.position == index), offered.partial)
+        } else {
+            (false, false)
+        };
+        match (scored, partial) {
+            (false, _) => Standing::Unread,
+            (true, true) => Standing::Scored,
+            (true, false) => Standing::Ranked,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AnalysisError {
     #[error(transparent)]
@@ -95,6 +128,7 @@ pub struct Analyzer {
     pub reader: Arc<dyn TitleReader>,
     pub catalog: Arc<Catalog>,
     pub last_items: Arc<LastItems>,
+    pub last_decision: Arc<LastDecision>,
     /// The engine's revision; a different value means this work is stale.
     pub revision: Arc<AtomicU64>,
 }

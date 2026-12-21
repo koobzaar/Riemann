@@ -5,7 +5,8 @@
   import Badge from "./Badge.svelte";
   import MiniIcon from "./MiniIcon.svelte";
 
-  let { badges, cursor, strings, stage, panel }: {
+  let { cards, badges, cursor, strings, stage, panel }: {
+    cards: DesignRect[];
     badges: BadgeView[];
     cursor: DesignPoint | null;
     strings: Record<string,string>;
@@ -15,9 +16,9 @@
 
   const hovered = $derived(badges.find(b => cursor && contains(b.card, cursor)));
   const focus = $derived(hovered ?? badges.find(b => b.first));
-  const top = $derived(Math.min(...badges.map(b => b.card.top)));
-  const left = $derived(Math.min(...badges.map(b => b.card.left)));
-  const right = $derived(Math.max(...badges.map(b => b.card.right)));
+  const top = $derived(Math.min(...cards.map(c => c.top)));
+  const left = $derived(Math.min(...cards.map(c => c.left)));
+  const right = $derived(Math.max(...cards.map(c => c.right)));
   const width = $derived(Math.min(330, left - 48, stage.width - right - 48));
   const pivot = $derived(focus?.evidence.item && !focus.why[0]?.text.includes(focus.evidence.item[0]) ? focus.evidence.item : null);
   const peak = $derived(Math.max(...badges.map(b => Math.abs(b.evidence.power?.[0] ?? 0))));

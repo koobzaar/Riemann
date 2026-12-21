@@ -3,8 +3,8 @@
 //! by the detector of the former Python client, so this crate keeps its verdicts.
 
 use riemann_vision::{
-    Blocked, Frame, Layout, MAYHEM, MAYHEM_THREE, Offer, Panel, Rect, Size, band_region, card_region, inspect, probe,
-    scaled, stabilize,
+    Blocked, Card, Frame, Layout, MAYHEM, MAYHEM_THREE, Offer, Panel, Rect, SAME_TITLE_DISTANCE, Size, band_region,
+    card_region, inspect, probe, scaled, stabilize,
 };
 
 use riemann_testdata::{Image, recorded_frame as load};
@@ -41,13 +41,25 @@ fn expected(name: &str) -> Expected {
     all.into_iter().find(|(key, _)| key == name).map(|(_, v)| v).expect("recorded")
 }
 
+fn all_seen(offer: Offer) -> Vec<Option<Card>> {
+    offer.cards.into_iter().map(Some).collect()
+}
+
+fn partial(panel: Panel) -> Vec<Option<Card>> {
+    match panel {
+        Panel::Partial(cards) => cards,
+        other => panic!("expected some of the cards, got {other:?}"),
+    }
+}
+
+/// The lit pixels of each title's last line, the only one the Python client looked at.
 fn lit(offer: &Offer) -> Vec<usize> {
     offer
         .cards
         .iter()
         .map(|card| {
             let mask = card.mask();
-            (0..mask.height())
+            (mask.height() - 52..mask.height())
                 .flat_map(|y| (0..mask.width()).map(move |x| (x, y)))
                 .filter(|(x, y)| mask.get(*x, *y))
                 .count()
@@ -81,7 +93,7 @@ fn recorded_mayhem_frames_match_the_python_detector() {
         match want.kind.as_deref() {
             None => {
                 assert_eq!(want.blocked, "Incomplete selection panel");
-                assert_eq!(panel, Panel::Blocked(Blocked::Incomplete), "{name}");
+                assert_eq!(panel, Panel::Partial(vec![None; 3]), "{name}");
             }
             Some(kind) => {
                 assert_eq!(kind, "augment", "{name}");
@@ -129,21 +141,22 @@ fn flicker_keeps_the_offer_and_a_reroll_replaces_one_card() {
     let first = offer(mayhem("13-45").1);
     let other = offer(mayhem("silver").1);
 
-    // Every distinct recorded title is far from every other.
     for old in &first.cards {
         for new in &other.cards {
-            assert!(old.title_distance(new) > 0.6);
+            assert!(old.title_distance(new) > SAME_TITLE_DISTANCE * 1.5);
         }
     }
     // The reveal sweep and the settled frame of one offer are the same titles.
     let sweep = offer(mayhem("entrance").1);
     let settled = offer(mayhem("entrance_settled").1);
-    let kept = stabilize(Some(&sweep), settled.clone(), &[]);
-    assert_eq!(kept.key(), sweep.key(), "flicker must not change the offer");
+    let follow = |refresh: &[u64]| {
+        let followed = stabilize(Some(&sweep), all_seen(settled.clone()), |card| refresh.contains(&card));
+        followed.expect("every card shows").offer
+    };
+    assert_eq!(follow(&[]).key(), sweep.key(), "flicker must not change the offer");
 
     // A card still unresolved takes the newer crop but keeps its identity.
-    let unresolved = sweep.cards[2].fingerprint();
-    let refreshed = stabilize(Some(&sweep), settled.clone(), &[unresolved]);
+    let refreshed = follow(&[sweep.cards[2].fingerprint()]);
     assert_eq!(refreshed.key(), sweep.key());
     assert_eq!(refreshed.cards[2].title, settled.cards[2].title);
     assert_eq!(refreshed.cards[0].title, sweep.cards[0].title);
@@ -152,9 +165,45 @@ fn flicker_keeps_the_offer_and_a_reroll_replaces_one_card() {
     let mut rerolled = first.clone();
     rerolled.cards[2] = other.cards[2].clone();
     rerolled.cards[2].bounds = first.cards[2].bounds;
-    let next = stabilize(Some(&first), rerolled, &[]);
+    let next = stabilize(Some(&first), all_seen(rerolled), |_| false).expect("every card shows").offer;
     assert_eq!(next.key().fingerprints[..2], first.key().fingerprints[..2]);
     assert_ne!(next.key().fingerprints[2], first.key().fingerprints[2]);
+}
+
+#[test]
+fn a_title_first_seen_under_the_reveal_light_is_the_same_card_once_it_settles() {
+    let revealed = offer(mayhem("sweep").1);
+    let settled = offer(mayhem("sweep_settled").1);
+    let followed = stabilize(Some(&revealed), all_seen(settled), |_| false).expect("every card shows");
+    assert_eq!(followed.offer.key(), revealed.key());
+    assert!(followed.changed.is_empty());
+}
+
+#[test]
+fn a_reroll_on_its_way_hides_its_own_card_and_no_other() {
+    let first = offer(mayhem("two_lines").1);
+    let moving = partial(mayhem("two_lines_reroll").1);
+    assert_eq!(moving.iter().map(Option::is_some).collect::<Vec<_>>(), [true, true, false]);
+    let followed = stabilize(Some(&first), moving.clone(), |_| false).expect("an offer to follow");
+    assert_eq!(followed.offer.key(), first.key());
+    assert!(followed.changed.is_empty());
+    assert_eq!(stabilize(None, moving, |_| false), None, "an offer starts with every card in sight");
+}
+
+#[test]
+fn a_tooltip_over_every_title_leaves_the_cards_in_sight() {
+    let (full, panel) = mayhem("tooltip");
+    assert_eq!(panel, Panel::Partial(vec![None; 3]));
+    let small = full.three_quarters();
+    let origin = (MAYHEM_ORIGIN.0 / 4 * 3, MAYHEM_ORIGIN.1 / 4 * 3);
+    assert_eq!(inspected(&small, Size::new(1920, 1080), origin, MAYHEM), Panel::Partial(vec![None; 3]));
+
+    // One card's shape alone may be scenery.
+    let mut one = full;
+    for card in &MAYHEM_THREE[1..] {
+        paint(&mut one, MAYHEM_ORIGIN, scaled(*card, QHD), [0; 3]);
+    }
+    assert_eq!(inspected(&one, QHD, MAYHEM_ORIGIN, MAYHEM), Panel::Blocked(Blocked::Incomplete));
 }
 
 /// Paints `rect` (client pixels) of a frame recorded from `origin`.
@@ -177,14 +226,15 @@ fn a_bright_line_over_a_title_hides_it_unless_it_falls_in_the_hover_margin() {
     let (image, panel) = mayhem("13-45");
     let card = offer(panel).cards[1].bounds;
     // The title crop at 1440p (4 client pixels per reference pixel); 3 reference pixels of margin.
-    let (left, top, bottom) = (card.left + 36, card.top + 312, card.top + 364);
+    let (left, top, bottom) = (card.left + 36, card.top + 280, card.top + 364);
     let line_at = |x: i32| {
         let mut image = image.clone();
         paint(&mut image, MAYHEM_ORIGIN, Rect::new(x, top, x + 1, bottom), [255; 3]);
         inspected(&image, QHD, MAYHEM_ORIGIN, MAYHEM)
     };
     assert!(matches!(line_at(left + 11), Panel::Offer(_)), "a hovered card's frame starts there");
-    assert_eq!(line_at(left + 12), Panel::Blocked(Blocked::Incomplete));
+    let seen: Vec<bool> = partial(line_at(left + 12)).iter().map(Option::is_some).collect();
+    assert_eq!(seen, [true, false, true]);
 }
 
 /// Paints the two sides of a square item frame where the card's art sits.

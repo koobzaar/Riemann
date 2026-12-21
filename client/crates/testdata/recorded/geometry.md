@@ -6,8 +6,8 @@ The frame sources are local Outplayed recordings.
 
 | Mode and date | Stamps in recording | Card bounds | Title bounds |
 | --- | --- | --- | --- |
-| Mayhem, 2026-11-23, match beginning around 20:34 | 00:19 open, 00:32 first card rerolled, 00:45 shop | (82,64,190,241), (205,64,313,241), (328,64,436,241), (451,64,559,241) | (89,142,183,155), (212,142,306,155), (335,142,429,155), (458,142,552,155) |
-| Mayhem three-card, 2026-11-29, 2560×1440, panels at 05:29, 08:48 and 13:45 | the crops in this folder | `MAYHEM_THREE` = (143,64,251,241), (266,64,374,241), (389,64,497,241) | (152,142,242,155), (275,142,365,155), (398,142,488,155) |
+| Mayhem, 2026-11-23, match beginning around 20:34 | 00:19 open, 00:32 first card rerolled, 00:45 shop | (82,64,190,241), (205,64,313,241), (328,64,436,241), (451,64,559,241) | (91,134,181,155), (214,134,304,155), (337,134,427,155), (460,134,550,155) |
+| Mayhem three-card, 2026-11-29, 2560×1440, panels at 05:29, 08:48 and 13:45 | the crops in this folder | `MAYHEM_THREE` = (143,64,251,241), (266,64,374,241), (389,64,497,241) | (152,134,242,155), (275,134,365,155), (398,134,488,155) |
 
 ## Item panel placement
 

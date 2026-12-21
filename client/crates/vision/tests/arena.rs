@@ -1,5 +1,7 @@
-use riemann_testdata::recorded_frame;
-use riemann_vision::{ARENA, Frame, FrameColor, Layout, Panel, Size, inspect, probe};
+use riemann_testdata::{Image, recorded_frame};
+use riemann_vision::{
+    ARENA, Card, Frame, FrameColor, Layout, Offer, Panel, SAME_TITLE_DISTANCE, Size, inspect, probe, stabilize,
+};
 
 #[test]
 fn arena_keeps_the_three_recorded_prismatic_items_and_their_descriptions() {
@@ -17,13 +19,98 @@ fn arena_keeps_the_three_recorded_prismatic_items_and_their_descriptions() {
     }
 }
 
-fn offer_of(image: &riemann_testdata::Image) -> riemann_vision::Offer {
-    let frame =
-        Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, Size::new(1920, 1080), (0, 0)).expect("frame");
-    match inspect(&frame, ARENA) {
+const QHD: Size = Size::new(2560, 1440);
+/// The Arena fixtures hold the card area at 1440p.
+const ORIGIN: (i32, i32) = (592, 240);
+
+fn inspected(image: &Image, client: Size, origin: (i32, i32)) -> Panel {
+    let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("frame");
+    inspect(&frame, ARENA)
+}
+
+/// A frame recorded at 1440p, and what a player at 1080p sees.
+fn at_both_sizes(name: &str) -> [Panel; 2] {
+    let full = recorded_frame(name);
+    let small = inspected(&full.three_quarters(), Size::new(1920, 1080), (ORIGIN.0 / 4 * 3, ORIGIN.1 / 4 * 3));
+    [inspected(&full, QHD, ORIGIN), small]
+}
+
+fn offer(panel: Panel) -> Offer {
+    match panel {
         Panel::Offer(offer) => offer,
         panel => panic!("expected an offer, got {panel:?}"),
     }
+}
+
+fn offer_of(image: &Image) -> Offer {
+    offer(inspected(image, Size::new(1920, 1080), (0, 0)))
+}
+
+fn all_seen(offer: &Offer) -> Vec<Option<Card>> {
+    offer.cards.iter().cloned().map(Some).collect()
+}
+
+#[test]
+fn a_cards_frame_tells_its_rarity() {
+    for (name, color) in [("arena_silver.png", FrameColor::Silver), ("arena_gold.png", FrameColor::Gold)] {
+        for panel in at_both_sizes(name) {
+            let colors: Vec<_> =
+                offer(panel).cards.iter().map(|card| card.details.as_ref().and_then(|details| details.color)).collect();
+            assert_eq!(colors, [Some(color); 3], "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_tooltip_over_every_title_leaves_the_cards_in_sight() {
+    for panel in at_both_sizes("arena_tooltip.png") {
+        assert_eq!(panel, Panel::Partial(vec![None; 3]));
+    }
+}
+
+/// The third card is a Shard of Haste in both offers: 10% attack speed in silver, 25% in gold.
+#[test]
+fn the_same_shard_in_another_rarity_is_read_again() {
+    let (silver, gold) = (at_both_sizes("arena_silver.png"), at_both_sizes("arena_gold.png"));
+    for (silver, gold) in silver.into_iter().zip(gold) {
+        let (silver, gold) = (offer(silver), offer(gold));
+        let followed = stabilize(Some(&silver), all_seen(&gold), |_| false).expect("every card shows");
+        let shard = silver.cards[2].fingerprint();
+        assert_eq!(followed.changed, [shard]);
+        assert_eq!(followed.offer.cards[2].fingerprint(), shard);
+        assert_eq!(followed.offer.cards[2].details, gold.cards[2].details, "read from the new card");
+        assert_eq!(followed.offer.cards[..2], gold.cards[..2], "two lines that start alike are other titles");
+    }
+}
+
+#[test]
+fn a_card_back_from_under_a_tooltip_is_read_again() {
+    let [panel, _] = at_both_sizes("arena_gold.png");
+    let first = offer(panel);
+    let mut seen = all_seen(&first);
+    seen[1] = None;
+    let covered = stabilize(Some(&first), seen, |_| false).expect("an offer to follow");
+    assert_eq!((covered.offer.key(), covered.changed), (first.key(), vec![]));
+    let back = stabilize(Some(&covered.offer), all_seen(&first), |_| false).expect("every card shows");
+    assert_eq!((back.offer.key(), back.changed), (first.key(), vec![first.cards[1].fingerprint()]));
+    let still = stabilize(Some(&back.offer), all_seen(&first), |_| false).expect("every card shows");
+    assert!(still.changed.is_empty(), "once");
+}
+
+#[test]
+fn a_title_that_moves_one_letter_is_read_again() {
+    let mut image = recorded_frame("arena_gold.png");
+    let first = offer(inspected(&image, QHD, ORIGIN));
+    // The final `z` of the third title, 9 pixels to the right.
+    for y in 316..350 {
+        let row = |x: usize| (y * image.width + x) * 3;
+        let (from, to) = (row(1280)..row(1297), row(1289));
+        image.rgb.copy_within(from, to);
+    }
+    let next = offer(inspected(&image, QHD, ORIGIN));
+    let followed = stabilize(Some(&first), all_seen(&next), |_| false).expect("every card shows");
+    assert_eq!(followed.offer.key(), first.key());
+    assert_eq!(followed.changed, [first.cards[2].fingerprint()]);
 }
 
 /// The glow over a card brightens its text by a few levels from one frame to the next.
@@ -36,9 +123,9 @@ fn a_glow_over_the_cards_keeps_the_offer() {
         for value in &mut image.rgb {
             *value = (u16::from(*value) * percent / 100).min(255) as u8;
         }
-        let next = riemann_vision::stabilize(Some(&first), offer_of(&image), &[]);
-        assert_eq!(next.key(), first.key(), "{percent}% of the brightness");
+        let next = stabilize(Some(&first), all_seen(&offer_of(&image)), |_| false).expect("every card shows");
+        assert_eq!(next.offer.key(), first.key(), "{percent}% of the brightness");
     }
     let [_, second, third] = first.cards.as_slice() else { panic!("three cards") };
-    assert!(second.title_distance(third) > 0.6, "two titles stay apart");
+    assert!(second.title_distance(third) > SAME_TITLE_DISTANCE * 1.5, "two titles stay apart");
 }

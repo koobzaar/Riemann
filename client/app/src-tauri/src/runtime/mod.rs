@@ -74,7 +74,8 @@ pub struct Shared {
     game: AtomicIsize,
     /// Something is drawn: the cursor matters.
     shown: AtomicBool,
-    arena_offer: AtomicBool,
+    /// Cards are on offer: presses are watched.
+    offer: AtomicBool,
     in_match: AtomicBool,
     regions: Mutex<Regions>,
     /// The Build bar is being dragged: the page keeps the mouse until the button is released.
@@ -136,6 +137,7 @@ pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc
         reader: Arc::clone(&inputs.reader) as Arc<dyn TitleReader>,
         catalog: Arc::new(Catalog::default()),
         last_items: Arc::default(),
+        last_decision: Arc::default(),
         revision: Arc::new(AtomicU64::new(engine.revision())),
     };
 

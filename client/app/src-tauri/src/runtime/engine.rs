@@ -63,7 +63,7 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
                     Err(TrySendError::Disconnected(_)) => return,
                 },
                 Effect::Render(view) => {
-                    wiring.shared.arena_offer.store(view.arena_offer, Ordering::Release);
+                    wiring.shared.offer.store(!view.cards.is_empty(), Ordering::Release);
                     wiring.shared.shown.store(!view.is_empty(), Ordering::Release);
                     wiring.outputs.view(*view);
                 }

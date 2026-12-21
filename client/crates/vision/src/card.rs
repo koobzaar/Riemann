@@ -10,18 +10,15 @@ use crate::{
     geometry::Rect,
 };
 
-/// Share of differing title pixels (over their union) below which two crops are the same
-/// title. Distinct titles in the recorded Mayhem frames differ by at least 0.70; glow and
-/// animation flicker on one title stays far below this.
+/// Two crops are the same title when the fainter one's lit pixels are nearly all lit in the other.
+/// A glow, a hover or a fade adds or drops pixels around every letter, which leaves this share
+/// low; another title puts its letters elsewhere. Over 107 recorded offers a title stays within
+/// 0.22 of itself and two titles differ by at least 0.26.
 pub const SAME_TITLE_DISTANCE: f64 = 0.25;
 
-/// The same for Arena's cards, whose glow is stronger: the recorded titles stay within 0.41 of
-/// themselves from 75% to 130% of their brightness, and two distinct ones differ by 0.84.
-const SAME_ARENA_TITLE_DISTANCE: f64 = 0.5;
-
-/// Share of differing pixels in one glyph-sized patch from which the text may have changed.
-/// A glow spreads its few pixels over every glyph; another digit changes most of one patch.
-const CHANGED_PATCH_DISTANCE: f64 = 0.30;
+/// The same share within one glyph-sized patch, from which a title that stayed the same may
+/// still read as another. Any two titles of those offers differ this much in some patch.
+const CHANGED_PATCH_DISTANCE: f64 = 0.35;
 
 /// A card title crop, packed RGB.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,45 +93,54 @@ impl Mask {
         self.bits.iter().all(|word| *word == 0)
     }
 
-    fn fingerprint(&self) -> u64 {
-        let mut hasher = DefaultHasher::new();
-        self.hash(&mut hasher);
-        hasher.finish()
-    }
-
-    /// 0.0 for identical masks, 1.0 for disjoint or differently shaped ones.
+    /// The share of the fainter mask that the other lacks: 0.0 when one holds the other, 1.0 for
+    /// disjoint or differently shaped ones.
     pub fn distance(&self, other: &Self) -> f64 {
         if (self.width, self.height) != (other.width, other.height) {
             return 1.0;
         }
-        let (mut union, mut differ) = (0u32, 0u32);
+        let mut lit = Lit::default();
         for (a, b) in self.bits.iter().zip(&other.bits) {
-            union += (a | b).count_ones();
-            differ += (a ^ b).count_ones();
+            lit.first += a.count_ones();
+            lit.second += b.count_ones();
+            lit.both += (a & b).count_ones();
         }
-        if union == 0 { 0.0 } else { f64::from(differ) / f64::from(union) }
+        lit.missing()
     }
 
-    /// Whether some `side`-pixel patch of text differs, as a digit that changed does.
+    /// Whether some `side`-pixel patch with text in both masks differs, as another letter does.
     fn patch_changed(&self, other: &Self, side: usize) -> bool {
-        if (self.width, self.height) != (other.width, other.height) {
-            return true;
-        }
         let side = side.max(1);
-        let enough = (side * side / 10).max(4);
+        let enough = u32::try_from(side * side / 10).unwrap_or(u32::MAX).max(4);
         (0..self.height).step_by(side).any(|top| {
             (0..self.width).step_by(side).any(|left| {
-                let (mut union, mut differ) = (0usize, 0usize);
+                let mut lit = Lit::default();
                 for y in top..(top + side).min(self.height) {
                     for x in left..(left + side).min(self.width) {
                         let (a, b) = (self.get(x, y), other.get(x, y));
-                        union += usize::from(a || b);
-                        differ += usize::from(a != b);
+                        lit.first += u32::from(a);
+                        lit.second += u32::from(b);
+                        lit.both += u32::from(a && b);
                     }
                 }
-                union >= enough && differ as f64 >= union as f64 * CHANGED_PATCH_DISTANCE
+                lit.first.min(lit.second) >= enough && lit.missing() >= CHANGED_PATCH_DISTANCE
             })
         })
+    }
+}
+
+/// Lit pixels of two masks, and those lit in both.
+#[derive(Default)]
+struct Lit {
+    first: u32,
+    second: u32,
+    both: u32,
+}
+
+impl Lit {
+    fn missing(&self) -> f64 {
+        let fainter = self.first.min(self.second);
+        if fainter == 0 { 1.0 } else { 1.0 - f64::from(self.both) / f64::from(fainter) }
     }
 }
 
@@ -158,59 +164,45 @@ pub struct Card {
     pub title: Arc<Title>,
     pub details: Option<Arc<Details>>,
     mask: Arc<Mask>,
-    /// The bright text of the description.
-    numbers: Option<Arc<Mask>>,
     fingerprint: u64,
+    /// The last frame hid it, so what it says may have changed since it was read.
+    covered: bool,
 }
 
 impl Card {
-    pub fn new(bounds: Rect, title: Title, mask: Mask) -> Self {
-        let fingerprint = mask.fingerprint();
-        Self { bounds, title: Arc::new(title), mask: Arc::new(mask), numbers: None, fingerprint, details: None }
+    pub(crate) fn new(bounds: Rect, title: Title, mask: Mask) -> Self {
+        // Two shards of one offer may share a title: their place tells them apart.
+        let mut hasher = DefaultHasher::new();
+        (bounds, &mask).hash(&mut hasher);
+        let fingerprint = hasher.finish();
+        Self { bounds, title: Arc::new(title), details: None, mask: Arc::new(mask), fingerprint, covered: false }
     }
 
-    pub(crate) fn with_details(mut self, details: Details, numbers: Mask) -> Self {
-        // A rerolled shard may keep its title while its percentage changes.
-        let mut hasher = DefaultHasher::new();
-        (self.fingerprint, details.color, &numbers).hash(&mut hasher);
-        self.fingerprint = hasher.finish();
-        self.details = Some(Arc::new(details));
-        self.numbers = Some(Arc::new(numbers));
-        self
+    pub(crate) fn with_details(self, details: Details) -> Self {
+        Self { details: Some(Arc::new(details)), ..self }
     }
 
     pub fn mask(&self) -> &Mask {
         &self.mask
     }
 
-    /// Identity of the title text, stable across frames of the same card.
+    /// Identity of the card on screen, stable across frames.
     pub fn fingerprint(&self) -> u64 {
         self.fingerprint
     }
 
     pub fn title_distance(&self, other: &Self) -> f64 {
-        if self.fingerprint == other.fingerprint {
-            0.0
-        } else if self.details.is_some() != other.details.is_some() {
-            1.0
-        } else {
-            self.mask.distance(&other.mask)
-        }
+        self.mask.distance(&other.mask)
     }
 
-    fn same_title(&self, other: &Self) -> bool {
-        let limit = if self.details.is_some() { SAME_ARENA_TITLE_DISTANCE } else { SAME_TITLE_DISTANCE };
-        self.title_distance(other) < limit
-    }
-
-    /// Whether a card with the same title may say something else: another number or rarity.
-    fn text_changed(&self, other: &Self) -> bool {
-        let (Some(a), Some(b)) = (&self.numbers, &other.numbers) else { return false };
-        let side = self.title.height() / 3;
+    /// Whether a card with the same title may say something else: a close title, another rarity
+    /// or, on an Arena card, other numbers. A reroll hides the card for a moment; comparing the
+    /// description instead would trip on the mouse pointer resting over it.
+    fn text_changed(&self, new: &Self) -> bool {
         let color = |card: &Self| card.details.as_ref().and_then(|d| d.color);
-        matches!((color(self), color(other)), (Some(x), Some(y)) if x != y)
-            || self.mask.patch_changed(&other.mask, side)
-            || a.patch_changed(b, side)
+        self.covered && self.details.is_some()
+            || matches!((color(self), color(new)), (Some(old), Some(new)) if old != new)
+            || self.mask.patch_changed(&new.mask, self.title.height() / 5)
     }
 }
 
@@ -237,32 +229,54 @@ impl Offer {
     pub fn key(&self) -> OfferKey {
         OfferKey { fingerprints: self.cards.iter().map(|c| c.fingerprint()).collect() }
     }
+
+    /// The offer once it is out of sight: what its cards say may have changed when they are back.
+    pub fn hidden(mut self) -> Self {
+        self.cards.iter_mut().for_each(|card| card.covered = true);
+        self
+    }
 }
 
-/// Keeps each previous card whose title only flickered (glow, animation), so the offer key,
-/// the ranking and the badges hold until a real change. A kept card listed in `refresh` (its
-/// title did not resolve) keeps its identity but takes the new crop: the first crop of an
-/// offer can catch the reveal's light sweep, and reading only that image would leave the card
-/// without a badge until the offer closes. So does an Arena card whose numbers may have changed
-/// under the same title: its new `details` tell the engine to read it again.
-pub fn stabilize(previous: Option<&Offer>, offer: Offer, refresh: &[u64]) -> Offer {
-    let Some(previous) = previous else { return offer };
-    if previous.cards.len() != offer.cards.len() {
-        return offer;
-    }
-    let cards = previous
-        .cards
-        .iter()
-        .zip(offer.cards)
-        .map(|(old, new)| {
-            if old.bounds != new.bounds || !old.same_title(&new) {
-                new
-            } else if refresh.contains(&old.fingerprint) || old.text_changed(&new) {
-                Card { title: new.title, details: new.details, mask: new.mask, numbers: new.numbers, ..old.clone() }
-            } else {
-                old.clone()
-            }
-        })
-        .collect();
-    Offer { cards }
+/// An offer carried over to the next frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Followed {
+    pub offer: Offer,
+    /// Cards still themselves that may say something else, to be read again.
+    pub changed: Vec<u64>,
+}
+
+/// Follows an offer into the next frame, so its ranking and badges hold until a real change:
+/// a card stays itself while its title only flickers, and while the frame does not show it
+/// (`None`: a tooltip, a reroll on its way). Without an offer to follow, every card must show.
+///
+/// A card kept also keeps the image it was read from, unless `refresh` asks for the newest one
+/// (it did not resolve: the first image of an offer can catch the reveal) or its text may have
+/// changed.
+pub fn stabilize(previous: Option<&Offer>, seen: Vec<Option<Card>>, refresh: impl Fn(u64) -> bool) -> Option<Followed> {
+    let same_place = |old: &Card, new: &Option<Card>| new.as_ref().is_none_or(|new| new.bounds == old.bounds);
+    let previous = previous.filter(|offer| {
+        offer.cards.len() == seen.len() && offer.cards.iter().zip(&seen).all(|(old, new)| same_place(old, new))
+    });
+    let Some(previous) = previous else {
+        let cards = seen.into_iter().collect::<Option<Vec<_>>>()?;
+        return Some(Followed { offer: Offer { cards }, changed: Vec::new() });
+    };
+    let mut changed = Vec::new();
+    let follow = |(old, new): (&Card, Option<Card>)| {
+        let Some(new) = new else { return Card { covered: true, ..old.clone() } };
+        if old.title_distance(&new) >= SAME_TITLE_DISTANCE {
+            return new;
+        }
+        let text_changed = old.text_changed(&new);
+        if text_changed {
+            changed.push(old.fingerprint);
+        }
+        if text_changed || refresh(old.fingerprint) {
+            Card { fingerprint: old.fingerprint, ..new }
+        } else {
+            Card { covered: false, ..old.clone() }
+        }
+    };
+    let cards = previous.cards.iter().zip(seen).map(follow).collect();
+    Some(Followed { offer: Offer { cards }, changed })
 }

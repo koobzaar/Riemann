@@ -7,7 +7,9 @@ mod command;
 mod event;
 mod game;
 mod output;
+mod pick;
 mod screen;
+mod shown;
 #[cfg(test)]
 mod tests;
 
@@ -15,13 +17,17 @@ use std::{collections::HashMap, sync::Arc};
 
 use riemann_vision::{Blocked, Offer, Size};
 
-use self::output::Status;
 pub use self::{
     event::{Capture, Command, Effect, Event, Window},
     output::{CaptureOrder, CaptureRate, Controls, OfferedCard},
 };
+use self::{
+    output::Status,
+    pick::Press,
+    shown::{Closed, Shown},
+};
 use crate::{
-    analysis::{Analysis, BackendFailure, Work, WorkCard, WorkOffer},
+    analysis::{Analysis, BackendFailure, Work, WorkOffer},
     api::{AugmentBindings, LiveMapping},
     game::{CritUnit, Match},
     i18n::Locale,
@@ -32,8 +38,11 @@ use crate::{
 const DISCONNECT_GRACE_S: f64 = 10.0;
 /// An analysis that failed is tried again after this.
 const RETRY_S: f64 = 1.0;
-/// A card whose title did not resolve is read again from a newer frame after this.
-const UNREADABLE_RETRY_S: f64 = 0.5;
+/// A card whose title did not resolve is read again from a newer frame after this: the first
+/// reading often catches it moving. Each time it fails the wait doubles, up to `MAX_DOUBLINGS`:
+/// a title the catalog lacks stays unknown.
+const UNREADABLE_RETRY_S: f64 = 0.25;
+const MAX_DOUBLINGS: u32 = 4;
 /// A panel that turns incomplete (a tooltip over a title) keeps its badges this long.
 const INCOMPLETE_GRACE_S: f64 = 2.0;
 /// A failed grab keeps what is shown while the last good frame is this recent.
@@ -67,6 +76,8 @@ struct Screen {
     seen_at: Option<f64>,
     /// Card titles by fingerprint: resolved ones are not read again.
     titles: HashMap<u64, (String, String)>,
+    /// What was read on each Arena card the evaluator understood: not read again either.
+    readings: HashMap<u64, crate::arena::Card>,
     corrections: HashMap<u64, String>,
     /// What was last read or typed on a card left without a title, for the player to correct.
     read: HashMap<u64, String>,
@@ -74,10 +85,8 @@ struct Screen {
     /// change.
     refused: HashMap<u64, String>,
     unreadable: Vec<u64>,
-    /// Arena cards whose text may have changed under the same title, to be read again.
+    /// Cards whose text may have changed under the same title, to be read again.
     reread: Vec<u64>,
-    /// Since when a ranked Arena offer reads as unreadable.
-    unreadable_since: Option<f64>,
 }
 
 #[derive(Debug, Default)]
@@ -86,6 +95,9 @@ struct Session {
     game: Option<Match>,
     first_legendary: FirstLegendary,
     chosen: Vec<String>,
+    /// Those of `chosen` that a press told, in Mayhem.
+    learned: Vec<String>,
+    press: Option<Press>,
     binding: Option<AugmentBindings>,
     selected_core_build: Option<Vec<String>>,
     respawned_at: Option<f64>,
@@ -96,7 +108,10 @@ struct Session {
     screen: Screen,
     submitted: Option<u64>,
     retry_at: Option<f64>,
-    shown: Option<Box<Analysis>>,
+    /// Readings in a row that left a card of this offer without a title.
+    failures: u32,
+    shown: Option<Shown>,
+    closed: Option<Closed>,
 }
 
 #[derive(Debug)]
@@ -160,7 +175,7 @@ impl Engine {
 
     pub fn handle(&mut self, event: Event, now: f64) -> Vec<Effect> {
         match event {
-            Event::ArenaPress(point) => self.arena_press(point, now),
+            Event::Press(point) => self.on_press(point, now),
             Event::Window(window) => self.on_window(window),
             Event::Game(read) => self.on_game(read, now),
             Event::Capture(game, capture) => self.on_capture(game, capture, now),
@@ -172,7 +187,7 @@ impl Engine {
         }
         let mut effects = Vec::new();
         self.step(now, &mut effects);
-        self.sent.diff(self.outputs(), &mut effects);
+        self.sent.diff(self.outputs(now), &mut effects);
         effects
     }
 
@@ -194,7 +209,8 @@ impl Engine {
     }
 
     fn show(&mut self, analysis: Option<Box<Analysis>>) {
-        self.session.shown = analysis;
+        let cards = self.session.screen.fingerprints();
+        self.session.shown = analysis.map(|analysis| Shown::new(analysis, cards));
         self.shown_changes += 1;
     }
 
@@ -290,9 +306,8 @@ impl Engine {
         self.catalog = Some(Arc::clone(&analysis.catalog));
         self.awaited = None;
         if let Some(result) = &analysis.arena {
-            if self.arena_result(result, now) {
-                self.show(Some(analysis));
-            }
+            self.arena_result(result, now);
+            self.replace_shown(analysis, now);
             return;
         }
         // The match's first reading came before any catalog: its Legendaries are known now.
@@ -300,6 +315,9 @@ impl Engine {
             self.invalidate(false);
         }
         self.screen_learns(&analysis, now);
+        if self.session.unpick_offered() {
+            self.invalidate(false);
+        }
         self.items_learn(&analysis);
         self.status = match &analysis.offered {
             Some(offered) if offered.backend.is_some() => {
@@ -313,8 +331,16 @@ impl Engine {
             None => Status::Recommendations,
         };
         if analysis.offered.is_some() || analysis.items.is_some() {
-            self.show(Some(analysis));
+            self.replace_shown(analysis, now);
         }
+    }
+
+    /// Cards were left without a title: they are read again.
+    fn retry_unreadable(&mut self, now: f64) {
+        let session = &mut self.session;
+        let due = now + UNREADABLE_RETRY_S * f64::from(1u32 << session.failures.min(MAX_DOUBLINGS));
+        session.failures += 1;
+        session.retry_at = Some(session.retry_at.map_or(due, |at| at.min(due)));
     }
 
     fn failed(&mut self, status: Status, now: f64) {
@@ -350,7 +376,10 @@ impl Engine {
             self.clear_screen();
         }
         let (pending, last) = self.health;
-        if self.session.shown.as_ref().is_some_and(|s| s.arena.is_none()) && !pending && now - last >= HEALTH_EVERY_S {
+        let session = &self.session;
+        let mayhem_shown =
+            session.screen.client.is_some() && session.shown.as_ref().is_some_and(|s| s.analysis.arena.is_none());
+        if mayhem_shown && !pending && now - last >= HEALTH_EVERY_S {
             self.health = (true, now);
             effects.push(Effect::CheckHealth(self.backends));
         }
@@ -382,24 +411,10 @@ impl Engine {
             return None;
         }
         let screen = &session.screen;
-        let offer = screen.offer.as_ref().map(|offer| WorkOffer {
-            cards: offer
-                .cards
-                .iter()
-                .map(|card| {
-                    let fingerprint = card.fingerprint();
-                    if let Some((id, name)) = screen.titles.get(&fingerprint) {
-                        WorkCard::Known(id.clone(), name.clone())
-                    } else if let Some(text) = screen.refused.get(&fingerprint) {
-                        WorkCard::Refused(text.clone())
-                    } else if let Some(text) = screen.corrections.get(&fingerprint) {
-                        WorkCard::Corrected(text.clone())
-                    } else {
-                        WorkCard::Unread(Arc::clone(&card.title))
-                    }
-                })
-                .collect(),
-        });
+        let offer = screen
+            .offer
+            .as_ref()
+            .map(|offer| WorkOffer { cards: offer.cards.iter().map(|card| screen.work(card)).collect() });
         Some(Work {
             revision: self.revision,
             arena: game.arena.as_ref().map(|_| session.arena.input(screen.offer.as_ref())),

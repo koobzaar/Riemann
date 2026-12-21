@@ -70,16 +70,43 @@ on the network.
 ## From a frame to a badge
 
 1. `capture` sends `Capture::Seen { client, panel }`, where `panel` is what `vision` found: an
-   offer with its cards, a blocked state (the reveal animation, an item selection), or nothing.
-2. The engine keeps each card's title by its signature, so a card already read is never read
-   again and a title the player corrected stays with that card, not its position.
-3. On a new offer the engine emits `Effect::Analyze(Work)`. The analysis reads each unread title
+   offer with its cards, the cards with some or all of them hidden (`Panel::Partial`: a tooltip,
+   a reroll, the closing animation), a blocked state (an item selection), or nothing.
+2. `vision::stabilize` follows the offer from frame to frame. A card stays itself, and keeps its
+   title and badge, while its title only flickers and while it is hidden. A title the player
+   corrected stays with that card, not its position.
+3. On a new card the engine emits `Effect::Analyze(Work)`. The analysis reads each unread title
    (OCR takes ~3 ms a title), resolves it from the cached catalog when it is exactly one name,
    else through `/v1/resolve/augment` or `/v1/resolve/item`, and asks `/v1/recommend/augments` and `/v1/recommend/items` in
-   parallel.
-4. The engine composes a `View`: every text already written in the player's language, every
-   rectangle in design pixels. It emits the view only when it changed.
-5. The overlay page lays the view out. It holds no game logic.
+   parallel. In Arena one request carries the three titles, each without the heading the game
+   writes over some names. A title that came to nothing is read again after 0.25 s, then at
+   growing intervals up to 4 s.
+4. `engine::shown` keeps what is on the overlay and the cards it ranked. Only those cards have a
+   badge, so a reroll takes one away and leaves the others. See "Badges hold".
+5. The engine composes a `View`: where the offered cards are, their badges and the Build panel,
+   every text already written in the player's language, every rectangle in design pixels. It
+   emits the view only when it changed.
+6. The overlay page lays the view out. It holds no game logic.
+
+### Badges hold
+
+A badge goes when its card does, and not because one frame could not be read:
+
+- An Arena shard has the same title with other numbers. A card that was hidden, or whose title or
+  rarity changed a little, is read again behind the badge it has.
+- An answer that knows less of a card still on screen waits 2 s for a better one. After that the
+  badges stay without their places.
+- The offer that closed last is remembered. If exactly the same cards are back (the scoreboard,
+  the options or the panel's own button hid them), so are their badges, and they are read again.
+- Out of sight (another window, a grab that failed for longer than 0.75 s) the overlay only
+  hides.
+
+### What the player picked
+
+The card pressed last is the pick once the panel closes. A press is dropped when a frame with
+every card readable shows it older than 2 s, or another card in its place. In Mayhem an augment
+that is on offer again was not picked, and comes off the list. In Arena the scoreboard decides.
+What the player types in Controls stands in both.
 
 The catalog (`/v1/catalog/live-mapping`, ~120 KB) is cached per game mode and dropped when
 `/health` reports another snapshot, a ranking names one, or the backend address changes.
@@ -99,7 +126,8 @@ mode but can be downloaded more.
   pixel wide until the page calls `overlay_ready`, and every page load shrinks it again: a page that
   fails to load (a browser error page) never covers the game.
 - **Controls.** A normal window opened from the tray: match status, the offered titles, each in
-  a field to correct (empty when the OCR could not read it), chosen augments, Weapon of Destiny, the overlay switch, the language
+  a field to correct (empty when the OCR could not read it), chosen augments (filled in by the
+  picks above), Weapon of Destiny, the overlay switch, the language
   and the backend address. Closing it hides it.
 - **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a 1920-pixel
   design stage scaled to the window; the engine sends card bounds already in design pixels.
