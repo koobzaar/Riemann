@@ -45,7 +45,10 @@ impl App {
         let Some(settings) = changed else { return };
         self.problems().settings = saver.save(&settings).err().map(|error| error.to_string());
         match change {
-            Change::Overlay(_) | Change::ToggleOverlay => self.tell(Command::Overlay(settings.overlay)),
+            Change::Overlay(_) | Change::ToggleOverlay => {
+                self.tell(Command::Overlay(settings.overlay));
+                self.tray.overlay_is(settings.overlay);
+            }
             Change::Locale(_) => {
                 let locale = locale_of(&settings, self.system);
                 self.tell(Command::Locale(locale));

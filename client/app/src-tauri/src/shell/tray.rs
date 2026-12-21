@@ -1,9 +1,10 @@
-//! The tray icon: Show controls · Overlay on/off · Quit. A left click shows the controls.
+//! The tray icon: Show controls · Show over the game, checked while it is on · Quit. A left
+//! click shows the controls.
 
 use riemann_core::i18n::Locale;
 use tauri::{
     AppHandle, Manager, Wry,
-    menu::{Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
@@ -41,7 +42,9 @@ impl Item {
 }
 
 pub struct Tray {
-    items: [MenuItem<Wry>; 3],
+    show: MenuItem<Wry>,
+    overlay: CheckMenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 impl std::fmt::Debug for Tray {
@@ -50,11 +53,12 @@ impl std::fmt::Debug for Tray {
     }
 }
 
-pub fn build(app: &AppHandle, locale: Locale) -> tauri::Result<Tray> {
+pub fn build(app: &AppHandle, locale: Locale, overlay_on: bool) -> tauri::Result<Tray> {
     let item = |item: Item| MenuItem::with_id(app, item.id(), item.label(locale), true, None::<&str>);
-    let tray = Tray { items: [item(Item::Show)?, item(Item::Overlay)?, item(Item::Quit)?] };
-    let [show, overlay, quit] = &tray.items;
-    let menu = Menu::with_items(app, &[show, overlay, quit])?;
+    let (id, label) = (Item::Overlay.id(), Item::Overlay.label(locale));
+    let overlay = CheckMenuItem::with_id(app, id, label, true, overlay_on, None::<&str>)?;
+    let tray = Tray { show: item(Item::Show)?, overlay, quit: item(Item::Quit)? };
+    let menu = Menu::with_items(app, &[&tray.show, &tray.overlay, &tray.quit])?;
     let mut builder = TrayIconBuilder::with_id("riemann")
         .tooltip("Riemann")
         .menu(&menu)
@@ -62,8 +66,11 @@ pub fn build(app: &AppHandle, locale: Locale) -> tauri::Result<Tray> {
         .on_menu_event(|app, event| match Item::of(event.id().as_ref()) {
             Some(Item::Show) => super::show_controls(app),
             Some(Item::Overlay) => {
-                if let Err(key) = app.state::<App>().apply(Change::ToggleOverlay) {
+                let app = app.state::<App>();
+                if let Err(key) = app.apply(Change::ToggleOverlay) {
                     eprintln!("tray overlay: {key}");
+                    // The click flipped the mark already.
+                    app.tray.overlay_is(app.store.get().overlay);
                 }
             }
             Some(Item::Quit) => app.exit(0),
@@ -83,10 +90,22 @@ pub fn build(app: &AppHandle, locale: Locale) -> tauri::Result<Tray> {
 
 impl Tray {
     pub fn relabel(&self, locale: Locale) {
-        for (menu_item, item) in self.items.iter().zip(Item::ALL) {
-            if let Err(error) = menu_item.set_text(item.label(locale)) {
+        for item in Item::ALL {
+            let label = item.label(locale);
+            let labelled = match item {
+                Item::Show => self.show.set_text(label),
+                Item::Overlay => self.overlay.set_text(label),
+                Item::Quit => self.quit.set_text(label),
+            };
+            if let Err(error) = labelled {
                 eprintln!("tray label: {error}");
             }
+        }
+    }
+
+    pub fn overlay_is(&self, on: bool) {
+        if let Err(error) = self.overlay.set_checked(on) {
+            eprintln!("tray overlay mark: {error}");
         }
     }
 }

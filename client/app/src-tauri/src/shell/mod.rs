@@ -162,7 +162,7 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
     };
     let runtime =
         runtime::start(engine, inputs, Arc::clone(&bridge), Arc::clone(&overlay) as Arc<dyn runtime::Overlay>)?;
-    let tray = tray::build(&handle, locale)?;
+    let tray = tray::build(&handle, locale, settings.overlay)?;
     let (changes, pending) = mpsc::sync_channel(CHANGE_CAPACITY);
     app.manage(App {
         store,

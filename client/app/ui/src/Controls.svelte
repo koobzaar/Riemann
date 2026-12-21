@@ -216,6 +216,7 @@
 
   <section>
     <h2 id="chosen">{s("controls.chosen")}</h2>
+    <p class="muted">{s("controls.chosen_learned")}</p>
     {#if controls?.mode === "arena"}<p class="muted">{s("controls.arena_levels")}</p>{/if}
     <form
       onsubmit={(event) => {
