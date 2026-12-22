@@ -203,6 +203,6 @@ language is one file.
 
 ## Install
 
-`npx tauri build` makes one per-user NSIS installer (about 4.4 MiB) with the WebView2
+`npx tauri build` makes one per-user NSIS installer (about 6 MiB) with the WebView2
 bootstrapper embedded. No Python, no certificate, no admin rights. The settings, the match being
 played and the log live in `%LOCALAPPDATA%\Riemann`.
