@@ -3454,7 +3454,7 @@ dependencies = [
 
 [[package]]
 name = "riemann-app"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "log",
  "riemann-core",
@@ -3473,7 +3473,7 @@ dependencies = [
 
 [[package]]
 name = "riemann-core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "riemann-testdata",
  "riemann-vision",
@@ -3484,7 +3484,7 @@ dependencies = [
 
 [[package]]
 name = "riemann-sources"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "log",
  "riemann-core",
@@ -3500,14 +3500,14 @@ dependencies = [
 
 [[package]]
 name = "riemann-testdata"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "png",
 ]
 
 [[package]]
 name = "riemann-vision"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "riemann-testdata",
  "serde",

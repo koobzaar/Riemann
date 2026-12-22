@@ -15,7 +15,7 @@
   <p><sub>Free · No account or access key · Patch 16.24 · <i>made by the math nerds</i></sub></p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.2/Riemann_0.2.2_x64-setup.exe"><b>⬇ Download for Windows (v0.2.2)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.3/Riemann_0.2.3_x64-setup.exe"><b>⬇ Download for Windows (v0.2.3)</b></a>
     ·
     <a href="https://github.com/koobzaar/Riemann/releases/latest">All releases</a>
     ·
@@ -100,7 +100,7 @@ If your version is older than **v0.2.1**, install the current one once. Riemann 
 
 You need **Windows 10 or 11** and League in **Borderless** mode at **1920×1080** or **2560×1440**.
 
-1. [Download Riemann for Windows](https://github.com/koobzaar/Riemann/releases/download/v0.2.2/Riemann_0.2.2_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning. The installer lacks a Windows publisher certificate. Riemann verifies future updates with its own signing key.
+1. [Download Riemann for Windows](https://github.com/koobzaar/Riemann/releases/download/v0.2.3/Riemann_0.2.3_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning. The installer lacks a Windows publisher certificate. Riemann verifies future updates with its own signing key.
 2. Launch Riemann. To change the overlay language, open **Controls** from the system tray and choose **English** or **Portuguese**.
 3. Queue for **ARAM: Mayhem** or **Arena**. The overlay appears when the match loads. Hover a card or item to see why it ranks where it does.
 
@@ -193,7 +193,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.2.2_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.2.3_x64-setup.exe
 ```
 
 </details>
