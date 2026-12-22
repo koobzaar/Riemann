@@ -6,6 +6,7 @@ mod arena;
 mod command;
 mod event;
 mod game;
+mod kept;
 mod output;
 mod pick;
 mod screen;
@@ -16,18 +17,21 @@ mod tests;
 use std::{collections::HashMap, sync::Arc};
 
 use riemann_vision::{Blocked, Offer, Size};
+use serde::{Deserialize, Serialize};
 
 pub use self::{
     event::{Capture, Command, Effect, Event, Window},
+    kept::Kept,
     output::{CaptureOrder, CaptureRate, Controls, OfferedCard},
 };
 use self::{
+    kept::Picks,
     output::Status,
     pick::Press,
     shown::{Closed, Shown},
 };
 use crate::{
-    analysis::{Analysis, BackendFailure, Work, WorkOffer},
+    analysis::{Analysis, BackendFailure, Items, Work, WorkOffer},
     api::{AugmentBindings, LiveMapping},
     game::{CritUnit, Match},
     i18n::Locale,
@@ -38,6 +42,15 @@ use crate::{
 const DISCONNECT_GRACE_S: f64 = 10.0;
 /// An analysis that failed is tried again after this.
 const RETRY_S: f64 = 1.0;
+/// While the backend stays silent the waits grow up to this: asking it more often would not
+/// help one that is overloaded.
+const MAX_RETRY_S: f64 = 5.0;
+/// The same, when the backend answered with something that would most likely come again.
+const BROKEN_RETRY_S: f64 = 15.0;
+/// The player is told once the backend has failed to answer for this long.
+const OFFLINE_AFTER_S: f64 = 3.0;
+/// The same, while an answer may still come.
+const SLOW_AFTER_S: f64 = 5.0;
 /// A card whose title did not resolve is read again from a newer frame after this: the first
 /// reading often catches it moving. Each time it fails the wait doubles, up to `MAX_DOUBLINGS`:
 /// a title the catalog lacks stays unknown.
@@ -47,8 +60,9 @@ const MAX_DOUBLINGS: u32 = 4;
 const INCOMPLETE_GRACE_S: f64 = 2.0;
 /// A failed grab keeps what is shown while the last good frame is this recent.
 const SAMPLE_MAX_AGE_S: f64 = 0.75;
-/// While something is shown, the backend is asked this often whether its catalog changed.
-const HEALTH_EVERY_S: f64 = 1.0;
+/// While something is shown, the backend is asked this often whether its catalog changed. Every
+/// analysis notices it too.
+const HEALTH_EVERY_S: f64 = 30.0;
 /// A new reading this far behind the last one is a new match.
 const CLOCK_REWIND_S: f64 = 5.0;
 const MAX_CHOSEN: usize = 4;
@@ -56,7 +70,8 @@ const MAX_CHOSEN: usize = 4;
 /// queueing behind it; the stale one stops at its next check.
 const MAX_IN_FLIGHT: usize = 2;
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum FirstLegendary {
     #[default]
     Unseen,
@@ -93,17 +108,15 @@ struct Screen {
 struct Session {
     arena: crate::arena::Tracker,
     game: Option<Match>,
-    first_legendary: FirstLegendary,
-    chosen: Vec<String>,
-    /// Those of `chosen` that a press told, in Mayhem.
-    learned: Vec<String>,
+    /// When the game's clock read zero.
+    began: f64,
+    picks: Picks,
     press: Option<Press>,
-    binding: Option<AugmentBindings>,
-    selected_core_build: Option<Vec<String>>,
+    /// The Build panel as it was when a build on offer was picked.
+    picker: Option<Box<Items>>,
     respawned_at: Option<f64>,
     auto_open: Option<bool>,
     minimized: bool,
-    opening_done: bool,
     display: DisplayState,
     screen: Screen,
     submitted: Option<u64>,
@@ -114,6 +127,13 @@ struct Session {
     closed: Option<Closed>,
 }
 
+/// The game does not answer, or answers with something that is no match.
+#[derive(Debug)]
+struct Outage {
+    since: f64,
+    status: Status,
+}
+
 #[derive(Debug)]
 pub struct Engine {
     locale: Locale,
@@ -121,14 +141,17 @@ pub struct Engine {
     confirm_mayhem: bool,
     overlay: bool,
     window: Option<Window>,
-    disconnected_at: Option<f64>,
+    outage: Option<Outage>,
+    kept: Option<Kept>,
+    /// When the first analysis that the backend failed to answer was asked for.
+    silent_since: Option<f64>,
     catalog: Option<Arc<LiveMapping>>,
     /// The snapshot a health check answered after the catalog was dropped: its download is on
     /// the way, so the same answer does not drop it again.
     awaited: Option<String>,
     revision: u64,
-    /// Revisions being analyzed.
-    in_flight: Vec<u64>,
+    /// The work handed out: its revision, and when.
+    in_flight: Vec<(u64, f64)>,
     forget_catalog: bool,
     health: (bool, f64),
     status: Status,
@@ -152,7 +175,9 @@ impl Engine {
             confirm_mayhem: false,
             overlay,
             window: None,
-            disconnected_at: None,
+            outage: None,
+            kept: None,
+            silent_since: None,
             catalog: None,
             awaited: None,
             revision: 0,
@@ -187,6 +212,7 @@ impl Engine {
         }
         let mut effects = Vec::new();
         self.step(now, &mut effects);
+        self.keep(&mut effects);
         self.sent.diff(self.outputs(now), &mut effects);
         effects
     }
@@ -197,7 +223,7 @@ impl Engine {
     }
 
     fn focused(&self) -> bool {
-        self.window.is_some_and(|w| w.focused) && self.disconnected_at.is_none() && self.overlay
+        self.window.is_some_and(|w| w.focused) && self.overlay
     }
 
     /// A new state: running work is stale. `hide` also drops what is shown.
@@ -232,6 +258,7 @@ impl Engine {
         self.awaited = None;
         self.shown_changes += 1;
         self.confirm_mayhem = false;
+        self.silent_since = None;
         self.invalidate(true);
     }
 
@@ -275,7 +302,8 @@ impl Engine {
 
     fn on_analyzed(&mut self, revision: u64, result: Result<Box<Analysis>, crate::analysis::AnalysisError>, now: f64) {
         use crate::analysis::AnalysisError as E;
-        self.in_flight.retain(|r| *r != revision);
+        let asked = self.in_flight.iter().position(|(running, _)| *running == revision);
+        let asked_at = asked.map_or(now, |index| self.in_flight.remove(index).1);
         if revision != self.revision || !self.focused() || self.session.screen.client.is_none() {
             return;
         }
@@ -288,6 +316,11 @@ impl Engine {
             Ok(analysis) => analysis,
             Err(E::Stale) => return,
             Err(E::Match(error)) => return self.failed(Status::Match(error), now),
+            Err(E::Panicked) => {
+                self.status = Status::BackendUnavailable;
+                self.session.retry_at = Some(now + BROKEN_RETRY_S);
+                return;
+            }
             Err(E::SnapshotChanged) => {
                 self.catalog = None;
                 self.session.screen.forget_titles();
@@ -295,13 +328,17 @@ impl Engine {
             }
             Err(E::Source(error)) => {
                 self.status = Status::BackendUnavailable;
-                // A broken answer would break again: the next state asks.
-                if BackendFailure::of(&error) == BackendFailure::Retry {
-                    self.session.retry_at = Some(now + RETRY_S);
-                }
+                let silent = now - *self.silent_since.get_or_insert(asked_at);
+                self.session.retry_at = Some(
+                    now + match BackendFailure::of(&error) {
+                        BackendFailure::Retry => silent.clamp(RETRY_S, MAX_RETRY_S),
+                        BackendFailure::Broken => BROKEN_RETRY_S,
+                    },
+                );
                 return;
             }
         };
+        let silent_since = self.silent_since.take();
         let first_catalog = self.catalog.is_none();
         self.catalog = Some(Arc::clone(&analysis.catalog));
         self.awaited = None;
@@ -322,6 +359,7 @@ impl Engine {
         self.status = match &analysis.offered {
             Some(offered) if offered.backend.is_some() => {
                 if offered.backend == Some(BackendFailure::Retry) {
+                    self.silent_since = silent_since.or(Some(asked_at));
                     let due = now + RETRY_S;
                     self.session.retry_at = Some(self.session.retry_at.map_or(due, |at| at.min(due)));
                 }
@@ -343,7 +381,9 @@ impl Engine {
         session.retry_at = Some(session.retry_at.map_or(due, |at| at.min(due)));
     }
 
+    /// The backend answered, but what it said cannot be used yet.
     fn failed(&mut self, status: Status, now: f64) {
+        self.silent_since = None;
         self.status = status;
         self.session.retry_at = Some(now + RETRY_S);
     }
@@ -353,24 +393,24 @@ impl Engine {
         let Some(items) = &analysis.items else { return };
         let session = &mut self.session;
         let mayhem = session.game.as_ref().is_some_and(|g| g.mode == crate::api::GameMode::AramMayhem);
-        if !session.opening_done
+        if !session.picks.opening_done
             && mayhem
             && items.display == DisplayState::Shop
             && items.builds.is_empty()
             && (items.selected_build.is_none() || items.path.iter().any(|item| item.owned))
         {
-            session.opening_done = true;
+            session.picks.opening_done = true;
             self.refresh_display(false);
         }
         let session = &mut self.session;
         if items.selected_build.is_none() {
-            session.selected_core_build = None;
+            session.picks.selected_core_build = None;
         }
     }
 
     fn step(&mut self, now: f64, effects: &mut Vec<Effect>) {
-        if self.disconnected_at.is_some_and(|at| now - at >= DISCONNECT_GRACE_S) {
-            self.apply_match(None);
+        if self.outage.as_ref().is_some_and(|outage| now - outage.since >= DISCONNECT_GRACE_S) {
+            self.apply_match(None, now);
         }
         if !self.focused() || self.session.game.is_none() {
             self.clear_screen();
@@ -386,17 +426,21 @@ impl Engine {
         if std::mem::take(&mut self.forget_catalog) {
             effects.push(Effect::ForgetCatalog);
         }
-        let running = self.in_flight.contains(&self.revision);
-        if self.session.arena.standings_due(running) {
+        if self.session.arena.standings_due(self.analyzing()) {
             self.invalidate(false);
         }
         if let Some(work) = self.due_work(now) {
             self.session.screen.reread.clear();
-            self.in_flight.push(self.revision);
+            self.in_flight.push((self.revision, now));
             self.session.submitted = Some(self.revision);
             self.session.retry_at = None;
             effects.push(Effect::Analyze(Box::new(work)));
         }
+    }
+
+    /// The current state is being analyzed.
+    fn analyzing(&self) -> bool {
+        self.in_flight.iter().any(|(running, _)| *running == self.revision)
     }
 
     fn due_work(&self, now: f64) -> Option<Work> {
@@ -406,7 +450,7 @@ impl Engine {
         let wanted =
             (session.screen.offer.is_some() && game.arena.is_none()) || session.display != DisplayState::Hidden;
         let due = session.submitted != Some(self.revision) || session.retry_at.is_some_and(|at| now >= at);
-        let busy = self.in_flight.contains(&self.revision) || self.in_flight.len() >= MAX_IN_FLIGHT;
+        let busy = self.analyzing() || self.in_flight.len() >= MAX_IN_FLIGHT;
         if busy || !self.focused() || !wanted || !due {
             return None;
         }
@@ -422,10 +466,10 @@ impl Engine {
             offer,
             locale: self.locale,
             reading: self.reading(),
-            chosen: session.chosen.clone(),
-            binding: session.binding.clone(),
+            chosen: session.picks.chosen.clone(),
+            binding: session.picks.binding.clone(),
             display: session.display,
-            selected_core_build: session.selected_core_build.clone(),
+            selected_core_build: session.picks.selected_core_build.clone(),
         })
     }
 }

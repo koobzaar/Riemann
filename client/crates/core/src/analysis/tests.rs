@@ -308,10 +308,48 @@ fn a_picked_core_build_is_sent_even_after_the_first_legendary() {
     };
     let (before, items) = sent(vec![1058]);
     assert_eq!(before, Some(serde_json::json!(picked)));
-    let sources: Vec<BuildSource> = items.builds.iter().map(|b| b.source).collect();
+    assert!(items.builds.is_empty() && items.selected_build.as_ref() == Some(&picked), "picked: nothing to choose");
+    let offered = analyzer(Arc::new(Recorded::default())).run(&work(ryze(vec![1058]))).expect("recorded");
+    let builds = offered.items.expect("the Build panel").builds;
+    let sources: Vec<BuildSource> = builds.iter().map(|b| b.source).collect();
     assert_eq!(sources, [BuildSource::Popular, BuildSource::Popular, BuildSource::Riemann]);
     let (after, _) = sent(vec![6657]);
     assert_eq!(after, Some(serde_json::json!(picked)), "the backend still receives the route after a purchase");
+}
+
+#[test]
+fn a_finished_item_the_catalog_has_no_class_for_does_not_end_the_build() {
+    let backend = Arc::new(Recorded::default());
+    // Rod of Ages, Hextech Gunblade and Rite of Ruin.
+    let analysis = analyzer(Arc::clone(&backend)).run(&work(ryze(vec![6657, 3146, 3430]))).expect("recorded");
+    let items = analysis.items.expect("the panel");
+    assert!(!items.complete && items.post_core && !items.shop.is_empty(), "the next item comes from past the core");
+    let shops = backend.requests().into_iter().filter(|request| request["item_pool"] == "shop").count();
+    assert_eq!(shops, 1, "asked once");
+}
+
+#[test]
+fn a_purchase_outside_the_picked_build_takes_the_place_of_its_last_item() {
+    let picked = ["archangel_s_staff", "rabadon_s_deathcap", "actualizer"].map(str::to_owned);
+    let sent = |items: Vec<u32>| {
+        let backend = Arc::new(Recorded::default());
+        let mut w = work(ryze(items));
+        w.selected_core_build = Some(picked.to_vec());
+        let items = analyzer(Arc::clone(&backend)).run(&w).expect("recorded").items.expect("the panel");
+        let shop = backend.requests().into_iter().find(|request| request["item_pool"] == "shop").expect("asked");
+        let left: Vec<String> = items.shop.iter().filter(|row| !row.required).map(|row| row.id.clone()).collect();
+        (shop["selected_core_build"].clone(), left)
+    };
+    // The backend follows a build only when every Legendary owned is part of it.
+    let (route, mut left) = sent(vec![6657]);
+    assert_eq!(route, serde_json::json!(["rod_of_ages", "archangel_s_staff", "rabadon_s_deathcap"]));
+    left.sort();
+    assert_eq!(left, ["actualizer", "archangel_s_staff", "rabadon_s_deathcap"], "all of it is still to buy");
+
+    // Seraph's Embrace is the Archangel's Staff of the build.
+    let (route, left) = sent(vec![3040]);
+    assert_eq!(route, serde_json::json!(picked));
+    assert!(!left.contains(&"archangel_s_staff".to_owned()), "{left:?}");
 }
 
 #[test]

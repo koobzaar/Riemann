@@ -68,6 +68,8 @@
   "ui.aug_weak": "Below average on champion",
   "ui.switch_build": "↺ Switch build",
   "ui.release_build": "↺ Release build",
+  "ui.restore_build": "↺ Back to my build",
+  "ui.offline": "Server not answering",
   "ui.pick_click": "click to select",
   "ui.reanalyze": "↺ Re-analysis · Swap",
   "ui.sell": "Sell",

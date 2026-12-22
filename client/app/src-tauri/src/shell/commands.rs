@@ -13,6 +13,9 @@ use tauri::State;
 use super::{App, Change, bridge::Snapshot};
 use crate::settings::backend_url;
 
+/// A script error with its stack, cut there.
+const MAX_MESSAGE: usize = 1000;
+
 /// The latest outputs, for a page that loads after they were emitted.
 #[tauri::command]
 pub fn snapshot(app: State<'_, App>) -> Snapshot {
@@ -49,7 +52,7 @@ pub enum UiCommand {
     SelectBuild {
         ids: Vec<String>,
     },
-    ClearBuild,
+    SwitchBuild,
     Locale {
         code: String,
     },
@@ -78,7 +81,7 @@ pub fn send(app: State<'_, App>, command: UiCommand) -> Result<(), &'static str>
         UiCommand::Chosen { texts } => app.send(Command::Chosen(texts)),
         UiCommand::Bind { text } => app.send(Command::Bind(text)),
         UiCommand::SelectBuild { ids } => app.send(Command::SelectBuild(ids)),
-        UiCommand::ClearBuild => app.send(Command::ClearBuild),
+        UiCommand::SwitchBuild => app.send(Command::SwitchBuild),
         UiCommand::Locale { code } if code.is_empty() || Locale::available().any(|(known, _)| known == code) => {
             app.apply(Change::Locale(code))
         }
@@ -95,7 +98,7 @@ pub fn send(app: State<'_, App>, command: UiCommand) -> Result<(), &'static str>
 #[tauri::command]
 pub fn regions(app: State<'_, App>, clicks: Vec<DesignRect>, hovers: Vec<DesignRect>) -> Result<(), &'static str> {
     app.runtime.shared.set_regions(clicks, hovers).map_err(|error| {
-        eprintln!("regions: {error}");
+        log::warn!("regions: {error}");
         "error.regions"
     })
 }
@@ -107,6 +110,20 @@ pub fn overlay_ready(app: State<'_, App>, window: tauri::WebviewWindow) {
     if window.label() == super::OVERLAY {
         app.overlay.loaded();
     }
+}
+
+/// The overlay page's answer to a `pulse`.
+#[tauri::command]
+pub fn overlay_alive(app: State<'_, App>, window: tauri::WebviewWindow) {
+    if window.label() == super::OVERLAY {
+        app.overlay.alive();
+    }
+}
+
+/// What failed in a page's script, for the log.
+#[tauri::command]
+pub fn page_error(window: tauri::WebviewWindow, message: String) {
+    log::warn!("{} page: {}", window.label(), message.chars().take(MAX_MESSAGE).collect::<String>());
 }
 
 /// A drag of the Build bar started or ended: while it lasts the overlay keeps the mouse, and a

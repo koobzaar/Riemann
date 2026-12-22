@@ -29,8 +29,8 @@
     body?: number;
   } = $props();
 
-  /** CSS pixels the pointer travels before a press becomes a drag. */
-  const DRAG_START = 4;
+  /** Design pixels the pointer travels before a press becomes a drag: a quick click slides a little. */
+  const DRAG_START = 12;
   let pressed: { id: number; x: number; y: number; from: DesignPoint; moved: boolean } | null = null;
 
   function down(event: PointerEvent) {
@@ -44,7 +44,7 @@
     if (pressed === null) return;
     const dx = event.clientX - pressed.x;
     const dy = event.clientY - pressed.y;
-    if (!pressed.moved && Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_START) return;
+    if (!pressed.moved && Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_START * scale) return;
     pressed.moved = true;
     onmove({ x: pressed.from.x + dx / scale, y: pressed.from.y + dy / scale });
   }
@@ -85,7 +85,7 @@
   $effect(() => () => release(false));
 
   function switchBuild() {
-    send({ kind: "clear_build" }).then((refused) => refused && console.error(refused));
+    send({ kind: "switch_build" }).then((refused) => refused && console.error(refused));
   }
 </script>
 
@@ -108,6 +108,7 @@
     {#if panel.switch_build}
       <button class="switch" onclick={switchBuild} {@attach clickable}>{panel.switch_build}</button>
     {/if}
+    {#if panel.offline}<span class="offline">{panel.offline}</span>{/if}
   </div>
   {#if panel.body}
     {@const body = panel.body}
@@ -150,6 +151,7 @@
     position: absolute;
     bottom: 100%;
     display: flex;
+    max-width: 100%;
     height: 24px;
   }
   button {
@@ -184,6 +186,10 @@
   .arrow {
     margin-left: auto;
   }
+  .switch,
+  .offline {
+    flex: none;
+  }
   .switch {
     border-radius: 9px 9px 0 0;
     margin-left: 2px;
@@ -194,6 +200,27 @@
   }
   .switch:hover {
     color: var(--gold-hi);
+  }
+  .offline {
+    display: flex;
+    align-items: center;
+    align-self: center;
+    gap: 6px;
+    height: 20px;
+    margin-left: 4px;
+    border-radius: 10px;
+    padding: 0 8px;
+    background: var(--panel-bg);
+    color: var(--muted);
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .offline::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--down);
   }
   .panel {
     box-sizing: border-box;

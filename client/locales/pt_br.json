@@ -68,6 +68,8 @@
   "ui.aug_weak": "Abaixo da média no campeão",
   "ui.switch_build": "↺ Trocar build",
   "ui.release_build": "↺ Soltar rota",
+  "ui.restore_build": "↺ Voltar à rota",
+  "ui.offline": "Servidor sem resposta",
   "ui.pick_click": "clique para abrir",
   "ui.reanalyze": "↺ Reanálise · Trocar",
   "ui.sell": "Vender",

@@ -1,7 +1,10 @@
 //! A latest-wins hand-over: the engine puts without waiting, a worker takes the newest value,
 //! and a value no worker took yet is replaced.
 
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::{
+    sync::{Condvar, Mutex, PoisonError},
+    time::Duration,
+};
 
 #[derive(Debug)]
 pub struct Slot<T> {
@@ -26,6 +29,13 @@ impl<T> Slot<T> {
     /// A value waits: whatever the taker is doing is already out of date.
     pub fn pending(&self) -> bool {
         self.value.lock().unwrap_or_else(PoisonError::into_inner).is_some()
+    }
+
+    /// The value, if one comes before `wait` is over.
+    pub fn take_within(&self, wait: Duration) -> Option<T> {
+        let slot = self.value.lock().unwrap_or_else(PoisonError::into_inner);
+        let waited = self.ready.wait_timeout_while(slot, wait, |value| value.is_none());
+        waited.unwrap_or_else(PoisonError::into_inner).0.take()
     }
 
     pub fn take(&self) -> T {

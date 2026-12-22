@@ -80,7 +80,7 @@ pub enum Body {
 }
 
 pub(super) fn preview(items: &Items) -> Option<Tile> {
-    if items.complete || !items.builds.is_empty() && !items.shop.first().is_some_and(|r| r.required) {
+    if items.complete {
         return None;
     }
     let steps = steps(items);
@@ -89,8 +89,17 @@ pub(super) fn preview(items: &Items) -> Option<Tile> {
         .find(|(r, s)| r.id == TEAR_ID && *s != Step::Owned)
         .or_else(|| steps.iter().find(|(_, s)| *s == Step::Next))
         .map(|(row, _)| *row)
-        .or(items.shop.first())?;
+        .or(items.shop.first())
+        .or(items.builds.first().and_then(|build| build.items.first()))?;
     Some(Tile { ledger: None, ..Tile::of(row) })
+}
+
+/// What the button beside the bar does, as a locale key.
+pub(super) fn switch(items: &Items, released: bool) -> Option<&'static str> {
+    if items.selected_build.is_none() {
+        return (released && items.builds.is_empty() && !items.complete).then_some("ui.restore_build");
+    }
+    Some(if items.path.iter().any(|item| item.owned) { "ui.release_build" } else { "ui.switch_build" })
 }
 
 pub(super) fn body(items: &Items, locale: Locale) -> Body {
@@ -125,10 +134,11 @@ fn with_augment(label: &str, augment: Option<&String>, locale: Locale) -> String
 
 fn picker(items: &Items, footer: Footer, locale: Locale) -> Body {
     // A chosen augment asks for this item (an upgrade, Weapon of Destiny's class item): it
-    // comes before picking a build.
-    let required = items.shop.first().filter(|first| first.required).map(|first| Labeled {
-        label: with_augment(locale.t("ui.buy_first"), first.augment.as_ref(), locale),
-        tile: Tile::of(first).step(Step::Next),
+    // comes before picking a build. With a finished item owned the shopping goes on without one.
+    let under_way = items.path.iter().any(|row| row.owned);
+    let required = items.shop.first().filter(|first| first.required || under_way).map(|first| {
+        let label = locale.t(if first.required { "ui.buy_first" } else { "ui.buy_now" });
+        Labeled { label: with_augment(label, first.augment.as_ref(), locale), tile: Tile::of(first).step(Step::Next) }
     });
     Body::Picker {
         required: required.map(Box::new),

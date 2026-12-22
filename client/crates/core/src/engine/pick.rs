@@ -2,7 +2,7 @@
 
 use riemann_vision::Offer;
 
-use super::{Engine, MAX_CHOSEN, Session};
+use super::{Engine, MAX_CHOSEN, Session, kept::Picks};
 use crate::{
     arena::{Action, Choice},
     view::{DesignPoint, DesignRect},
@@ -67,7 +67,7 @@ impl Session {
     /// An augment on offer again was not picked: the scoreboard or the options hid the cards
     /// right after a press the game did not take.
     pub(super) fn unpick_offered(&mut self) -> bool {
-        let Self { screen, learned, chosen, .. } = self;
+        let Self { screen, picks: Picks { learned, chosen, .. }, .. } = self;
         let cards = screen.offer.iter().flat_map(|offer| &offer.cards);
         let offered: Vec<&String> =
             cards.filter_map(|card| screen.titles.get(&card.fingerprint())).map(|(augment, _)| augment).collect();
@@ -107,9 +107,9 @@ impl Engine {
             return;
         };
         let session = &mut self.session;
-        if session.chosen.len() < MAX_CHOSEN && !session.chosen.contains(&augment) {
-            session.chosen.push(augment.clone());
-            session.learned.push(augment);
+        if session.picks.chosen.len() < MAX_CHOSEN && !session.picks.chosen.contains(&augment) {
+            session.picks.chosen.push(augment.clone());
+            session.picks.learned.push(augment);
             self.bind_first_legendary();
             self.invalidate(false);
         }

@@ -98,6 +98,34 @@ impl Session {
 }
 
 impl Engine {
+    /// The Build panel changes with the click; the analysis it asks for completes it.
+    pub(super) fn follow_build(&mut self, build: Option<Vec<String>>) {
+        self.session.picks.selected_core_build = build;
+        self.invalidate(false);
+        let Session { shown, picker, picks, .. } = &mut self.session;
+        let Some((items, catalog, locale)) = shown.as_mut().and_then(|shown| {
+            let Analysis { items, catalog, locale, .. } = &mut *shown.analysis;
+            Some((items.as_mut()?, catalog, *locale))
+        }) else {
+            return;
+        };
+        match &picks.selected_core_build {
+            Some(ids) => {
+                let followed = items.following(ids, catalog, locale);
+                let before = std::mem::replace(items, followed);
+                if !before.builds.is_empty() {
+                    *picker = Some(Box::new(before));
+                }
+            }
+            // Bought something since: what was on offer then is no longer.
+            None => match picker.take().filter(|picker| picker.owned().eq(items.owned())) {
+                Some(picker) => *items = *picker,
+                None => items.selected_build = None,
+            },
+        }
+        self.shown_changes += 1;
+    }
+
     /// Shows a new analysis, unless it knows less of the cards on screen (a new card read
     /// mid-animation, a backend that failed once): that waits a moment for a better one.
     pub(super) fn replace_shown(&mut self, analysis: Box<Analysis>, now: f64) {

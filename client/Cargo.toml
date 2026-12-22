@@ -15,6 +15,7 @@ riemann-testdata = { path = "crates/testdata" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 thiserror = "2"
+log = { version = "0.4", features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -27,4 +28,3 @@ unwrap_used = "warn"
 [profile.release]
 lto = "thin"
 codegen-units = 1
-panic = "abort"

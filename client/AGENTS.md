@@ -98,8 +98,10 @@ the controls window.
 
 ## Debugging
 
-- **Logs.** `eprintln!` lines from Rust show in the terminal that runs `npx tauri dev`. Release
-  builds have no console; problems the player must see go to the controls window instead.
+- **Logs.** `log::info!`, `warn!` and `error!` go to `%LOCALAPPDATA%\Riemann\riemann.log`, and in
+  debug builds to the terminal that runs `npx tauri dev` too. Panics and errors in the pages'
+  scripts land there. Never log a key or a player's name; problems the player must see go to the
+  controls window.
 - **Pages.** In debug builds, right-click Controls and choose Inspect. The in-game overlay blocks the context menu. Every
   output is also kept for the `snapshot` command, so a reloaded page shows the current state.
 - **Settings** live in `%LOCALAPPDATA%\Riemann\settings.json`. Delete it to start fresh.
@@ -209,9 +211,9 @@ game), used to read and resolve card titles. Keep them apart.
 ### The UI
 
 Svelte 5 with runes and TypeScript, two pages. The page lays out at a 1920-pixel-wide design
-stage scaled to the window, receives `view`, `controls`, `info`, `ocr` and `cursor` events, and calls the
-`snapshot`, `strings`, `send`, `regions` and `drag` commands. It holds no game logic and makes
-no network calls. The overlay is click-through except over the regions the page reports, so
+stage scaled to the window, receives `view`, `controls`, `info`, `ocr`, `cursor` and `pulse` events, and
+calls the commands in `shell/commands.rs`. It holds no game logic and makes no network calls. It must
+answer every `pulse`: a page that goes quiet is loaded again. The overlay is click-through except over the regions the page reports, so
 any new clickable element must be in `regions`.
 
 ## Tests

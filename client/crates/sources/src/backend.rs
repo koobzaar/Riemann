@@ -17,8 +17,9 @@ use crate::http;
 /// On the same machine a request that takes longer is a stalled service: the overlay is better
 /// off retrying on its next cycle than waiting.
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(1);
-/// A hosted backend adds the network round trips (TLS handshake on a new connection included).
-const REMOTE_TIMEOUT: Duration = Duration::from_millis(2500);
+/// A hosted backend is shared and small: an answer takes 1 to 2 s, and 3 s while it syncs its
+/// catalog. One given up on is work it does for nothing.
+const REMOTE_TIMEOUT: Duration = Duration::from_secs(6);
 
 #[derive(Debug)]
 pub(crate) struct HttpBackend {

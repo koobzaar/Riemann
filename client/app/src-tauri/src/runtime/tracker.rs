@@ -162,7 +162,7 @@ fn language(game_exe: &Path) -> Option<Locale> {
     match riot_settings::game_language(game_exe) {
         Ok(tag) => tag.and_then(|tag| Locale::for_language(&tag.replace('_', "-"))),
         Err(error) => {
-            eprintln!("game language: {error}");
+            log::warn!("game language: {error}");
             None
         }
     }

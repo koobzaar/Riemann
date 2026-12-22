@@ -8,12 +8,12 @@ use std::{
         atomic::{AtomicU64, Ordering},
         mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError},
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use riemann_core::{
     analysis::{Catalog, Work},
-    engine::{Effect, Engine, Event},
+    engine::{Effect, Engine, Event, Kept},
     i18n::Locale,
 };
 
@@ -30,12 +30,17 @@ pub struct Wiring<O> {
     pub revision: Arc<AtomicU64>,
     pub health: SyncSender<u64>,
     pub capture: Arc<CaptureControl>,
+    pub matches: Arc<Slot<Box<Kept>>>,
     pub shared: Arc<Shared>,
     pub outputs: O,
 }
 
 pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
+    // The time of day, for what is saved to hold after a restart, but one that never steps when
+    // Windows sets its clock.
+    let began = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     let start = Instant::now();
+    let mut status = String::new();
     // Answers the engine owes itself (work replaced before it started), handled first.
     let mut pending = VecDeque::new();
     loop {
@@ -47,7 +52,7 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
                 Err(RecvTimeoutError::Disconnected) => return,
             },
         };
-        let effects = engine.handle(event, start.elapsed().as_secs_f64());
+        let effects = engine.handle(event, (began + start.elapsed()).as_secs_f64());
         wiring.revision.store(engine.revision(), Ordering::Release);
         for effect in effects {
             match effect {
@@ -69,9 +74,16 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
                 }
                 Effect::Controls(controls) => {
                     wiring.shared.in_match.store(controls.mode.is_some(), Ordering::Release);
+                    if controls.status != status {
+                        log::info!("{}", controls.status);
+                        status.clone_from(&controls.status);
+                    }
                     wiring.outputs.controls(controls);
                 }
                 Effect::Capture(order) => wiring.capture.set(order),
+                Effect::Keep(kept) => {
+                    wiring.matches.put(kept);
+                }
                 // A language not loaded yet is replaced: only the newest matters.
                 Effect::Reading(language) => {
                     wiring.languages.put(language);

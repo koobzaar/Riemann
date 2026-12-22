@@ -194,6 +194,8 @@ export interface PanelView {
   minimized: boolean;
   preview: Tile | null;
   switch_build: string | null;
+  /** Said on the bar while the backend does not answer. */
+  offline?: string;
   body: Body | null;
 }
 
@@ -260,7 +262,7 @@ export type UiCommand =
   | { kind: "chosen"; texts: string[] }
   | { kind: "bind"; text: string }
   | { kind: "select_build"; ids: string[] }
-  | { kind: "clear_build" }
+  | { kind: "switch_build" }
   | { kind: "locale"; code: string }
   | { kind: "backend"; url: string; key: string }
   | { kind: "bar"; x: number; y: number };

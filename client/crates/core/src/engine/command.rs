@@ -24,13 +24,16 @@ impl Engine {
             Command::Chosen(texts) => self.choose(&texts),
             Command::Bind(text) => self.bind(&text),
             Command::SelectBuild(ids) if !ids.is_empty() => {
-                self.session.selected_core_build = Some(ids);
-                self.invalidate(false);
+                self.session.picks.released = None;
+                self.follow_build(Some(ids));
             }
             Command::SelectBuild(_) => {}
-            Command::ClearBuild => {
-                if self.session.selected_core_build.take().is_some() {
-                    self.invalidate(false);
+            Command::SwitchBuild => {
+                let picks = &mut self.session.picks;
+                let taken_back = picks.released.take();
+                picks.released = picks.selected_core_build.take();
+                if picks.released.is_some() || taken_back.is_some() {
+                    self.follow_build(taken_back.filter(|_| self.session.picks.released.is_none()));
                 }
             }
             Command::Locale(locale) if locale != self.locale => {
@@ -60,6 +63,7 @@ impl Engine {
                 Err(Unnamed::Shared(ids)) => {
                     let kept = self
                         .session
+                        .picks
                         .chosen
                         .iter()
                         .find(|id| ids.contains(id) && !unique.contains(id) && !chosen.contains(id));
@@ -81,15 +85,15 @@ impl Engine {
         if chosen.len() > MAX_CHOSEN {
             return;
         }
-        self.session.chosen = chosen;
-        self.session.learned.clear();
+        self.session.picks.chosen = chosen;
+        self.session.picks.learned.clear();
         self.bind_first_legendary();
         self.invalidate(true);
     }
 
     fn bind(&mut self, text: &str) {
         let text = text.trim();
-        self.session.binding = if text.is_empty() {
+        self.session.picks.binding = if text.is_empty() {
             None
         } else {
             let Some(item) = self.catalog.as_ref().and_then(|c| c.legendary_named(text)) else {

@@ -7,13 +7,18 @@ mod capture;
 mod capture_thread;
 mod engine;
 mod inputs;
+mod keeper;
 mod reading;
 mod slot;
 mod swap;
+#[cfg(test)]
+mod tests;
 mod tracker;
 
 use std::{
     io,
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::PathBuf,
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicIsize, AtomicU64},
@@ -31,6 +36,7 @@ use riemann_core::{
 use riemann_vision::Rect;
 
 pub use self::{
+    keeper::load as load_match,
     reading::{BuildReader, Ocr},
     swap::{NoReader, Swap},
 };
@@ -50,6 +56,9 @@ pub trait Outputs: Clone + Send + 'static {
     fn view(&self, view: View);
     fn controls(&self, controls: Controls);
     fn ocr(&self, ocr: Ocr);
+    /// A thread died of a bug. The others would go on without it, for a player who sees nothing
+    /// happen: the app must start again.
+    fn broken(&self, thread: &str);
 }
 
 /// The overlay window, as the tracker drives it. Every call comes from the tracker thread.
@@ -112,6 +121,8 @@ pub struct Inputs {
     pub backend: Arc<Swap<dyn Backend>>,
     pub reader: Arc<Swap<dyn TitleReader>>,
     pub build_reader: BuildReader,
+    /// Where the match being played is saved.
+    pub match_file: Option<PathBuf>,
 }
 
 /// The running threads' entry points for the shell.
@@ -121,8 +132,15 @@ pub struct Runtime {
     pub shared: Arc<Shared>,
 }
 
-fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> io::Result<()> {
-    thread::Builder::new().name(name.into()).spawn(job).map(drop)
+/// Starts a thread that the app cannot do without.
+pub fn spawn(name: &str, outputs: &impl Outputs, job: impl FnOnce() + Send + 'static) -> io::Result<()> {
+    let (thread, outputs) = (name.to_owned(), outputs.clone());
+    let run = move || {
+        if catch_unwind(AssertUnwindSafe(job)).is_err() {
+            outputs.broken(&thread);
+        }
+    };
+    thread::Builder::new().name(name.into()).spawn(run).map(drop)
 }
 
 pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc<dyn Overlay>) -> io::Result<Runtime> {
@@ -131,6 +149,7 @@ pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc
     let shared = Arc::new(Shared::default());
     let slot = Arc::new(slot::Slot::default());
     let languages = Arc::new(slot::Slot::default());
+    let matches = Arc::new(slot::Slot::default());
     let capture = Arc::new(capture_thread::CaptureControl::default());
     let analyzer = Analyzer {
         backend: Arc::clone(&inputs.backend) as Arc<dyn Backend>,
@@ -149,26 +168,33 @@ pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc
         revision: Arc::clone(&analyzer.revision),
         health,
         capture: Arc::clone(&capture),
+        matches: Arc::clone(&matches),
         shared: Arc::clone(&shared),
         outputs: outputs.clone(),
     };
-    spawn("engine", move || engine::run(engine, wiring))?;
+    spawn("engine", &outputs, move || engine::run(engine, wiring))?;
     for n in 0..WORKERS {
         let (slot, analyzer, events) = (Arc::clone(&slot), analyzer.clone(), events.clone());
-        spawn(&format!("analysis-{n}"), move || analysis::work(&slot, &analyzer, &events))?;
+        spawn(&format!("analysis-{n}"), &outputs, move || analysis::work(&slot, &analyzer, &events))?;
     }
     let (game, game_shared, game_events) = (inputs.game, Arc::clone(&shared), events.clone());
-    spawn("game", move || inputs::poll_game(game, &game_shared.in_match, &game_events))?;
+    spawn("game", &outputs, move || inputs::poll_game(game, &game_shared.in_match, &game_events))?;
     let (backend, health_events) = (inputs.backend, events.clone());
-    spawn("health", move || inputs::check_health(backend.as_ref(), &health_requests, &health_events))?;
+    spawn("health", &outputs, move || inputs::check_health(backend.as_ref(), &health_requests, &health_events))?;
     let (capture_shared, capture_events, overlay_id, frames) =
         (Arc::clone(&shared), events.clone(), overlay.id(), inputs.frames);
-    spawn("capture", move || {
+    spawn("capture", &outputs, move || {
         capture_thread::capture(&capture, &capture_shared, overlay_id, frames, &capture_events);
     })?;
     let (reader, build_reader, reader_events) = (inputs.reader, inputs.build_reader, events.clone());
-    spawn("ocr-load", move || reading::read_in(&languages, &reader, build_reader, &outputs, &reader_events))?;
+    let reader_outputs = outputs.clone();
+    spawn("ocr-load", &outputs, move || {
+        reading::read_in(&languages, &reader, build_reader, reading::RETRY, &reader_outputs, &reader_events);
+    })?;
+    if let Some(file) = inputs.match_file {
+        spawn("match", &outputs, move || keeper::save_all(&file, &matches))?;
+    }
     let (tracker_shared, tracker_events) = (Arc::clone(&shared), events.clone());
-    spawn("tracker", move || tracker::track(&tracker_shared, overlay.as_ref(), &tracker_events))?;
+    spawn("tracker", &outputs, move || tracker::track(&tracker_shared, overlay.as_ref(), &tracker_events))?;
     Ok(Runtime { events, shared })
 }

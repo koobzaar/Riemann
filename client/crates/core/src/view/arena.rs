@@ -283,6 +283,7 @@ pub(super) fn compose(
         minimized,
         preview: if minimized { hero.map(|c| Tile { ledger: None, ..cx.choice_tile(None, c, t) }) } else { None },
         switch_build: None,
+        offline: None,
         body,
     };
     (badges, Some(panel))

@@ -22,6 +22,7 @@ pub use tracking::{Input, ResultData};
 pub const MAX_AUGMENTS: usize = 6;
 /// The augments a player picks: with these, an offer only levels them up.
 const PICKS: usize = 4;
+const MAX_SEEN_ITEMS: usize = 256;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,7 +65,7 @@ pub struct Stats {
     pub crit_damage: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct History {
     pub purchased_anvils: u32,
     pub shard_count: u32,
@@ -72,6 +73,21 @@ pub struct History {
     pub shardholder: f64,
     pub seen_items: Vec<u32>,
     pub shop_purchase: bool,
+}
+
+impl History {
+    /// What is known from before with what one reading of the inventory tells. Anvils in the
+    /// inventory only count when there are more of them than ever counted.
+    pub(crate) fn and_then(mut self, reading: &Self) -> Self {
+        self.shop_purchase |= reading.shop_purchase;
+        for &item in &reading.seen_items {
+            if self.seen_items.len() < MAX_SEEN_ITEMS && !self.seen_items.contains(&item) {
+                self.seen_items.push(item);
+            }
+        }
+        self.purchased_anvils = self.purchased_anvils.max(reading.purchased_anvils);
+        self
+    }
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]

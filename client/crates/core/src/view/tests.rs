@@ -64,25 +64,25 @@ fn analysis(offered: Offered, items: Option<Items>) -> Analysis {
 }
 
 fn shown(offered: Offered) -> Vec<BadgeView> {
-    compose(&analysis(offered, None), &CARDS, false, false).0
+    compose(&analysis(offered, None), &CARDS, Around::default()).0
 }
 
 #[test]
 fn an_unreadable_card_or_one_replaced_a_while_ago_leaves_every_badge_neutral() {
     let two = |partial| analysis(offered(vec![badge(1, 0.02), badge(2, -0.03)], partial), None);
     for (partial, outdated) in [(true, false), (false, true)] {
-        for b in compose(&two(partial), &CARDS, false, outdated).0 {
+        for b in compose(&two(partial), &CARDS, Around { outdated, ..Around::default() }).0 {
             assert_eq!((b.rank, b.first, b.close_call), (None, false, None), "the other card could be the best");
         }
     }
-    let (full, _) = compose(&two(false), &CARDS, false, false);
+    let (full, _) = compose(&two(false), &CARDS, Around::default());
     assert!(full[0].first && full[0].close_call.is_some());
 }
 
 #[test]
 fn a_card_just_replaced_takes_its_badge_and_leaves_the_others_their_places() {
     let ranked = analysis(offered(vec![badge(1, 0.0), badge(2, 0.0), badge(3, 0.0)], false), None);
-    let (left, _) = compose(&ranked, &[None, CARDS[1], CARDS[2]], false, false);
+    let (left, _) = compose(&ranked, &[None, CARDS[1], CARDS[2]], Around::default());
     let places: Vec<_> = left.iter().map(|b| (b.name.as_str(), b.rank.is_some())).collect();
     assert_eq!(places, [("Augment 2", true), ("Augment 3", true)]);
 }
@@ -246,10 +246,10 @@ fn swaps_show_two_at_most_and_an_anti_synergy_one_in_red() {
 fn badges_sit_beside_the_shop_and_a_minimized_panel_keeps_only_its_bar() {
     let shop = items(Vec::new(), vec![row("riftmaker", false)]);
     let analysis = analysis(offered(vec![badge(1, 0.0), badge(2, 0.0)], false), Some(shop));
-    let (badges, panel) = compose(&analysis, &CARDS, false, false);
+    let (badges, panel) = compose(&analysis, &CARDS, Around::default());
     assert_eq!(badges.len(), 2);
     assert!(matches!(panel.and_then(|p| p.body), Some(Body::Track(_))), "the shop");
-    let minimized = compose(&analysis, &CARDS, true, false).1.expect("the bar");
+    let minimized = compose(&analysis, &CARDS, Around { minimized: true, ..Around::default() }).1.expect("the bar");
     assert!(minimized.body.is_none() && minimized.switch_build.is_none());
 }
 
@@ -311,4 +311,41 @@ fn boots_name_the_matchup_apart_and_sit_where_the_panel_has_room() {
     }];
     assert!(matches!(footer(&panel).boots, Boots::Named { .. }), "the picker leaves the row free");
     assert!(footer(&panel).choices.is_empty());
+}
+
+fn build(first: &str) -> BuildOption {
+    BuildOption {
+        items: vec![row(first, false), row("rabadon_s_deathcap", false), row("shadowflame", false)],
+        starters: Vec::new(),
+        fits: false,
+        score: None,
+        source: BuildSource::Popular,
+    }
+}
+
+#[test]
+fn a_folded_bar_names_the_next_item_while_builds_are_on_offer() {
+    let folded = Around { minimized: true, ..Around::default() };
+    let preview = |items: Items| {
+        let analysis = analysis(offered(Vec::new(), false), Some(items));
+        compose(&analysis, &CARDS, folded).1.expect("the bar").preview.map(|tile| tile.id)
+    };
+    let on_offer = |shop| Items { builds: vec![build("rod_of_ages")], ..items(Vec::new(), shop) };
+    assert_eq!(preview(on_offer(vec![row("riftmaker", false)])).as_deref(), Some("riftmaker"));
+    assert_eq!(preview(on_offer(Vec::new())).as_deref(), Some("rod_of_ages"), "nothing ranked: a build's first");
+    assert_eq!(preview(Items { complete: true, ..items(Vec::new(), Vec::new()) }), None);
+}
+
+#[test]
+fn with_a_finished_item_the_builds_on_offer_come_after_the_next_item() {
+    let first = |owned: Vec<ItemRow>| {
+        let items = Items { builds: vec![build("rod_of_ages")], ..items(owned, vec![row("riftmaker", false)]) };
+        match body(&items, pt()) {
+            Body::Picker { required, .. } => required.map(|slot| (slot.label, slot.tile.id)),
+            other => panic!("the picker, not {other:?}"),
+        }
+    };
+    assert_eq!(first(Vec::new()), None, "the build is picked first");
+    let next = Some(("Próximo item".to_owned(), "riftmaker".to_owned()));
+    assert_eq!(first(vec![row("luden_s_echo", true)]), next);
 }

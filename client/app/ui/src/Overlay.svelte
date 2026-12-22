@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { on, ready, send, snapshot, strings as loadStrings, type Cursor, type Strings } from "./lib/bridge";
+  import { alive as answer, on, ready, send, snapshot, strings as loadStrings, type Cursor, type Strings } from "./lib/bridge";
   import type { DesignPoint, Info, View } from "./lib/types";
   import Offers from "./overlay/Offers.svelte";
   import { besideOffer, clampBar, DEFAULT_BAR, DESIGN_WIDTH, PANEL_ROOM, PANEL_WIDTH } from "./overlay/layout";
@@ -52,7 +52,8 @@
       bar = null;
       return;
     }
-    send({ kind: "bar", x: at.x, y: at.y }).then((refused) => {
+    // Where it was dropped, not where an offer pushes it for now.
+    send({ kind: "bar", x: saved.x, y: saved.y }).then((refused) => {
       if (refused === null) return;
       console.error(refused);
       if (!dragging) bar = null;
@@ -69,6 +70,7 @@
         if (!dragging) bar = null;
       }),
       on("cursor", (next) => (cursor = next)),
+      on("pulse", () => answer().catch((error: unknown) => console.error("alive", error))),
     ];
     // Listening first: what was emitted before the page loaded comes from the snapshot, and
     // nothing newer is overwritten by it.

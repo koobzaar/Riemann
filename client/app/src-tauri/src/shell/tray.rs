@@ -68,13 +68,13 @@ pub fn build(app: &AppHandle, locale: Locale, overlay_on: bool) -> tauri::Result
             Some(Item::Overlay) => {
                 let app = app.state::<App>();
                 if let Err(key) = app.apply(Change::ToggleOverlay) {
-                    eprintln!("tray overlay: {key}");
+                    log::warn!("tray overlay: {key}");
                     // The click flipped the mark already.
                     app.tray.overlay_is(app.store.get().overlay);
                 }
             }
             Some(Item::Quit) => app.exit(0),
-            None => eprintln!("tray: no item {:?}", event.id()),
+            None => log::warn!("tray: no item {:?}", event.id()),
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
@@ -98,14 +98,14 @@ impl Tray {
                 Item::Quit => self.quit.set_text(label),
             };
             if let Err(error) = labelled {
-                eprintln!("tray label: {error}");
+                log::warn!("tray label: {error}");
             }
         }
     }
 
     pub fn overlay_is(&self, on: bool) {
         if let Err(error) = self.overlay.set_checked(on) {
-            eprintln!("tray overlay mark: {error}");
+            log::warn!("tray overlay mark: {error}");
         }
     }
 }

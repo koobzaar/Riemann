@@ -29,7 +29,7 @@ impl Engine {
         };
         if learned {
             self.session.closed = None;
-            self.session.chosen = req.augments.keys().cloned().collect();
+            self.session.picks.chosen = req.augments.keys().cloned().collect();
             self.invalidate(false);
         }
     }
@@ -39,7 +39,7 @@ impl Engine {
         let Some(game) = &mut self.session.game else { return };
         let Some(req) = &mut game.arena else { return };
         let paid = self.session.arena.learn(result, req, game.clock);
-        self.session.chosen = req.augments.keys().cloned().collect();
+        self.session.picks.chosen = req.augments.keys().cloned().collect();
         self.status = Status::Recommendations;
         let screen = &mut self.session.screen;
         screen.unreadable.clear();
@@ -104,7 +104,7 @@ impl Engine {
             return;
         }
         if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {
-            self.session.chosen = levels.keys().cloned().collect();
+            self.session.picks.chosen = levels.keys().cloned().collect();
             req.augments = levels;
             self.invalidate(true);
         }

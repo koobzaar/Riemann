@@ -30,6 +30,8 @@ const HEXTECH_GUNBLADE: u32 = 3146;
 const SHADOWFLAME: u32 = 4645;
 
 mod arena;
+mod build;
+mod kept;
 mod pick;
 
 fn panel(name: &str) -> Panel {
@@ -141,6 +143,10 @@ impl Harness {
     fn settle(&mut self, mut effects: Vec<Effect>) -> Vec<Effect> {
         while work(&effects).is_some() {
             effects = self.complete(&effects);
+        }
+        // The runtime answers the work that newer work replaced, too.
+        for (replaced, _) in self.engine.in_flight.clone() {
+            self.send(Event::Analyzed(replaced, Err(AnalysisError::Stale)));
         }
         effects
     }
@@ -400,10 +406,24 @@ fn a_new_catalog_reanalyzes_and_a_silent_live_client_ends_the_match_after_the_gr
 
     h.settle(effects);
     let effects = h.send(Event::Game(Err(SourceError::Timeout)));
+    assert!(rendered(&effects).is_none() && rate(&effects).is_none(), "one reading that failed hides nothing");
+    assert_eq!(h.engine.status(), &Status::LiveUnavailable);
+    assert!(controls(&h.after(DISCONNECT_GRACE_S - 0.5)).is_none_or(|c| c.mode.is_some()), "the match holds");
+    let effects = h.after(0.5);
+    assert_eq!(controls(&effects).expect("updated").mode, None, "and ends after the grace");
     assert_eq!(rendered(&effects), Some(&View::default()), "nothing is shown over a game that stopped answering");
     assert!(rate(&effects) == Some(CaptureRate::Off));
-    assert!(controls(&h.after(DISCONNECT_GRACE_S - 0.5)).is_none_or(|c| c.mode.is_some()), "the match holds");
-    assert_eq!(controls(&h.after(0.5)).expect("updated").mode, None, "and ends after the grace");
+}
+
+#[test]
+fn an_outage_of_the_game_leaves_the_status_as_it_was() {
+    let mut h = Harness::in_match();
+    let asked = h.grab(shows(Panel::None));
+    h.settle(asked);
+    h.send(Event::Game(Err(SourceError::Timeout)));
+    assert_eq!(h.engine.status(), &Status::LiveUnavailable);
+    h.send(reading(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]));
+    assert_eq!(h.engine.status(), &Status::Recommendations);
 }
 
 #[test]
@@ -536,11 +556,11 @@ fn neeko_stays_neeko_in_disguise_and_a_rewound_clock_is_a_new_match() {
     h.send(Event::Game(Ok(data)));
     assert_eq!(h.engine.session.game.as_ref().map(|g| g.alias.as_str()), Some("neeko"));
 
-    h.engine.session.chosen = vec!["goliath".into()];
+    h.engine.session.picks.chosen = vec!["goliath".into()];
     h.send(moment(744.0, false));
-    assert_eq!(h.engine.session.chosen, ["goliath"], "a reading a moment late is the same match");
+    assert_eq!(h.engine.session.picks.chosen, ["goliath"], "a reading a moment late is the same match");
     h.send(moment(700.0, false));
-    assert!(h.engine.session.chosen.is_empty(), "a clock far behind is a new match");
+    assert!(h.engine.session.picks.chosen.is_empty(), "a clock far behind is a new match");
 }
 
 #[test]
@@ -550,18 +570,22 @@ fn only_a_legendary_binds_and_only_a_known_augment_is_chosen() {
     h.settle(asked);
 
     h.send(Event::Command(Command::Bind("Hextech Gunblade".into())));
-    assert_eq!(h.engine.session.binding, Some(locked("hextech_gunblade".into())), "by its name");
+    assert_eq!(h.engine.session.picks.binding, Some(locked("hextech_gunblade".into())), "by its name");
     for refused in ["needlessly_large_rod", "Not an item"] {
         h.send(Event::Command(Command::Bind(refused.into())));
         assert!(matches!(&h.engine.status, Status::NoLegendary(text) if text == refused), "{refused}");
-        assert_eq!(h.engine.session.binding, Some(locked("hextech_gunblade".into())), "{refused} keeps the binding");
+        assert_eq!(
+            h.engine.session.picks.binding,
+            Some(locked("hextech_gunblade".into())),
+            "{refused} keeps the binding"
+        );
     }
     h.send(Event::Command(Command::Bind(" ".into())));
-    assert_eq!(h.engine.session.binding, None, "an empty field unbinds");
+    assert_eq!(h.engine.session.picks.binding, None, "an empty field unbinds");
 
     h.send(Event::Command(Command::Chosen(vec!["Goliath".into(), "Not an augment".into()])));
     assert!(matches!(&h.engine.status, Status::NoAugment(text) if text == "Not an augment"));
-    assert!(h.engine.session.chosen.is_empty(), "nothing is chosen from a list with an unknown name");
+    assert!(h.engine.session.picks.chosen.is_empty(), "nothing is chosen from a list with an unknown name");
 
     let choose = |h: &mut Harness, texts: &[&str]| {
         h.send(Event::Command(Command::Chosen(texts.iter().map(|t| (*t).to_owned()).collect())));
@@ -569,18 +593,18 @@ fn only_a_legendary_binds_and_only_a_known_augment_is_chosen() {
     // Double Strike and Dual Wield are both "Ataque Duplo".
     choose(&mut h, &["Ataque Duplo"]);
     assert!(matches!(&h.engine.status, Status::SharedAugment(text) if text == "Ataque Duplo"));
-    assert!(h.engine.session.chosen.is_empty());
+    assert!(h.engine.session.picks.chosen.is_empty());
     choose(&mut h, &["Dual Wield"]);
     choose(&mut h, &["Ataque Duplo", "Goliath"]);
-    assert_eq!(h.engine.session.chosen, ["dual_wield", "goliath"], "the shared name shown keeps the pick made");
+    assert_eq!(h.engine.session.picks.chosen, ["dual_wield", "goliath"], "the shared name shown keeps the pick made");
 
     let picked = h.send(Event::Command(Command::Chosen(vec!["Double Strike".into(), "Dual Wield".into()])));
     let shown = controls(&picked).expect("shown").chosen.clone();
     assert_eq!(shown, ["Ataque Duplo", "Ataque Duplo"]);
     choose(&mut h, &["Ataque Duplo", "Ataque Duplo"]);
-    assert_eq!(h.engine.session.chosen, ["double_strike", "dual_wield"], "both picks survive their round trip");
+    assert_eq!(h.engine.session.picks.chosen, ["double_strike", "dual_wield"], "both picks survive their round trip");
     choose(&mut h, &["Ataque Duplo", "Double Strike"]);
-    assert_eq!(h.engine.session.chosen, ["dual_wield", "double_strike"], "a name typed out claims its own pick");
+    assert_eq!(h.engine.session.picks.chosen, ["dual_wield", "double_strike"], "a name typed out claims its own pick");
 }
 
 #[test]
@@ -675,7 +699,7 @@ fn a_failed_or_stale_answer_keeps_what_is_shown_and_tries_again() {
 #[test]
 fn mayhem_moves_between_shop_and_chip_without_asking_again() {
     let mut h = Harness::in_match();
-    h.engine.session.opening_done = true;
+    h.engine.session.picks.opening_done = true;
     h.send(moment(748.0, true));
     let asked = h.grab(Capture::Seen { client: QHD, panel: Panel::None });
     h.settle(asked);
@@ -697,19 +721,25 @@ fn an_item_choice_keeps_the_build_panel_and_samples_as_a_panel() {
     assert!(rendered(&effects).is_none() && work(&effects).is_none(), "nothing changes");
 }
 
-/// Opening builds, with the chosen route released after an off-route purchase.
+/// The recorded opening. Builds are on offer until the first Legendary, and the one picked is
+/// followed while every Legendary owned is part of it.
 fn opening(request: &crate::api::ItemsRequest<'_>) -> Option<Result<ItemsResponse, SourceError>> {
-    if request.item_pool != ItemPool::Shop || request.continue_after_core {
+    if request.item_pool != ItemPool::Shop {
         return None;
     }
     let mut response: ItemsResponse = fixture("items_opening");
-    let diverged = request.context.current_items.iter().any(|i| i == "hextech_gunblade");
-    let selected = !request.selected_core_build.is_empty() && !diverged;
-    response.selected_core_build_active = Some(selected);
-    if selected {
-        response.build_filter = BuildFilter::Matched;
+    let owned = &request.context.current_items;
+    let legendaries: Vec<&String> =
+        owned.iter().filter(|id| ["rod_of_ages", "hextech_gunblade"].contains(&id.as_str())).collect();
+    let picked = &request.selected_core_build;
+    let followed = !picked.is_empty() && legendaries.iter().all(|id| picked.contains(id));
+    response.selected_core_build_active = Some(followed);
+    if followed {
+        response.recommendations.retain(|rec| picked.contains(&rec.item_id) && !owned.contains(&rec.item_id));
+        response.planned_path.retain(|step| picked.contains(&step.item_id) && !owned.contains(&step.item_id));
     }
-    if selected || diverged {
+    if followed || !legendaries.is_empty() {
+        response.build_filter = BuildFilter::Matched;
         response.core_builds.clear();
         response.riemann_build = None;
     }
@@ -717,7 +747,7 @@ fn opening(request: &crate::api::ItemsRequest<'_>) -> Option<Result<ItemsRespons
 }
 
 #[test]
-fn a_picked_core_build_holds_through_a_purchase_on_its_route() {
+fn a_picked_core_build_holds_through_purchases_on_and_off_its_route() {
     let mut h = Harness::with(Arc::new(Rewritten::items(Box::new(opening))));
     h.send(holding(&[NEEDLESSLY_LARGE_ROD], 748.0, true));
     let asked = h.grab(Capture::Seen { client: QHD, panel: Panel::None });
@@ -734,12 +764,12 @@ fn a_picked_core_build_holds_through_a_purchase_on_its_route() {
     let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
     assert!(panel.switch_build.is_some() && matches!(panel.body, Some(Body::Track(_))), "{panel:?}");
 
-    let effects = h.send(Event::Command(Command::ClearBuild));
+    let effects = h.send(Event::Command(Command::SwitchBuild));
     assert_eq!(work(&effects).expect("analyzed").selected_core_build, None);
     h.settle(effects);
     let effects = h.send(Event::Command(Command::SelectBuild(picked.clone())));
     h.settle(effects);
-    assert!(!h.engine.session.opening_done, "a picked build is still the opening");
+    assert!(!h.engine.session.picks.opening_done, "a picked build is still the opening");
 
     let bought = h.send(holding(&[6657], 749.0, true));
     assert_eq!(work(&bought).expect("analyzed").selected_core_build.as_ref(), Some(&picked));
@@ -750,12 +780,25 @@ fn a_picked_core_build_holds_through_a_purchase_on_its_route() {
         return;
     }
     assert_eq!(panel.switch_build.as_deref(), Some("↺ Soltar rota"));
-    assert_eq!(h.engine.session.selected_core_build.as_ref(), Some(&picked));
-    assert!(h.engine.session.opening_done);
+    assert_eq!(h.engine.session.picks.selected_core_build.as_ref(), Some(&picked));
+    assert!(h.engine.session.picks.opening_done);
 
     let diverged = h.send(holding(&[6657, HEXTECH_GUNBLADE], 750.0, true));
-    h.settle(diverged);
-    assert_eq!(h.engine.session.selected_core_build, None);
+    let shown = h.settle(diverged);
+    assert_eq!(h.engine.session.picks.selected_core_build.as_ref(), Some(&picked), "only the player lets go of it");
+    let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
+    let Some(Body::Track(track)) = panel.body else { panic!("the picked build: {:?}", panel.body) };
+    assert!(panel.switch_build.is_some(), "the button that lets go of it");
+    let ahead: Vec<(&str, bool)> =
+        track.steps.iter().map(|tile| (tile.id.as_str(), tile.step == Some(crate::view::Step::Owned))).collect();
+    let expected = [
+        ("tear_of_the_goddess", false),
+        ("rod_of_ages", true),
+        ("hextech_gunblade", true),
+        ("archangel_s_staff", false),
+        ("actualizer", false),
+    ];
+    assert_eq!(ahead, expected, "what is left of the pick, after what is owned");
 }
 
 #[test]
@@ -837,15 +880,77 @@ fn an_unreadable_card_beside_a_failed_one_is_still_read_again() {
 }
 
 #[test]
-fn a_broken_answer_waits_for_the_next_state_and_a_passing_failure_does_not() {
-    for (error, retried) in [(SourceError::Invalid("not Riemann".into()), false), (SourceError::Timeout, true)] {
+fn a_broken_answer_is_asked_for_again_later_than_one_that_did_not_come() {
+    for (error, wait) in [(SourceError::Invalid("not Riemann".into()), BROKEN_RETRY_S), (SourceError::Timeout, RETRY_S)]
+    {
         let mut h = Harness::in_match();
         let asked = h.grab(seen("05-29"));
         let revision = work(&asked).expect("an analysis").revision;
         h.send(Event::Analyzed(revision, Err(AnalysisError::Source(error))));
-        assert_eq!(h.engine.status, Status::BackendUnavailable);
-        assert_eq!(work(&h.after(RETRY_S)).is_some(), retried, "{retried}");
+        assert_eq!(h.engine.status(), &Status::BackendUnavailable);
+        assert!(work(&h.after(wait - 0.1)).is_none(), "{wait}");
+        assert!(work(&h.after(0.1)).is_some(), "{wait}");
     }
+}
+
+#[test]
+fn a_backend_that_stays_silent_is_asked_less_and_less_until_the_player_does_something() {
+    let mut h = Harness::in_match();
+    let mut asked = h.grab(shows(Panel::None));
+    for wait in [1.0, 1.0, 2.0, 4.0, 5.0, 5.0] {
+        let revision = work(&asked).expect("an analysis").revision;
+        h.send(Event::Analyzed(revision, Err(AnalysisError::Source(SourceError::Timeout))));
+        assert!(work(&h.after(wait - 0.1)).is_none(), "asked again before {wait} s");
+        asked = h.after(0.1);
+        h.grab(shows(Panel::None));
+    }
+    let revision = work(&asked).expect("an analysis").revision;
+    h.send(Event::Analyzed(revision, Err(AnalysisError::Source(SourceError::Timeout))));
+    assert!(work(&h.send(reading(&[HEXTECH_GUNBLADE]))).is_some(), "a change of items does not wait");
+}
+
+#[test]
+fn an_answer_that_takes_long_is_told_and_the_note_stays_when_it_fails() {
+    let mut h = Harness::in_match();
+    let asked = h.grab(shows(Panel::None));
+    assert!(rendered(&h.after(SLOW_AFTER_S - 0.1)).is_none());
+    let bar = rendered(&h.after(0.1)).and_then(|view| view.panel.clone()).expect("a bar");
+    assert!(bar.offline.is_some());
+    h.grab(shows(Panel::None));
+    let revision = work(&asked).expect("an analysis").revision;
+    let failed = h.send(Event::Analyzed(revision, Err(AnalysisError::Source(SourceError::Timeout))));
+    assert!(rendered(&failed).is_none(), "the note stands");
+}
+
+#[test]
+fn an_analysis_that_panicked_is_tried_again_later_and_blames_no_backend() {
+    let mut h = Harness::in_match();
+    let asked = h.grab(seen("05-29"));
+    let revision = work(&asked).expect("an analysis").revision;
+    h.send(Event::Analyzed(revision, Err(AnalysisError::Panicked)));
+    let later = h.after(BROKEN_RETRY_S - 0.1);
+    assert!(work(&later).is_none());
+    assert!(rendered(&later).is_none_or(|view| view.panel.as_ref().is_none_or(|bar| bar.offline.is_none())));
+    assert!(work(&h.after(0.1)).is_some());
+}
+
+#[test]
+fn the_bar_says_that_the_backend_does_not_answer_until_it_does() {
+    let mut h = Harness::in_match();
+    let asked = h.grab(shows(Panel::None));
+    let failed = h.send(Event::Analyzed(
+        work(&asked).expect("an analysis").revision,
+        Err(AnalysisError::Source(SourceError::Timeout)),
+    ));
+    assert!(rendered(&failed).is_none(), "one failure is not worth a word");
+    let retry = h.after(OFFLINE_AFTER_S);
+    let bar = rendered(&retry).and_then(|view| view.panel.clone()).expect("a bar, with nothing else to show");
+    assert!(bar.offline.is_some() && bar.minimized && bar.body.is_none(), "{bar:?}");
+
+    h.grab(shows(Panel::None));
+    let answered = h.complete(&retry);
+    let bar = rendered(&answered).and_then(|view| view.panel.clone()).expect("the Build bar");
+    assert!(bar.offline.is_none() && bar.preview.is_some(), "{bar:?}");
 }
 
 #[test]
@@ -869,21 +974,24 @@ fn a_resynced_backend_drops_the_catalog_once_while_the_new_one_is_on_its_way() {
 }
 
 #[test]
-fn a_reconnect_past_the_grace_and_a_grab_from_before_a_new_match_start_over() {
+fn a_reconnect_past_the_grace_keeps_the_picks_and_a_new_match_starts_over() {
     let mut h = Harness::in_match();
     h.send(moment(300.0, false));
-    h.engine.session.chosen = vec!["goliath".into()];
+    h.engine.session.picks.chosen = vec!["goliath".into()];
     h.send(Event::Game(Err(SourceError::Timeout)));
     h.after(DISCONNECT_GRACE_S - 0.05);
-    assert_eq!(h.engine.session.chosen, ["goliath"], "within the grace");
+    assert_eq!(h.engine.session.picks.chosen, ["goliath"], "within the grace");
+    let before = h.engine.matches;
     h.now += 0.1;
-    h.send(moment(311.0, false));
-    assert!(h.engine.session.chosen.is_empty(), "the outage outlasted the grace between two ticks");
+    h.send(moment(310.05, false));
+    assert_eq!(h.engine.matches, before + 1, "the outage outlasted the grace between two ticks");
+    assert_eq!(h.engine.session.picks.chosen, ["goliath"], "it is still the same match");
 
     let before = h.engine.matches;
     h.send(moment(5.0, false));
     let stale = h.send(Event::Capture(before, seen("05-29")));
     assert!(work(&stale).is_none() && h.engine.session.screen.offer.is_none(), "grabbed in the last match");
+    assert!(h.engine.session.picks.chosen.is_empty());
     assert!(work(&h.grab(seen("05-29"))).is_some());
 }
 
@@ -902,7 +1010,7 @@ fn a_confirmation_of_aram_ends_with_the_match_it_was_given_for() {
     h.now += DISCONNECT_GRACE_S + 0.1;
     h.send(aram(5011.0));
     assert!(h.engine.session.game.is_none(), "a reconnect past the grace asks again");
-    assert_eq!(h.engine.status, Status::Match(crate::game::MatchError::ConfirmMayhem));
+    assert_eq!(h.engine.status(), &Status::Match(crate::game::MatchError::ConfirmMayhem));
 }
 
 #[test]

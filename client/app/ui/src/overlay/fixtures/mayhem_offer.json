@@ -1,24 +1,4 @@
 {
-  "cards": [
-    {
-      "left": 429.0,
-      "top": 192.0,
-      "right": 753.0,
-      "bottom": 723.0
-    },
-    {
-      "left": 798.0,
-      "top": 192.0,
-      "right": 1122.0,
-      "bottom": 723.0
-    },
-    {
-      "left": 1167.0,
-      "top": 192.0,
-      "right": 1491.0,
-      "bottom": 723.0
-    }
-  ],
   "badges": [
     {
       "card": {
@@ -226,11 +206,42 @@
       ]
     }
   ],
+  "cards": [
+    {
+      "bottom": 723.0,
+      "left": 429.0,
+      "right": 753.0,
+      "top": 192.0
+    },
+    {
+      "bottom": 723.0,
+      "left": 798.0,
+      "right": 1122.0,
+      "top": 192.0
+    },
+    {
+      "bottom": 723.0,
+      "left": 1167.0,
+      "right": 1491.0,
+      "top": 192.0
+    }
+  ],
   "panel": {
     "bar": "Build",
     "body": null,
     "minimized": true,
-    "preview": null,
+    "preview": {
+      "coin": false,
+      "delta": null,
+      "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
+      "id": "zhonya_s_hourglass",
+      "ledger": null,
+      "letter": "A",
+      "name": "Ampulheta de Zhonya",
+      "reason": "+165% de dano antes de morrer",
+      "ring": null,
+      "step": null
+    },
     "switch_build": null
   }
 }

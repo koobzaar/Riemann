@@ -2,7 +2,10 @@
 //! one includes a warm read, tens of milliseconds, so it runs on its own thread; languages
 //! asked while it builds collapse into the newest.
 
-use std::sync::{Arc, mpsc::SyncSender};
+use std::{
+    sync::{Arc, mpsc::SyncSender},
+    time::Duration,
+};
 
 use riemann_core::{
     engine::Event,
@@ -12,6 +15,10 @@ use riemann_core::{
 use serde::Serialize;
 
 use super::{NoReader, Outputs, Swap, slot::Slot};
+
+/// A build that failed is tried again after this: Windows may have been busy starting, and a
+/// missing language pack may have been added since.
+pub const RETRY: Duration = Duration::from_secs(30);
 
 /// Builds the reader for an OCR language (BCP-47); on success, the language another pack reads
 /// with when that one is missing.
@@ -43,25 +50,32 @@ impl Ocr {
     }
 }
 
-/// Runs until the engine is gone. A failed build is not retried: a missing language pack
-/// stays missing until the player adds it, and the next language asked builds anew.
+/// Runs until the engine is gone.
 pub fn read_in(
     languages: &Slot<Locale>,
     reader: &Swap<dyn TitleReader>,
     build: BuildReader,
+    retry: Duration,
     outputs: &impl Outputs,
     events: &SyncSender<Event>,
 ) {
     // The reader in use and what the controls were told of it.
     let mut loaded: Option<Ocr> = None;
+    let mut failed: Option<String> = None;
     loop {
-        let wanted = languages.take().meta().ocr_language.clone();
+        let asked = if failed.is_some() { languages.take_within(retry) } else { Some(languages.take()) };
+        let again = asked.is_none();
+        let Some(wanted) = asked.map(|language| language.meta().ocr_language.clone()).or(failed.take()) else {
+            continue;
+        };
         if let Some(ocr) = loaded.as_ref().filter(|ocr| ocr.wanted() == wanted) {
             // Asked again after another language that never finished: say it is still loaded.
             outputs.ocr(ocr.clone());
             continue;
         }
-        outputs.ocr(Ocr::Loading { wanted: wanted.clone() });
+        if !again {
+            outputs.ocr(Ocr::Loading { wanted: wanted.clone() });
+        }
         let built = build(&wanted);
         // A newer language arrived while this one built: this one is out of date.
         if languages.pending() {
@@ -78,9 +92,11 @@ pub fn read_in(
                 }
             }
             Err(error) => {
+                log::warn!("title reader for {wanted}: {error}");
                 reader.set(Arc::new(NoReader(error.to_string())));
-                outputs.ocr(Ocr::Failed { wanted, error: error.to_string() });
+                outputs.ocr(Ocr::Failed { wanted: wanted.clone(), error: error.to_string() });
                 loaded = None;
+                failed = Some(wanted);
             }
         }
     }

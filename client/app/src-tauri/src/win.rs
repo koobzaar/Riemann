@@ -50,6 +50,11 @@ pub fn game_exe(window: &HWND) -> Option<PathBuf> {
     is_game.then(|| PathBuf::from(path))
 }
 
+/// The player is in the game: a window opened now would take them out of it.
+pub fn in_game() -> bool {
+    foreground().is_some_and(|window| game_exe(&window).is_some())
+}
+
 /// The client area in screen pixels; `None` once the window is gone.
 pub fn client_rect(window: &HWND) -> Option<Rect> {
     let size = window.GetClientRect().ok()?;

@@ -6,6 +6,7 @@ mod changes;
 mod commands;
 mod info;
 mod overlay;
+mod pulse;
 mod tray;
 mod updates;
 
@@ -15,7 +16,6 @@ use std::{
         Arc, Mutex, MutexGuard, PoisonError,
         mpsc::{self, SyncSender, TrySendError},
     },
-    thread,
 };
 
 use riemann_core::{
@@ -29,6 +29,7 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEve
 pub use self::changes::Change;
 use self::{bridge::Bridge, info::Info, overlay::OverlayWindow};
 use crate::{
+    files,
     runtime::{self, Inputs, NoReader, Runtime, Swap},
     settings::{self, Saver, Settings, SettingsError, Store},
 };
@@ -74,7 +75,7 @@ impl App {
     /// The settings worker's command, which waits its turn.
     fn tell(&self, command: Command) {
         if self.runtime.events.send(Event::Command(command)).is_err() {
-            eprintln!("the engine stopped");
+            log::warn!("the engine stopped");
         }
     }
 
@@ -115,7 +116,7 @@ pub fn show_controls(app: &AppHandle) {
     for (what, result) in [("show", window.show()), ("unminimize", window.unminimize()), ("focus", window.set_focus())]
     {
         if let Err(error) = result {
-            eprintln!("controls {what}: {error}");
+            log::warn!("controls {what}: {error}");
         }
     }
 }
@@ -137,7 +138,9 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
     let locale = locale_of(&settings, system);
 
     let game = registry::game(&settings.game)?;
-    let engine = Engine::new(locale, game.crit_unit(), settings.overlay);
+    let match_file = files::folder().map(|folder| folder.join("match.json"));
+    let engine = Engine::new(locale, game.crit_unit(), settings.overlay)
+        .resuming(match_file.as_deref().and_then(runtime::load_match));
     let backend: Arc<Swap<dyn Backend>> =
         Arc::new(Swap::new(registry::backend(&settings.backend, &settings.backend_key)));
     let reader: Arc<Swap<dyn TitleReader>> = Arc::new(Swap::new(Arc::new(NoReader("loading".into()))));
@@ -150,6 +153,9 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
         .inner_size(440.0, 700.0)
         .min_inner_size(380.0, 480.0)
         .visible(false)
+        // Hidden, its page would still ask for the focus: a start in the middle of a match took
+        // the player out of the game.
+        .focused(false)
         .build()?;
     let bridge = Arc::new(Bridge::new(handle.clone()));
     // The engine names the titles' language on its first step; the reader loads then.
@@ -159,6 +165,7 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
         backend: Arc::clone(&backend),
         reader,
         build_reader: registry::reader,
+        match_file,
     };
     let runtime =
         runtime::start(engine, inputs, Arc::clone(&bridge), Arc::clone(&overlay) as Arc<dyn runtime::Overlay>)?;
@@ -168,7 +175,7 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
         store,
         system,
         runtime,
-        bridge,
+        bridge: Arc::clone(&bridge),
         backend,
         problems: Mutex::new(problems),
         tray,
@@ -185,14 +192,17 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
     if !tauri::is_dev() {
         updates::start(handle.clone())?;
     }
-    thread::Builder::new().name("settings".into()).spawn(move || changes::apply_all(&handle, saver, &pending))?;
+    runtime::spawn("settings", &bridge, move || changes::apply_all(&handle, saver, &pending))?;
+    let watcher = Arc::clone(&bridge);
+    runtime::spawn("pulse", &bridge, move || pulse::watch(&overlay, &watcher))?;
+    log::info!("Riemann {} started", app.package_info().version);
     Ok(())
 }
 
 pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if !crate::win::game_running() {
+            if !crate::win::in_game() {
                 show_controls(app);
             }
         }))
@@ -204,6 +214,8 @@ pub fn run() -> tauri::Result<()> {
             commands::regions,
             commands::drag,
             commands::overlay_ready,
+            commands::overlay_alive,
+            commands::page_error,
         ])
         .setup(|app| setup(app, settings::open()))
         .on_window_event(|window, event| {
@@ -213,12 +225,12 @@ pub fn run() -> tauri::Result<()> {
                 CONTROLS => {
                     api.prevent_close();
                     if let Err(error) = window.hide() {
-                        eprintln!("controls hide: {error}");
+                        log::warn!("controls hide: {error}");
                     }
                 }
                 // Alt+F4 over the game must not destroy the overlay for the rest of the session.
                 OVERLAY => api.prevent_close(),
-                other => eprintln!("close of an unknown window {other}"),
+                other => log::warn!("close of an unknown window {other}"),
             }
         })
         .run(tauri::generate_context!())

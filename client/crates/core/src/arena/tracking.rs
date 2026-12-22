@@ -45,7 +45,7 @@ impl Tracker {
         let me = &current.players[current.active_index];
         let seen = &mut current.history.seen_items;
         for &item in &me.items {
-            if seen.len() < 256 && !seen.contains(&item) {
+            if seen.len() < super::MAX_SEEN_ITEMS && !seen.contains(&item) {
                 seen.push(item);
             }
         }
@@ -61,18 +61,11 @@ impl Tracker {
             return;
         };
         self.knowledge.assign(current);
-        let mut history = prev.history.clone();
-        history.shop_purchase |= current.history.shop_purchase;
-        for &item in &current.history.seen_items {
-            if history.seen_items.len() < 256 && !history.seen_items.contains(&item) {
-                history.seen_items.push(item);
-            }
-        }
+        let history = prev.history.clone().and_then(&current.history);
         // A gold delta by itself could be juice. Require a recognized stat modal as well.
         let paid = prev.gold - current.gold;
         let cost = f64::from(self.anvil_cost.unwrap_or(750));
-        if current.history.purchased_anvils > history.purchased_anvils {
-            history.purchased_anvils = current.history.purchased_anvils;
+        if history.purchased_anvils > prev.history.purchased_anvils {
             self.spent_at = None;
             self.stat_paid = true;
         } else if (paid - cost).abs() <= 12.0 || (paid - 750.0).abs() <= 12.0 {

@@ -169,16 +169,16 @@ fn only_a_confirmed_card_consumes_a_slot_and_manual_corrections_keep_the_level()
     let effects = h.grab(modal());
     h.settle(effects);
     h.send(Event::Press(DesignPoint { x: 520.0, y: 350.0 }));
-    assert!(h.engine.session.chosen.is_empty());
+    assert!(h.engine.session.picks.chosen.is_empty());
     let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
     h.settle(effects);
-    assert_eq!(h.engine.session.chosen, ["adapt"]);
+    assert_eq!(h.engine.session.picks.chosen, ["adapt"]);
     let effects = h.send(Event::Command(Command::Chosen(vec!["Matriosca +2".into()])));
     let req = work(&effects).and_then(|w| w.game.arena.as_ref()).expect("corrected Arena request");
     assert_eq!(req.augments["nesting_doll"], 2);
     assert!(!req.augments.contains_key("adapt"));
     h.send(reading(&[]));
-    assert!(h.engine.session.chosen.is_empty());
+    assert!(h.engine.session.picks.chosen.is_empty());
 }
 
 /// The recorded modal after `edit` touched its pixels, under the same standings.
@@ -327,7 +327,7 @@ fn the_panel_holds_while_an_offer_closes_and_the_same_one_comes_back_with_its_ba
     h.send(Event::Press(SECOND_CARD));
     let effects = h.grab(gone());
     h.settle(effects);
-    assert_eq!(h.engine.session.chosen.len(), 1);
+    assert_eq!(h.engine.session.picks.chosen.len(), 1);
     let effects = h.grab(frame);
     assert!(rendered(&effects).is_none_or(|view| view.badges.is_empty()), "one was picked: this is another offer");
 }
@@ -344,7 +344,7 @@ fn a_title_of_the_last_offer_in_the_next_one_is_read_anew_and_has_no_badge_befor
             h.send(Event::Press(SECOND_CARD));
         }
         h.grab(gone());
-        assert_eq!(h.engine.session.chosen.len(), usize::from(pick));
+        assert_eq!(h.engine.session.picks.chosen.len(), usize::from(pick));
         let effects = h.grab(rerolled());
         assert!(rendered(&effects).is_none_or(|view| view.badges.is_empty()), "picked: {pick}");
         h.now += 1.0;
@@ -422,8 +422,8 @@ fn a_covered_card_keeps_every_badge_and_its_press_is_the_pick() {
     h.now += 5.0;
     h.grab(hovered);
     h.grab(gone());
-    assert_eq!(h.engine.session.chosen.len(), 1, "{names:?}");
-    assert_ne!(h.engine.session.chosen, ["adapt"]);
+    assert_eq!(h.engine.session.picks.chosen.len(), 1, "{names:?}");
+    assert_ne!(h.engine.session.picks.chosen, ["adapt"]);
 }
 
 #[test]
@@ -439,7 +439,7 @@ fn a_reroll_drops_only_the_badge_of_the_card_replaced() {
     let view = rendered(&effects).expect("ranked again");
     assert!(view.badges.len() == 3 && view.badges.iter().any(|b| b.first));
     h.grab(gone());
-    assert!(h.engine.session.chosen.is_empty(), "the card pressed was replaced");
+    assert!(h.engine.session.picks.chosen.is_empty(), "the card pressed was replaced");
 }
 
 #[test]
@@ -466,7 +466,7 @@ fn a_press_before_the_ranking_still_counts() {
     h.send(Event::Press(DesignPoint { x: 520.0, y: 350.0 }));
     h.settle(effects);
     h.grab(gone());
-    assert_eq!(h.engine.session.chosen, ["adapt"]);
+    assert_eq!(h.engine.session.picks.chosen, ["adapt"]);
 }
 
 #[test]
@@ -480,7 +480,7 @@ fn a_name_shared_with_an_item_is_not_held_as_an_augment_before_its_ranking() {
         h.engine.session.screen.titles.insert(card, (id.into(), id.into()));
         h.send(Event::Press(SECOND_CARD));
         h.grab(gone());
-        assert_eq!(h.engine.session.chosen.contains(&id.to_owned()), held, "{id}");
+        assert_eq!(h.engine.session.picks.chosen.contains(&id.to_owned()), held, "{id}");
     }
 }
 
@@ -522,7 +522,7 @@ fn the_scoreboard_replaces_the_followed_augments_and_tells_the_opponents() {
     let seen = json!({"nesting_doll": 3, "contract_killer": 2, "erosion": 1});
     assert_eq!(last["players"][3]["augments"], seen, "an icon still shared is not guessed");
     assert!(last["players"][0].get("augments").is_none() && last["players"][4].get("augments").is_none());
-    assert_eq!(h.engine.session.chosen, ["gamba_anvil", "heavy_hitter", "spirit_link", "tank_engine"]);
+    assert_eq!(h.engine.session.picks.chosen, ["gamba_anvil", "heavy_hitter", "spirit_link", "tank_engine"]);
     let view = rendered(&effects).expect("drawn");
     let Some(Body::Arena(body)) = &view.panel.as_ref().expect("panel").body else { panic!("Arena body") };
     let opponent = body.opponent.as_ref().expect("next opponent");
@@ -570,7 +570,7 @@ fn a_press_on_the_scoreboard_picks_nothing() {
         }
         h.send(Event::Press(SECOND_CARD));
         h.grab(gone());
-        assert_eq!(h.engine.session.chosen.len(), picked);
+        assert_eq!(h.engine.session.picks.chosen.len(), picked);
     }
 }
 
@@ -587,11 +587,31 @@ fn the_scoreboard_decides_over_a_press_and_is_read_again_when_reopened() {
     let held = ["heavy_hitter", "spirit_link", "tank_engine"];
     let effects = h.grab(gone());
     h.settle(effects);
-    assert_eq!(h.engine.session.chosen, held, "the press is not counted on top");
+    assert_eq!(h.engine.session.picks.chosen, held, "the press is not counted on top");
     let effects = h.send(Event::Command(Command::Chosen(vec!["Matriosca".into()])));
     h.settle(effects);
     reads(&mut h, &["Xin Zhao", "Porradeiro", "Kai'Sa"]);
     let effects = h.grab(scoreboard(true));
     h.settle(effects);
-    assert_eq!(h.engine.session.chosen, held, "the same scoreboard corrects the list again");
+    assert_eq!(h.engine.session.picks.chosen, held, "the same scoreboard corrects the list again");
+}
+
+#[test]
+fn the_augments_and_purchases_of_an_arena_match_survive_a_restart() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+    let request = |h: &mut Harness| h.engine.session.game.as_mut().and_then(|g| g.arena.take()).expect("Arena");
+    let mut before = request(&mut h);
+    before.augments.insert("adapt".into(), 3);
+    (before.history.purchased_anvils, before.history.shard_count) = (4, 2);
+    let (augments, history) = (before.augments.clone(), before.history.clone());
+    h.engine.session.game.as_mut().expect("the match").arena = Some(before);
+    let kept = h.after(0.1).into_iter().find_map(|e| if let Effect::Keep(kept) = e { Some(*kept) } else { None });
+
+    let mut restarted = Harness::with(backend);
+    restarted.engine = Engine::new(Locale::get("pt_br"), None, true).resuming(kept);
+    restarted.now = h.now;
+    restarted.send(Event::Game(Ok(lobby(1050.0))));
+    let after = request(&mut restarted);
+    assert_eq!((after.augments, after.history), (augments, history));
 }

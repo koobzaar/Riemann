@@ -3,7 +3,7 @@
 //! rewritten, and a title reader.
 
 use std::sync::{
-    Mutex,
+    Mutex, OnceLock,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
@@ -21,6 +21,14 @@ use crate::{
 pub fn fixture<T: serde::de::DeserializeOwned>(name: &str) -> T {
     let path = format!("{}/tests/fixtures/api/{name}.json", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(path).expect("recorded fixture")).expect("matches the contract")
+}
+
+/// The backend continues past the core by its own count, which has Rite of Ruin in it.
+pub fn past_core(request: &ItemsRequest<'_>) -> bool {
+    static CATALOG: OnceLock<LiveMapping> = OnceLock::new();
+    let catalog = CATALOG.get_or_init(|| fixture("live_mapping_aram_mayhem"));
+    let finished = |id: &&String| catalog.is_legendary(id) || id.as_str() == "rite_of_ruin";
+    request.continue_after_core && request.context.current_items.iter().filter(finished).count() >= 3
 }
 
 #[derive(Default)]
@@ -87,7 +95,7 @@ impl Backend for Recorded {
         self.items.lock().expect("unpoisoned").push(body);
         let name = match request.item_pool {
             ItemPool::Boots => "items_boots",
-            ItemPool::Shop if request.continue_after_core => "items_post_core",
+            ItemPool::Shop if past_core(request) => "items_post_core",
             ItemPool::Shop => "items_opening",
             ItemPool::All => {
                 return Err(SourceError::Unavailable("not recorded".into()));

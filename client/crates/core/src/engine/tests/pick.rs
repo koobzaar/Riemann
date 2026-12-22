@@ -14,7 +14,7 @@ fn closes(h: &mut Harness) -> Vec<Effect> {
 }
 
 fn chosen(h: &Harness) -> &[String] {
-    &h.engine.session.chosen
+    &h.engine.session.picks.chosen
 }
 
 #[test]

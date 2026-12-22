@@ -3456,6 +3456,7 @@ dependencies = [
 name = "riemann-app"
 version = "0.2.2"
 dependencies = [
+ "log",
  "riemann-core",
  "riemann-sources",
  "riemann-testdata",
@@ -3485,6 +3486,7 @@ dependencies = [
 name = "riemann-sources"
 version = "0.2.2"
 dependencies = [
+ "log",
  "riemann-core",
  "riemann-testdata",
  "riemann-vision",

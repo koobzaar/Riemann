@@ -3,7 +3,7 @@
 use riemann_vision::{Panel, Size};
 use serde_json::Value;
 
-use super::{CaptureOrder, Controls};
+use super::{CaptureOrder, Controls, Kept};
 use crate::{
     analysis::{Analysis, AnalysisError, Work},
     i18n::Locale,
@@ -63,7 +63,8 @@ pub enum Command {
     /// Weapon of Destiny's item, by id or name; empty for the mode's default.
     Bind(String),
     SelectBuild(Vec<String>),
-    ClearBuild,
+    /// Lets go of the build picked, or takes back the one let go last.
+    SwitchBuild,
     Locale(Locale),
 }
 
@@ -99,4 +100,6 @@ pub enum Effect {
     Capture(CaptureOrder),
     /// The card titles are in this language: read them with its OCR language.
     Reading(Locale),
+    /// Save this for `Engine::resuming`, in place of what was saved before.
+    Keep(Box<Kept>),
 }

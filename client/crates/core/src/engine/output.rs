@@ -4,13 +4,13 @@
 use riemann_vision::{Blocked, Card, MAYHEM, Profile, Rect, Size};
 use serde::Serialize;
 
-use super::{Effect, Engine};
+use super::{Effect, Engine, OFFLINE_AFTER_S, SLOW_AFTER_S};
 use crate::{
     analysis::OfferStatus,
     api::{AugmentBindings, GameMode},
     game::MatchError,
     i18n::Locale,
-    view::{DesignRect, View, compose},
+    view::{Around, DesignRect, PanelView, View, compose},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -127,12 +127,12 @@ struct ViewKey {
     /// Counts every change to the analysis shown.
     shown: u64,
     client: Option<Size>,
-    minimized: bool,
     /// The offered cards, and whether each gets a badge: what is shown ranked it, and the
     /// scoreboard is not over it.
     cards: Vec<(Rect, bool)>,
-    /// What is shown has been behind the cards for too long to tell their places.
-    outdated: bool,
+    around: Around,
+    /// The backend does not answer, or takes too long.
+    offline: bool,
 }
 
 #[derive(Debug, Default)]
@@ -179,9 +179,16 @@ impl Engine {
         let view_key = ViewKey {
             shown: self.shown_changes,
             client: session.screen.client,
-            minimized: session.minimized,
             cards: session.screen.offer.iter().flat_map(|o| o.cards.iter().enumerate().map(badged)).collect(),
-            outdated: shown.is_some_and(|shown| shown.outdated(now)),
+            around: Around {
+                minimized: session.minimized,
+                outdated: shown.is_some_and(|shown| shown.outdated(now)),
+                released: session.picks.released.as_ref().is_some_and(|build| {
+                    shown.and_then(|shown| shown.analysis.items.as_ref()).is_some_and(|items| items.lacks(build))
+                }),
+            },
+            offline: self.silent_since.is_some_and(|at| now - at >= OFFLINE_AFTER_S)
+                || self.in_flight.iter().any(|(_, at)| now - at >= SLOW_AFTER_S),
         };
         let view = (self.sent.view_key.as_ref() != Some(&view_key)).then(|| self.view(&view_key));
         Outputs { view_key, view, controls: self.controls(), capture: self.capture_order(), reading: self.reading() }
@@ -190,12 +197,22 @@ impl Engine {
     fn view(&self, key: &ViewKey) -> View {
         let Some(client) = key.client else { return View::default() };
         let cards: Vec<DesignRect> = key.cards.iter().map(|(card, _)| DesignRect::of(*card, client)).collect();
-        let (badges, panel) = self.session.shown.as_ref().map_or_else(Default::default, |shown| {
+        let (badges, mut panel) = self.session.shown.as_ref().map_or_else(Default::default, |shown| {
             let badged: Vec<_> =
                 cards.iter().zip(&key.cards).map(|(card, (_, badged))| badged.then_some(*card)).collect();
-            compose(&shown.analysis, &badged, key.minimized, key.outdated)
+            compose(&shown.analysis, &badged, key.around)
         });
+        if key.offline {
+            let arena = self.session.game.as_ref().is_some_and(|game| game.arena.is_some());
+            let bar = self.locale.t(if arena { "arena.bar" } else { "ui.build_bar" });
+            let bar = || PanelView { bar: bar.to_owned(), minimized: true, ..PanelView::default() };
+            panel.get_or_insert_with(bar).offline = Some(self.locale.t("ui.offline").to_owned());
+        }
         View { cards, badges, panel }
+    }
+
+    pub(super) fn status(&self) -> &Status {
+        self.outage.as_ref().map_or(&self.status, |outage| &outage.status)
     }
 
     fn controls(&self) -> Controls {
@@ -204,7 +221,7 @@ impl Engine {
         let catalog = self.catalog.as_deref();
         let screen = &session.screen;
         Controls {
-            status: self.status.text(self.locale),
+            status: self.status().text(self.locale),
             mode: session.game.as_ref().map(|g| g.mode),
             champion: session.game.as_ref().map(|g| g.alias.clone()),
             cards: screen
@@ -221,6 +238,7 @@ impl Engine {
                 })
                 .collect(),
             chosen: session
+                .picks
                 .chosen
                 .iter()
                 .map(|id| {
@@ -229,7 +247,7 @@ impl Engine {
                     level.map_or(name.clone(), |l| format!("{name} +{l}"))
                 })
                 .collect(),
-            weapon: match &session.binding {
+            weapon: match &session.picks.binding {
                 Some(AugmentBindings::Locked { weapon_of_destiny_item_id: id }) => {
                     Some(catalog.map_or_else(|| id.clone(), |c| c.item_name(id, backend)))
                 }

@@ -1,11 +1,11 @@
 //! Request bodies for the backend's request models.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::GameMode;
 
 /// Weapon of Destiny's bound item. Only `Locked` names one: the backend refuses any other mix.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "weapon_of_destiny_state", rename_all = "snake_case")]
 pub enum AugmentBindings {
     /// The backend infers it from the inventory.

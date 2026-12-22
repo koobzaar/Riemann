@@ -6,6 +6,9 @@ use riemann_core::source::SourceError;
 use serde::de::DeserializeOwned;
 use ureq::{Agent, Body, config::IpFamily, http::Response, tls::TlsConfig};
 
+/// Connecting takes three round trips: longer than this and nobody is there.
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(2500);
+
 /// A pooled connection idle this long is dropped instead of reused: Uvicorn closes idle ones
 /// after 5 s, and a request on a socket the server closed fails instead of reconnecting.
 const IDLE_AGE: Duration = Duration::from_secs(4);
@@ -18,6 +21,7 @@ pub(crate) fn agent(timeout: Duration, ip_family: IpFamily, tls: Option<TlsConfi
         .no_delay(true)
         .max_idle_age(IDLE_AGE)
         .ip_family(ip_family)
+        .timeout_connect(Some(CONNECT_TIMEOUT.min(timeout)))
         .timeout_global(Some(timeout));
     if let Some(tls) = tls {
         config = config.tls_config(tls);

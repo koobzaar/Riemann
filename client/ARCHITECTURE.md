@@ -55,9 +55,12 @@ channel. One engine thread owns all state.
 | `capture` | off, 4 Hz, 8 Hz while a panel is up | grabs the probe band, then the card area once the band shows a panel; discards a grab when the window moved, lost focus or was covered |
 | `engine` | per event, 10 Hz tick | `Engine::handle(Event, now) -> Vec<Effect>`, a pure reducer |
 | `analysis-0`, `analysis-1` | per `Work` | resolve titles and ask the backend for rankings |
-| `health` | 1 Hz while something is shown | the backend's catalog snapshot |
-| `ocr-load` | at start and when the titles' language changes | builds and warms the OCR reader for it |
+| `health` | every 30 s while something is shown | the backend's catalog snapshot |
+| `ocr-load` | at start, when the titles' language changes, every 30 s after a failure | builds and warms the OCR reader for it |
 | `settings` | per change | saves the settings file, then tells the engine and the pages |
+| `match` | per change | saves what was picked in the match |
+| `pulse` | every 3 s | asks the overlay page for a sign of life |
+| `log` | per line | writes the log file |
 
 The engine never waits: work goes to the analysis workers through a latest-wins slot (a new
 `Work` replaces one nobody started, and the replaced one is answered as stale), and the other
@@ -99,7 +102,7 @@ A badge goes when its card does, and not because one frame could not be read:
 - The offer that closed last is remembered. If exactly the same cards are back (the scoreboard,
   the options or the panel's own button hid them), so are their badges, and they are read again.
 - Out of sight (another window, a grab that failed for longer than 0.75 s) the overlay only
-  hides.
+  hides. A Live Client reading that failed hides nothing: the match ends after 10 s without one.
 
 ### What the player picked
 
@@ -107,6 +110,22 @@ The card pressed last is the pick once the panel closes. A press is dropped when
 every card readable shows it older than 2 s, or another card in its place. In Mayhem an augment
 that is on offer again was not picked, and comes off the list. In Arena the scoreboard decides.
 What the player types in Controls stands in both.
+
+A Core build is followed until all of it is owned or the player lets go of it. The backend only
+follows a build that has every Legendary owned, in three items at most, so a purchase from outside
+the build takes the place of its last item in the request, and the panel adds that item back. A
+click shows its result at once, from the rows already on screen, and the analysis completes it.
+With no answer from the backend the panel stays usable, and its bar says so once it has failed
+for 3 s or kept an answer waiting for 5 s.
+
+### A match survives the app
+
+`engine::kept` hands out what was picked (`Effect::Keep`) each time it changes, and the app saves
+it in `%LOCALAPPDATA%\Riemann\match.json`, without any player's name. The first reading of a match
+brings it back when the mode, the champion and the start of the match (the time of day minus the
+game's clock, within 30 s) are the same: after a restart or an update of the app, a new game
+window, or a long outage. The engine's time is the time of day for this, read once at the start
+and then only counted up.
 
 The catalog (`/v1/catalog/live-mapping`, ~120 KB) is cached per game mode and dropped when
 `/health` reports another snapshot, a ranking names one, or the backend address changes.
@@ -131,9 +150,24 @@ mode but can be downloaded more.
   and the backend address. Closing it hides it.
 - **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a 1920-pixel
   design stage scaled to the window; the engine sends card bounds already in design pixels.
-  Pages get events (`view`, `controls`, `info`, `ocr`, `cursor`) and call five commands
-  (`snapshot`, `strings`, `send`, `regions`, `drag`). Item icons load from CommunityDragon,
-  the only remote host the content security policy allows.
+  Pages get events (`view`, `controls`, `info`, `ocr`, `cursor`, `pulse`) and call the commands
+  in `shell/commands.rs` (`send` carries what the player does). Item icons load from
+  CommunityDragon, the only remote host the content security policy allows.
+
+## When something breaks
+
+| What | What happens |
+| --- | --- |
+| the backend does not answer | asked again after 1 s, then less often, down to every 5 s; after 15 s when its answer was broken; a change in the match asks at once; what is shown stays |
+| the backend's catalog changes in a match | the first answer from the new one tells; the catalog is downloaded and the state analyzed again after 1 s |
+| the OCR reader does not load | tried again every 30 s |
+| an analysis panics | that analysis is lost; the same state is analyzed again after 15 s |
+| another thread panics | the app starts again and goes on with the match; within 60 s of its start it ends instead |
+| the overlay page stops answering | loaded again after 12 s of silence, up to twice, then the app starts again |
+| a page's script fails | the error goes to the log |
+
+All of it is written to `%LOCALAPPDATA%\Riemann\riemann.log`, with every change of the status
+shown in Controls. A full log (512 KB) is set aside as `riemann.old.log`.
 
 ## Two languages
 
@@ -161,7 +195,8 @@ language is one file.
   GDI stays until a measurement in a match says otherwise.
 - **Exact titles skip the network.** A title that reads exactly as one catalog name (letters
   and digits, case-insensitive) resolves locally, unless a longer name starts with it.
-- **Backend timeouts** are 1 s on loopback and 2.5 s remote; the Live Client gets 0.8 s.
+- **Backend timeouts** are 1 s on loopback and 6 s remote, 2.5 s of them to connect: a small
+  shared server takes up to 3 s for an answer while it syncs. The Live Client gets 0.8 s.
   Pooled connections idle for 4 s are dropped before the server closes them.
 - **Robust against the backend's growth.** Unknown enum values from a newer backend map to a
   neutral variant instead of failing the whole response.
@@ -169,5 +204,5 @@ language is one file.
 ## Install
 
 `npx tauri build` makes one per-user NSIS installer (about 4.4 MiB) with the WebView2
-bootstrapper embedded. No Python, no certificate, no admin rights. The settings file lives in
-`%LOCALAPPDATA%\Riemann\settings.json`.
+bootstrapper embedded. No Python, no certificate, no admin rights. The settings, the match being
+played and the log live in `%LOCALAPPDATA%\Riemann`.

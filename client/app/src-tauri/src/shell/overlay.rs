@@ -23,6 +23,8 @@ pub struct OverlayWindow {
     /// The page said it loaded: until then the window stays one pixel, so a page that fails
     /// (a browser error page) never covers the game.
     ready: Arc<AtomicBool>,
+    /// The page answered since the last `answered`.
+    alive: AtomicBool,
 }
 
 impl OverlayWindow {
@@ -56,7 +58,7 @@ impl OverlayWindow {
             .build()?;
         window.set_ignore_cursor_events(true)?;
         let id = WindowId(window.hwnd()?.0 as isize);
-        Ok(Self { window, id, ready })
+        Ok(Self { window, id, ready, alive: AtomicBool::new(false) })
     }
 
     pub fn navigate(&self, url: Url) -> tauri::Result<()> {
@@ -67,6 +69,23 @@ impl OverlayWindow {
     pub fn loaded(&self) {
         self.ready.store(true, Ordering::SeqCst);
     }
+
+    /// Asks the page for a sign of life, which comes through `alive`.
+    pub fn ask(&self) {
+        report("pulse", self.window.emit_to(OVERLAY, "pulse", ()));
+    }
+
+    pub fn alive(&self) {
+        self.alive.store(true, Ordering::SeqCst);
+    }
+
+    pub fn answered(&self) -> bool {
+        self.alive.swap(false, Ordering::SeqCst)
+    }
+
+    pub fn reload(&self) {
+        report("reload", self.window.reload());
+    }
 }
 
 fn collapse(window: &WebviewWindow) {
@@ -75,7 +94,7 @@ fn collapse(window: &WebviewWindow) {
 }
 
 fn report(what: &str, result: tauri::Result<()>) -> bool {
-    result.map_err(|error| eprintln!("overlay {what}: {error}")).is_ok()
+    result.map_err(|error| log::warn!("overlay {what}: {error}")).is_ok()
 }
 
 impl Overlay for OverlayWindow {

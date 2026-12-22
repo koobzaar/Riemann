@@ -36,6 +36,15 @@ pub(super) fn tear_available<'a>(inventory: &[String], needs: impl Iterator<Item
     })
 }
 
+/// The item as it was bought: a Tear item turns into another once it is stacked.
+pub(super) fn bought_as(id: &str) -> &str {
+    TEAR_ITEMS.as_chunks::<2>().0.iter().find(|[_, grown]| *grown == id).map_or(id, |[base, _]| base)
+}
+
+pub(super) fn held<'a>(mut owned: impl Iterator<Item = &'a str>, id: &str) -> bool {
+    owned.any(|owned| owned == id || bought_as(owned) == id)
+}
+
 pub(super) fn built_from_tear(id: &str) -> bool {
     TEAR_ITEMS.contains(&id)
 }

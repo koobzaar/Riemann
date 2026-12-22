@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::{CLOCK_REWIND_S, DISCONNECT_GRACE_S, Engine, FirstLegendary, Status, locked};
+use super::{CLOCK_REWIND_S, DISCONNECT_GRACE_S, Engine, FirstLegendary, Outage, Status, locked};
 use crate::{
     api::GameMode,
     game::{Match, MatchError, parse_match},
@@ -11,16 +11,15 @@ use crate::{
 };
 
 /// Neeko disguises as other champions; her alias holds through them.
-const NEEKO: &str = "neeko";
+pub(super) const NEEKO: &str = "neeko";
 const WEAPON_OF_DESTINY: &str = "weapon_of_destiny";
 
 impl Engine {
     pub(super) fn on_game(&mut self, read: Result<Value, SourceError>, now: f64) {
         // An outage that outlasted the grace since the last tick ends the match before the
         // reading is parsed, so the old match's confirmation of ARAM cannot carry over.
-        if read.is_ok() && self.disconnected_at.is_some_and(|at| now - at >= DISCONNECT_GRACE_S) {
-            self.disconnected_at = None;
-            self.apply_match(None);
+        if read.is_ok() && self.outage.take_if(|outage| now - outage.since >= DISCONNECT_GRACE_S).is_some() {
+            self.apply_match(None, now);
         }
         let parsed = match read {
             Ok(data) => parse_match(&data, self.confirm_mayhem, self.crit_unit).map_err(Some),
@@ -28,22 +27,23 @@ impl Engine {
         };
         match parsed {
             Ok(game) => {
-                self.disconnected_at = None;
-                self.apply_match(Some(game));
+                self.outage = None;
+                self.apply_match(Some(game), now);
             }
             Err(Some(MatchError::Ended)) => {
                 self.status = Status::Match(MatchError::Ended);
-                self.apply_match(None);
+                self.outage = None;
+                self.apply_match(None, now);
             }
             Err(error) => {
-                // A short outage keeps the match (the grace ends in `step`).
-                self.disconnected_at.get_or_insert(now);
-                self.status = error.map_or(Status::LiveUnavailable, Status::Match);
+                // A short outage keeps the match and what is shown (the grace ends in `step`).
+                let since = self.outage.as_ref().map_or(now, |outage| outage.since);
+                self.outage = Some(Outage { since, status: error.map_or(Status::LiveUnavailable, Status::Match) });
             }
         }
     }
 
-    pub(super) fn apply_match(&mut self, game: Option<Match>) {
+    pub(super) fn apply_match(&mut self, game: Option<Match>, now: f64) {
         let Some(mut game) = game else {
             if self.session.game.is_some() {
                 self.reset();
@@ -54,6 +54,10 @@ impl Engine {
             self.reset();
         }
         let previous = self.session.game.take();
+        self.session.began = now - game.clock;
+        if previous.is_none() {
+            self.resume(&mut game);
+        }
         if let Some(current) = game.arena.as_deref_mut() {
             self.session.arena.observe(current, previous.as_ref().and_then(|p| p.arena.as_deref()), game.clock);
             let changed = previous.as_ref().is_none_or(|prev| prev.arena != game.arena);
@@ -85,12 +89,12 @@ impl Engine {
 
     /// Mayhem's first Legendary: Weapon of Destiny binds to it.
     fn see_legendaries(&mut self, game: &Match) {
-        if game.mode != GameMode::AramMayhem || self.session.first_legendary != FirstLegendary::Unseen {
+        if game.mode != GameMode::AramMayhem || self.session.picks.first_legendary != FirstLegendary::Unseen {
             return;
         }
         let Some(catalog) = &self.catalog else { return };
         let mut legendaries = game.legendaries(catalog);
-        self.session.first_legendary = match legendaries.len() {
+        self.session.picks.first_legendary = match legendaries.len() {
             0 => return,
             1 => FirstLegendary::Known(legendaries.swap_remove(0)),
             _ => FirstLegendary::Unknown,
@@ -123,16 +127,16 @@ impl Engine {
 
     fn bind_first_legendary_in(&mut self, game: &Match) -> bool {
         let session = &mut self.session;
-        let FirstLegendary::Known(first) = &session.first_legendary else {
+        let FirstLegendary::Known(first) = &session.picks.first_legendary else {
             return false;
         };
         if game.mode != GameMode::AramMayhem
-            || session.binding.is_some()
-            || !session.chosen.iter().any(|a| a == WEAPON_OF_DESTINY)
+            || session.picks.binding.is_some()
+            || !session.picks.chosen.iter().any(|a| a == WEAPON_OF_DESTINY)
         {
             return false;
         }
-        session.binding = Some(locked(first.clone()));
+        session.picks.binding = Some(locked(first.clone()));
         true
     }
 
@@ -147,7 +151,7 @@ impl Engine {
             session.auto_open = Some(open);
             session.minimized = !open;
         }
-        let state = if self.overlay { display_state(game, !session.opening_done) } else { DisplayState::Hidden };
+        let state = if self.overlay { display_state(game, !session.picks.opening_done) } else { DisplayState::Hidden };
         let before = session.display;
         if state == before {
             return;

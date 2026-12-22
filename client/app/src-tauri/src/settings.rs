@@ -2,8 +2,7 @@
 //! so a missing file, or one written by an older version, still loads.
 
 use std::{
-    fs, io,
-    io::Read,
+    io,
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
 };
@@ -11,6 +10,8 @@ use std::{
 use riemann_core::view::DesignPoint;
 use riemann_sources::GameInput;
 use serde::{Deserialize, Serialize};
+
+use crate::files;
 
 /// A build for players of a hosted backend sets `RIEMANN_DEFAULT_BACKEND` to its address.
 pub const DEFAULT_BACKEND: &str = match option_env!("RIEMANN_DEFAULT_BACKEND") {
@@ -129,9 +130,8 @@ pub struct Saver {
 /// The saved settings (or the defaults, with the reason they could not be read) and their
 /// file's writer.
 pub fn open() -> (Store, Saver, Option<SettingsError>) {
-    let folder = std::env::var_os("LOCALAPPDATA").filter(|folder| !folder.is_empty());
-    match folder {
-        Some(folder) => at(Path::new(&folder).join("Riemann").join("settings.json")),
+    match files::folder() {
+        Some(folder) => at(folder.join("settings.json")),
         None => (Store::default(), Saver { path: None }, Some(SettingsError::NoFolder)),
     }
 }
@@ -145,17 +145,14 @@ fn at(path: PathBuf) -> (Store, Saver, Option<SettingsError>) {
 }
 
 fn load(path: &Path) -> Result<Settings, SettingsError> {
-    let io_error = |source| SettingsError::Io { path: path.to_owned(), source };
-    let file = match fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Settings::default()),
-        Err(source) => return Err(io_error(source)),
+    let text = match files::read(path, MAX_BYTES) {
+        Ok(Some(text)) => text,
+        Ok(None) => return Ok(Settings::default()),
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => {
+            return Err(SettingsError::TooLarge { path: path.to_owned() });
+        }
+        Err(source) => return Err(SettingsError::Io { path: path.to_owned(), source }),
     };
-    let mut text = String::new();
-    file.take(MAX_BYTES + 1).read_to_string(&mut text).map_err(io_error)?;
-    if text.len() as u64 > MAX_BYTES {
-        return Err(SettingsError::TooLarge { path: path.to_owned() });
-    }
     serde_json::from_str(&text).map_err(|source| SettingsError::Malformed { path: path.to_owned(), source })
 }
 
@@ -164,29 +161,17 @@ impl Saver {
     /// survive a restart.
     pub fn save(&mut self, settings: &Settings) -> Result<(), SettingsError> {
         let path = self.path.as_deref().ok_or(SettingsError::NoFolder)?;
-        let io_error = |source| SettingsError::Io { path: path.to_owned(), source };
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder).map_err(io_error)?;
-        }
-        let text = serde_json::to_string_pretty(settings).map_err(|e| io_error(io::Error::other(e)))?;
-        // A sibling renamed over the old file: a crash mid-write never leaves a truncated one.
-        // Named per process, so a second instance never writes into this one's.
-        let temporary = path.with_extension(format!("json.{}.tmp", std::process::id()));
-        let written = fs::write(&temporary, text).and_then(|()| fs::rename(&temporary, path));
-        if let Err(error) = written {
-            if let Err(cleanup) = fs::remove_file(&temporary)
-                && cleanup.kind() != io::ErrorKind::NotFound
-            {
-                eprintln!("{}: {cleanup}", temporary.display());
-            }
-            return Err(io_error(error));
-        }
-        Ok(())
+        serde_json::to_string_pretty(settings)
+            .map_err(io::Error::from)
+            .and_then(|text| files::replace(path, &text))
+            .map_err(|source| SettingsError::Io { path: path.to_owned(), source })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     /// A folder of its own under the temp dir, removed when the test ends.

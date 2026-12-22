@@ -14,6 +14,7 @@ export interface Events {
   info: Info;
   ocr: Ocr;
   cursor: Cursor;
+  pulse: null;
 }
 
 export const snapshot = () => invoke<Snapshot>("snapshot");
@@ -35,6 +36,19 @@ export const regions = (clicks: DesignRect[], hovers: DesignRect[]) => invoke("r
 export const drag = (active: boolean) => invoke("drag", { active });
 /** The overlay page runs: Rust keeps its window a pixel wide until then. */
 export const ready = () => invoke("overlay_ready");
+
+/** The answer to a `pulse`: a page that stops answering is loaded again. */
+export const alive = () => invoke("overlay_alive");
+
+/** What fails in a page reaches the log: nobody sees its console. */
+export function reportErrors(page: Window) {
+  const report = (error: unknown) => {
+    const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    invoke("page_error", { message }).catch((failed: unknown) => console.error("page_error", failed));
+  };
+  page.addEventListener("error", (event) => report(event.error ?? event.message));
+  page.addEventListener("unhandledrejection", (event) => report(event.reason));
+}
 
 /** Events are emitted to one window, so only that window's listeners hear them. */
 export function on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): Promise<() => void> {

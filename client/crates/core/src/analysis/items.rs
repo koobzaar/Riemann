@@ -9,7 +9,7 @@ use std::{
 use super::{
     AnalysisError, Current, Work,
     defense::{DefenseSummary, summary},
-    rows::{ItemRow, RowMaker, TEAR_ID, tear_available},
+    rows::{ItemRow, RowMaker, TEAR_ID, bought_as, held, tear_available},
     same_snapshot,
 };
 use crate::{
@@ -24,6 +24,7 @@ use crate::{
 };
 
 pub const CORE_ITEMS: usize = 3;
+const MAX_ITEMS: usize = 6;
 /// Every boot, not the top 5 by score: the panel shows the most played pair, which a thin win
 /// rate could otherwise cut (Soraka: Sorcerer's Shoes on 63 games over Ionian Boots on 1344).
 const ALL_BOOTS: u32 = 50;
@@ -71,9 +72,41 @@ pub struct Items {
     pub post_core: bool,
     /// Legendaries the track aims for: 3 in the core phase, 5 or 6 after.
     pub target_items: usize,
-    /// The Core build the player picked, while the backend still follows it.
+    /// The Core build the player picked, until all of it is owned.
     pub selected_build: Option<Vec<String>>,
     pub swaps: Vec<SellSwap>,
+}
+
+impl Items {
+    /// The Legendaries owned, in slot order.
+    pub(crate) fn owned(&self) -> impl Iterator<Item = &str> {
+        self.path.iter().filter(|row| row.owned).map(|row| row.id.as_str())
+    }
+
+    /// Whether something of the build `ids` is still to buy.
+    pub(crate) fn lacks(&self, ids: &[String]) -> bool {
+        ids.iter().any(|id| !held(self.owned(), id))
+    }
+
+    /// This panel with the build `ids` picked, for the moment until its analysis arrives.
+    pub(crate) fn following(&self, ids: &[String], mapping: &LiveMapping, locale: Locale) -> Self {
+        let left: Vec<&String> = ids.iter().filter(|id| !held(self.owned(), id)).collect();
+        let mut shop = picks(self.shop.clone(), &left, &RowMaker::new(mapping, locale));
+        // The backend opens a build with its first item, however the others rank.
+        shop.sort_by_key(|row| if row.required { None } else { left.iter().position(|id| **id == row.id) });
+        let owned = self.path.iter().filter(|row| row.owned);
+        let path: Vec<ItemRow> = owned.chain(&shop).take(MAX_ITEMS).cloned().collect();
+        Self {
+            target_items: CORE_ITEMS.max(path.len()),
+            shop,
+            path,
+            builds: Vec::new(),
+            complete: false,
+            post_core: false,
+            selected_build: Some(ids.to_vec()),
+            ..self.clone()
+        }
+    }
 }
 
 /// The last Build panel and what it depends on. An offer, a reroll or a retry changes none of
@@ -203,12 +236,19 @@ fn sections(
             class(id).is_some_and(|c| !c.is_legendary() && !matches!(c, ItemClass::Component | ItemClass::Starter))
         })
         .count();
-    let full_target = CORE_ITEMS.max(6usize.saturating_sub(other_finished));
+    let full_target = CORE_ITEMS.max(MAX_ITEMS.saturating_sub(other_finished));
 
     let mut shop_request = ItemsRequest { plan_depth: 3, ..ItemsRequest::new(context, ItemPool::Shop) };
     let selected: &[String] = work.selected_core_build.as_deref().unwrap_or_default();
-    shop_request.continue_after_core = owned_legendaries >= CORE_ITEMS;
-    shop_request.selected_core_build = selected;
+    let owns = |id: &String| held(inventory.iter().map(String::as_str), id);
+    let left: Vec<&String> = selected.iter().filter(|id| class(id).is_some() && !owns(id)).collect();
+    // The player's pick stands until all of it is owned, whatever else they buy.
+    let following = !left.is_empty() && owned_legendaries < full_target;
+    let route = route(selected, inventory, mapping);
+    shop_request.selected_core_build = &route;
+    // The backend tells when the core is done. It also counts finished items that the catalog
+    // does not class as Legendary, like Rite of Ruin.
+    shop_request.continue_after_core = true;
     let wants_boots =
         !mapping.item_classes.is_empty() && !inventory.iter().any(|id| class(id) == Some(ItemClass::Boots));
     let boots_request = ItemsRequest { top_k: ALL_BOOTS, ..ItemsRequest::new(context, ItemPool::Boots) };
@@ -222,15 +262,17 @@ fn sections(
     let boots = boots.transpose()?;
     current.check()?;
 
-    let selected_active =
-        shop.selected_core_build_active.unwrap_or(owned_legendaries == 0 && shop.build_filter == BuildFilter::Matched);
-    let post_core = shop.warnings.iter().any(|w| w == "post_core_inference");
-    let target_items = if post_core || owned_legendaries >= CORE_ITEMS { full_target } else { CORE_ITEMS };
-    let complete = owned_legendaries >= full_target
-        || (post_core && shop.recommendations.is_empty())
-        || (!post_core && !selected_active && shop.inferred_slot_index.is_some_and(|slot| slot as usize > CORE_ITEMS))
-        || (shop.build_filter == BuildFilter::Matched && shop.recommendations.is_empty());
+    let followed = following
+        && shop
+            .selected_core_build_active
+            .unwrap_or(owned_legendaries == 0 && shop.build_filter == BuildFilter::Matched);
+    let post_core = !following && shop.warnings.iter().any(|w| w == "post_core_inference");
+    let nothing_left = shop.recommendations.is_empty() && (post_core || shop.build_filter == BuildFilter::Matched);
+    let complete = !following && (owned_legendaries >= full_target || nothing_left);
     let mut shop_rows = if complete { Vec::new() } else { rows.ranked_response_with_power(&shop, &shop_power) };
+    if following {
+        shop_rows = picks(shop_rows, &left, rows);
+    }
     if post_core {
         for (row, rec) in shop_rows.iter_mut().zip(&shop.recommendations) {
             row.reason = post_core_reason(rec, rows);
@@ -241,27 +283,28 @@ fn sections(
     }
 
     let owned: Vec<ItemRow> = inventory.iter().filter(|id| mapping.is_legendary(id)).map(|id| rows.owned(id)).collect();
-    let planned: Vec<ItemRow> = if post_core {
-        shop_rows.iter().take(full_target.saturating_sub(owned.len())).cloned().collect()
+    let room = full_target.saturating_sub(owned.len());
+    let mut planned: Vec<ItemRow> = if post_core || following && !followed {
+        shop_rows.clone()
     } else {
         shop.planned_path
             .iter()
-            .filter(|s| selected_active || s.slot_index as usize <= CORE_ITEMS)
-            .map(|s| {
-                let mut row = rows.item(&s.item_id);
-                if !row.tear {
-                    row.reason = match s.evidence {
-                        Some(crate::api::Evidence::Slot) => {
-                            rows.locale.tf("graph.slot", &[("slot", &s.slot_index.to_string())])
-                        }
-                        Some(crate::api::Evidence::AllFallback) => rows.locale.t("graph.all").to_owned(),
-                        Some(crate::api::Evidence::Pivot) => rows.locale.t("flow.build_synergy").to_owned(),
-                        _ => String::new(),
-                    };
-                }
-                row
-            })
+            .filter(|s| following || s.slot_index as usize <= CORE_ITEMS)
+            .map(|s| planned_row(s, rows))
             .collect()
+    };
+    if following {
+        planned = picks(planned, &left, rows);
+    }
+    if following || post_core {
+        planned.truncate(room);
+    }
+    let target_items = if following {
+        CORE_ITEMS.max(owned.len() + planned.len())
+    } else if post_core || owned_legendaries >= CORE_ITEMS {
+        full_target
+    } else {
+        CORE_ITEMS
     };
     let path: Vec<_> = owned.into_iter().chain(planned).collect();
     let needs_tear = tear_available(
@@ -278,7 +321,7 @@ fn sections(
     let defense = shop.defense.as_ref().and_then(|d| summary(d, context.player_stats.as_ref(), rows));
 
     // Riemann's own build joins the Core builds offered, never stands alone as a picker.
-    let offered: Vec<_> = if shop.build_filter == BuildFilter::None && !shop.core_builds.is_empty() {
+    let offered: Vec<_> = if !following && shop.build_filter == BuildFilter::None && !shop.core_builds.is_empty() {
         shop.core_builds.iter().chain(&shop.riemann_build).collect()
     } else {
         Vec::new()
@@ -305,7 +348,7 @@ fn sections(
         owned: !needs_tear && inventory.iter().any(|id| id == TEAR_ID || super::rows::built_from_tear(id)),
         ..rows.item(TEAR_ID)
     });
-    let selected_build = (!selected.is_empty() && selected_active).then(|| selected.to_vec());
+    let selected_build = following.then(|| selected.to_vec());
     let swaps = shop
         .sell_suggestions
         .iter()
@@ -335,6 +378,53 @@ fn sections(
         selected_build,
         swaps,
     })
+}
+
+/// The build as the backend follows it: three items at most, every owned Legendary among them.
+/// One from outside the build takes the place of the build's last.
+fn route(selected: &[String], inventory: &[String], mapping: &LiveMapping) -> Vec<String> {
+    let owned = || inventory.iter().filter(|id| mapping.is_legendary(id)).map(|id| bought_as(id));
+    if selected.is_empty() || owned().all(|id| selected.iter().any(|pick| pick == id)) {
+        return selected.to_vec();
+    }
+    let mut route: Vec<String> = Vec::with_capacity(CORE_ITEMS);
+    for id in owned().chain(selected.iter().map(String::as_str)) {
+        if route.len() < CORE_ITEMS && !route.iter().any(|taken| taken == id) {
+            route.push(id.to_owned());
+        }
+    }
+    route
+}
+
+/// The rows of the player's build: what an augment asks for and the picks the backend ranked,
+/// then the picks it left out.
+fn picks(mut ranked: Vec<ItemRow>, left: &[&String], rows: &RowMaker<'_>) -> Vec<ItemRow> {
+    let all = ranked.len();
+    ranked.retain(|row| row.required || left.contains(&&row.id));
+    if ranked.len() < all {
+        for row in &mut ranked {
+            // The runner-up may be an item outside the build.
+            row.close_call = false;
+            row.tie_with = None;
+        }
+    }
+    let unranked = left.iter().filter(|id| !ranked.iter().any(|row| row.id == ***id)).map(|id| rows.item(id));
+    let unranked: Vec<ItemRow> = unranked.collect();
+    ranked.extend(unranked);
+    ranked
+}
+
+fn planned_row(step: &crate::api::PlannedStep, rows: &RowMaker<'_>) -> ItemRow {
+    let mut row = rows.item(&step.item_id);
+    if !row.tear {
+        row.reason = match step.evidence {
+            Some(crate::api::Evidence::Slot) => rows.locale.tf("graph.slot", &[("slot", &step.slot_index.to_string())]),
+            Some(crate::api::Evidence::AllFallback) => rows.locale.t("graph.all").to_owned(),
+            Some(crate::api::Evidence::Pivot) => rows.locale.t("flow.build_synergy").to_owned(),
+            Some(crate::api::Evidence::Other) | None => String::new(),
+        };
+    }
+    row
 }
 
 fn post_core_reason(rec: &crate::api::ItemRecommendation, rows: &RowMaker<'_>) -> String {

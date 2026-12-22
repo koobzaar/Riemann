@@ -8,14 +8,20 @@
 #[cfg(not(windows))]
 compile_error!("Riemann's overlay runs on Windows only.");
 
+mod files;
+mod log_file;
 mod runtime;
 mod settings;
 mod shell;
 mod win;
 
 fn main() {
+    if let Err(error) = log_file::start() {
+        eprintln!("nothing is logged: {error}");
+    }
     if let Err(error) = shell::run() {
-        eprintln!("Riemann could not start: {error}");
+        log::error!("Riemann could not start: {error}");
+        log::logger().flush();
         std::process::exit(1);
     }
 }

@@ -18,7 +18,7 @@ pub(super) fn start(app: AppHandle) -> io::Result<()> {
             let delay = match tauri::async_runtime::block_on(check(&app)) {
                 Ok(delay) => delay,
                 Err(error) => {
-                    eprintln!("update: {error}");
+                    log::warn!("update: {error}");
                     CHECK_INTERVAL
                 }
             };

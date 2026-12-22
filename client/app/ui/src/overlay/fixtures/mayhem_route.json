@@ -96,233 +96,12 @@
           "tile": {
             "coin": false,
             "delta": null,
-            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3102_mage_t3_bansheesveil.png",
-            "id": "banshee_s_veil",
-            "ledger": [
-              "Véu da Banshee",
-              {
-                "score": "+159%",
-                "sections": [
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "No campeão sozinho",
-                        "tone": "up",
-                        "value": "+159%"
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Alguns efeitos dele não entram na conta",
-                        "tone": "muted",
-                        "value": ""
-                      }
-                    ],
-                    "title": "Poder",
-                    "total": "+159%"
-                  },
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Diferença para o 1º (Ampulheta de Zhonya)",
-                        "tone": "down",
-                        "value": "−6,1%"
-                      }
-                    ],
-                    "title": "Confiança",
-                    "total": ""
-                  },
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Win rate por sinergia (pivô) · 0 jogos",
-                        "tone": "down",
-                        "value": "−5,5 pp"
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "−5,4 pp · IC90 −10,7 pp a −0,3 pp · prior −5,5 pp",
-                        "tone": "muted",
-                        "value": ""
-                      }
-                    ],
-                    "title": "Estatística",
-                    "total": "−5,5 pp"
-                  },
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Sem jogos na posição: ancorado no piso da posição",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Promovido pela sinergia mecânica (+0,23)",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Recarga efetiva 20,0 s",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "I",
-                        "text": "Augment que mais levanta o item: Inventor Apex",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Sem avisos",
-                        "tone": "muted",
-                        "value": ""
-                      }
-                    ],
-                    "title": "Contexto (não muda o score)",
-                    "total": ""
-                  }
-                ]
-              }
-            ],
-            "letter": "V",
-            "name": "Véu da Banshee",
-            "reason": "+159% de dano antes de morrer",
-            "ring": null,
-            "step": null
-          }
-        },
-        {
-          "stat": null,
-          "tile": {
-            "coin": false,
-            "delta": null,
-            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
-            "id": "actualizer",
-            "ledger": [
-              "Concretizador",
-              {
-                "score": "+147%",
-                "sections": [
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "No campeão sozinho",
-                        "tone": "up",
-                        "value": "+147%"
-                      }
-                    ],
-                    "title": "Poder",
-                    "total": "+147%"
-                  },
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Diferença para o 1º (Ampulheta de Zhonya)",
-                        "tone": "down",
-                        "value": "−18%"
-                      }
-                    ],
-                    "title": "Confiança",
-                    "total": ""
-                  },
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Win rate por sinergia (pivô) · 0 jogos",
-                        "tone": "down",
-                        "value": "−5,5 pp"
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "−5,4 pp · IC90 −10,7 pp a −0,3 pp · prior −5,5 pp",
-                        "tone": "muted",
-                        "value": ""
-                      }
-                    ],
-                    "title": "Estatística",
-                    "total": "−5,5 pp"
-                  },
-                  {
-                    "lines": [
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Sem jogos na posição: ancorado no piso da posição",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Promovido pela sinergia mecânica (+0,16)",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "I",
-                        "text": "Augment que mais levanta o item: Inventor Apex",
-                        "tone": "muted",
-                        "value": ""
-                      },
-                      {
-                        "code": "",
-                        "icon_url": null,
-                        "letter": "",
-                        "text": "Sem avisos",
-                        "tone": "muted",
-                        "value": ""
-                      }
-                    ],
-                    "title": "Contexto (não muda o score)",
-                    "total": ""
-                  }
-                ]
-              }
-            ],
+            "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3003_mage_t3_archangelstaff.png",
+            "id": "archangel_s_staff",
+            "ledger": null,
             "letter": "C",
-            "name": "Concretizador",
-            "reason": "+147% de dano antes de morrer",
+            "name": "Cajado do Arcanjo",
+            "reason": "",
             "ring": null,
             "step": null
           }
@@ -478,7 +257,7 @@
           }
         ]
       },
-      "or_label": "Alternativas para esta posição"
+      "or_label": "Alternativa para esta posição"
     },
     "heading": [
       "Núcleo da build",
@@ -492,12 +271,12 @@
       "tile": {
         "coin": false,
         "delta": null,
-        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
-        "id": "zhonya_s_hourglass",
+        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+        "id": "actualizer",
         "ledger": [
-          "Ampulheta de Zhonya",
+          "Concretizador",
           {
-            "score": "+165%",
+            "score": "+147%",
             "sections": [
               {
                 "lines": [
@@ -507,33 +286,11 @@
                     "letter": "",
                     "text": "No campeão sozinho",
                     "tone": "up",
-                    "value": "+165%"
-                  },
-                  {
-                    "code": "",
-                    "icon_url": null,
-                    "letter": "",
-                    "text": "Alguns efeitos dele não entram na conta",
-                    "tone": "muted",
-                    "value": ""
+                    "value": "+147%"
                   }
                 ],
                 "title": "Poder",
-                "total": "+165%"
-              },
-              {
-                "lines": [
-                  {
-                    "code": "",
-                    "icon_url": null,
-                    "letter": "",
-                    "text": "Margem sobre o 2º (Véu da Banshee)",
-                    "tone": "up",
-                    "value": "+6,1%"
-                  }
-                ],
-                "title": "Confiança",
-                "total": ""
+                "total": "+147%"
               },
               {
                 "lines": [
@@ -571,15 +328,7 @@
                     "code": "",
                     "icon_url": null,
                     "letter": "",
-                    "text": "Promovido pela sinergia mecânica (+0,23)",
-                    "tone": "muted",
-                    "value": ""
-                  },
-                  {
-                    "code": "",
-                    "icon_url": null,
-                    "letter": "",
-                    "text": "Recarga efetiva 60,0 s",
+                    "text": "Promovido pela sinergia mecânica (+0,16)",
                     "tone": "muted",
                     "value": ""
                   },
@@ -606,9 +355,9 @@
             ]
           }
         ],
-        "letter": "A",
-        "name": "Ampulheta de Zhonya",
-        "reason": "+165% de dano antes de morrer",
+        "letter": "C",
+        "name": "Concretizador",
+        "reason": "+147% de dano antes de morrer",
         "ring": null,
         "step": "next"
       }
@@ -643,12 +392,12 @@
       {
         "coin": false,
         "delta": null,
-        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/3157_mage_t3_zhonyashourglass.png",
-        "id": "zhonya_s_hourglass",
+        "icon": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/2522_manaactive.png",
+        "id": "actualizer",
         "ledger": [
-          "Ampulheta de Zhonya",
+          "Concretizador",
           {
-            "score": "+165%",
+            "score": "+147%",
             "sections": [
               {
                 "lines": [
@@ -658,33 +407,11 @@
                     "letter": "",
                     "text": "No campeão sozinho",
                     "tone": "up",
-                    "value": "+165%"
-                  },
-                  {
-                    "code": "",
-                    "icon_url": null,
-                    "letter": "",
-                    "text": "Alguns efeitos dele não entram na conta",
-                    "tone": "muted",
-                    "value": ""
+                    "value": "+147%"
                   }
                 ],
                 "title": "Poder",
-                "total": "+165%"
-              },
-              {
-                "lines": [
-                  {
-                    "code": "",
-                    "icon_url": null,
-                    "letter": "",
-                    "text": "Margem sobre o 2º (Véu da Banshee)",
-                    "tone": "up",
-                    "value": "+6,1%"
-                  }
-                ],
-                "title": "Confiança",
-                "total": ""
+                "total": "+147%"
               },
               {
                 "lines": [
@@ -722,15 +449,7 @@
                     "code": "",
                     "icon_url": null,
                     "letter": "",
-                    "text": "Promovido pela sinergia mecânica (+0,23)",
-                    "tone": "muted",
-                    "value": ""
-                  },
-                  {
-                    "code": "",
-                    "icon_url": null,
-                    "letter": "",
-                    "text": "Recarga efetiva 60,0 s",
+                    "text": "Promovido pela sinergia mecânica (+0,16)",
                     "tone": "muted",
                     "value": ""
                   },
@@ -757,9 +476,9 @@
             ]
           }
         ],
-        "letter": "A",
-        "name": "Ampulheta de Zhonya",
-        "reason": "+165% de dano antes de morrer",
+        "letter": "C",
+        "name": "Concretizador",
+        "reason": "+147% de dano antes de morrer",
         "ring": null,
         "step": "next"
       },

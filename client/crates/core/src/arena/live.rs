@@ -137,7 +137,10 @@ pub(crate) fn parse(data: &Value, active_index: usize, gold: f64) -> Result<Requ
                     match number {
                         220000 => history.purchased_anvils += 1,
                         220001..=220007 => history.shop_purchase = true,
-                        _ if number > 0 && history.seen_items.len() < 256 && !history.seen_items.contains(&number) => {
+                        _ if number > 0
+                            && history.seen_items.len() < super::MAX_SEEN_ITEMS
+                            && !history.seen_items.contains(&number) =>
+                        {
                             history.seen_items.push(number);
                         }
                         _ => {}

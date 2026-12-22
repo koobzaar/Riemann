@@ -63,13 +63,16 @@ impl DesignRect {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct PanelView {
     pub bar: String,
     pub minimized: bool,
     pub preview: Option<Tile>,
-    /// The player picked a Core build: a button returns to the picker.
+    /// The button that lets go of the player's build, or takes back the one let go last.
     pub switch_build: Option<String>,
+    /// Said on the bar while the backend does not answer: what is shown may be out of date.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offline: Option<String>,
     /// Absent while minimized.
     pub body: Option<Body>,
 }
@@ -89,15 +92,24 @@ impl View {
     }
 }
 
+/// What the view shows besides its analysis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Around {
+    pub minimized: bool,
+    /// A card the analysis ranked is gone, so the others keep their scores and lose their places.
+    pub outdated: bool,
+    /// The player let go of a build and can take it back.
+    pub released: bool,
+}
+
 /// The badges and the Build panel. `cards`: the offered cards, left to right, `None` for one that
-/// gets no badge. `outdated`: a card the analysis ranked is gone, so the others keep their scores
-/// and lose their places. Written in the analysis' language, so a view never mixes two.
+/// gets no badge. Written in the analysis' language, so a view never mixes two.
 pub fn compose(
     analysis: &Analysis,
     cards: &[Option<DesignRect>],
-    minimized: bool,
-    outdated: bool,
+    around: Around,
 ) -> (Vec<BadgeView>, Option<PanelView>) {
+    let Around { minimized, outdated, released } = around;
     let locale = analysis.locale;
     if let Some(result) = &analysis.arena {
         return arena::compose(result, &analysis.catalog, locale, cards, minimized, outdated);
@@ -111,10 +123,8 @@ pub fn compose(
         bar: locale.t("ui.build_bar").to_owned(),
         minimized,
         preview: if minimized { panel::preview(items) } else { None },
-        switch_build: (!minimized && items.selected_build.is_some()).then(|| {
-            let key = if items.path.iter().any(|item| item.owned) { "ui.release_build" } else { "ui.switch_build" };
-            locale.t(key).to_owned()
-        }),
+        switch_build: panel::switch(items, released).filter(|_| !minimized).map(|key| locale.t(key).to_owned()),
+        offline: None,
         body: (!minimized).then(|| panel::body(items, locale)),
     });
     (badges, panel)

@@ -260,7 +260,7 @@ fn stop(operation: &IAsyncOperation<OcrResult>) {
         return;
     }
     if let Err(error) = operation.Cancel() {
-        eprintln!("OCR: a read past its time could not be cancelled: {error}");
+        log::warn!("OCR: a read past its time could not be cancelled: {error}");
     }
 }
 

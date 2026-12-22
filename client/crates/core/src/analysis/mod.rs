@@ -119,6 +119,9 @@ pub enum AnalysisError {
     SnapshotChanged,
     #[error("superseded by a newer state")]
     Stale,
+    /// A bug: the state that led to it would lead to it again.
+    #[error("the analysis panicked")]
+    Panicked,
 }
 
 /// What an analysis runs against. Cheap to clone into the worker thread.
