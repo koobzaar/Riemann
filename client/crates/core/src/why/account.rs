@@ -95,6 +95,9 @@ pub struct Account {
     pub complete: bool,
 }
 
+/// More than any cause is worth, in the units of a [`Share`]: past it the answer is broken.
+const LARGEST: f64 = 1e6;
+
 /// A cause before rounding: tenths of a point and percents of damage.
 #[derive(Debug)]
 struct Share {
@@ -111,6 +114,10 @@ impl Share {
     fn weight(&self) -> (f64, f64) {
         (self.win.abs(), self.damage.abs())
     }
+
+    fn makes_sense(&self) -> bool {
+        self.win.abs() <= LARGEST && self.damage.abs() <= LARGEST
+    }
 }
 
 /// The shares of one score. A cause seen twice is one share.
@@ -119,7 +126,6 @@ struct Shares(Vec<Share>);
 
 impl Shares {
     fn add(&mut self, cause: Cause, win: f64, damage: f64) {
-        let (win, damage) = (finite(win), finite(damage));
         match self.0.iter_mut().find(|share| share.cause.same(&cause)) {
             Some(share) => {
                 share.win += win;
@@ -161,12 +167,8 @@ impl Shares {
     }
 }
 
-fn finite(value: f64) -> f64 {
-    if value.is_finite() { value } else { 0.0 }
-}
-
 impl Account {
-    /// `None` when the score is not a number.
+    /// `None` for numbers no backend means.
     pub fn of(score: &Score) -> Option<Self> {
         let total = Points::of(score.gain())?;
         let logit = score.composite_score;
@@ -188,6 +190,9 @@ impl Account {
         let (win, damage) = shares.sum();
         let unsaid = (logit * worth - win, power.map_or(0.0, |power| power * 100.0 - damage));
         shares.add(Cause::Rest, unsaid.0, unsaid.1);
+        if !shares.0.iter().all(Share::makes_sense) {
+            return None;
+        }
         shares.fold();
 
         let damage_total = power.map(|power| (power * 100.0).round() as i32);

@@ -75,6 +75,12 @@
   color: var(--muted);
 }
 
+/* The last answer of a server that went silent. Fading it would make the numbers hard to read, and
+   they are still the best there is. */
+.silent .answer {
+  filter: grayscale(1);
+}
+
 /* A panel or a column that does not fit gives things up, one level after another (fit.ts sets
    it). The panel: its spare parts, the least needed first. */
 [data-fit="1"] .spare-1,

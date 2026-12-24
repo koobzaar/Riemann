@@ -8,7 +8,7 @@ use std::sync::{
 };
 
 use riemann_vision::Gray;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{
     api::{
@@ -214,4 +214,60 @@ impl TitleReader for Reader {
         self.reads.fetch_add(1, Ordering::SeqCst);
         Ok(self.text.clone())
     }
+}
+
+/// The same rolls for the same seed (SplitMix64).
+pub struct Dice(pub u64);
+
+impl Dice {
+    pub fn roll(&mut self, sides: usize) -> usize {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((mixed ^ (mixed >> 31)) % sides as u64) as usize
+    }
+}
+
+/// Where every value of `answer` is, itself left out.
+fn places(at: &str, answer: &Value, found: &mut Vec<String>) {
+    let inside: Vec<(String, &Value)> = match answer {
+        Value::Array(values) => {
+            values.iter().enumerate().map(|(index, value)| (format!("{at}/{index}"), value)).collect()
+        }
+        Value::Object(fields) => fields.iter().map(|(name, value)| (format!("{at}/{name}"), value)).collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Vec::new(),
+    };
+    for (at, value) in inside {
+        places(&at, value, found);
+        found.push(at);
+    }
+}
+
+/// Puts something else, of any kind and size, in one place of `answer`.
+pub fn damage(answer: &mut Value, dice: &mut Dice) {
+    let mut found = Vec::new();
+    places("", answer, &mut found);
+    let place = &found[dice.roll(found.len())];
+    let value = answer.pointer_mut(place).expect("a place of the answer");
+    *value = match (dice.roll(4), value.take()) {
+        (0, Value::Array(mut values)) => {
+            values.reverse();
+            values.into()
+        }
+        (1, Value::Array(mut values)) => {
+            values.extend(values.clone());
+            values.into()
+        }
+        (2, Value::Array(_)) => json!([]),
+        (_, Value::Number(_)) => {
+            [json!(0), json!(-1), json!(1e308), json!(-1e308), json!(9e8), json!(0.000_1)][dice.roll(6)].clone()
+        }
+        (_, Value::String(text)) => {
+            [json!(""), json!("W".repeat(200)), json!("unheard_of"), json!(format!("{text} {text}"))][dice.roll(4)]
+                .clone()
+        }
+        (_, Value::Bool(yes)) => json!(!yes),
+        (_, _) => Value::Null,
+    };
 }

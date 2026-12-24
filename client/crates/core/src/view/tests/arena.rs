@@ -360,7 +360,7 @@ impl Moment {
         }
     }
 
-    fn decision(&self, locale: Locale) -> Decision {
+    pub fn decision(&self, locale: Locale) -> Decision {
         let others = (1.0 - self.likely) / (TEAMS.len() - 2) as f64;
         let weight = |team: &str| if team == "krug" { self.likely } else { others };
         let opponents = TEAMS.iter().skip(1).map(|(team, _)| ((*team).to_owned(), weight(team)));
@@ -411,6 +411,10 @@ impl Moment {
     }
 
     pub fn view(&self, locale: Locale) -> View {
+        self.view_of(self.decision(locale), locale)
+    }
+
+    pub fn view_of(&self, decision: Decision, locale: Locale) -> View {
         let held = |id: &str, level| Held { ids: vec![id.into()], level };
         let knowledge = Knowledge {
             held: [
@@ -424,11 +428,7 @@ impl Moment {
             revision: 1,
             catalog: ARENA.clone(),
             locale,
-            arena: Some(Box::new(ResultData {
-                request: self.request(locale),
-                decision: self.decision(locale),
-                knowledge,
-            })),
+            arena: Some(Box::new(ResultData { request: self.request(locale), decision, knowledge })),
             offered: None,
             items: None,
             chosen: Vec::new(),

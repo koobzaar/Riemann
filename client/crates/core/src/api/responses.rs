@@ -3,6 +3,27 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use serde_json::Value;
+
+use crate::source::SourceError;
+
+/// Reads an answer. A number past any count, price or estimate makes it a broken one: the overlay
+/// keeps what it shows and asks again.
+pub fn read<T: DeserializeOwned>(answer: Value) -> Result<T, SourceError> {
+    const LARGEST: f64 = 1e9;
+    fn makes_sense(value: &Value) -> bool {
+        match value {
+            Value::Number(number) => number.as_f64().is_some_and(|number| number.abs() <= LARGEST),
+            Value::Array(values) => values.iter().all(makes_sense),
+            Value::Object(fields) => fields.values().all(makes_sense),
+            Value::Null | Value::Bool(_) | Value::String(_) => true,
+        }
+    }
+    if !makes_sense(&answer) {
+        return Err(SourceError::Invalid("a number out of any range".to_owned()));
+    }
+    serde_json::from_value(answer).map_err(|error| SourceError::Invalid(error.to_string()))
+}
 
 /// For a field the client can do without: one it cannot read counts as absent, so a change in it
 /// never costs the whole answer.
@@ -11,7 +32,7 @@ where
     D: Deserializer<'de>,
     T: DeserializeOwned + Default,
 {
-    let value = serde_json::Value::deserialize(deserializer)?;
+    let value = Value::deserialize(deserializer)?;
     Ok(T::deserialize(value).unwrap_or_default())
 }
 
@@ -389,6 +410,6 @@ pub struct AugmentRecommendation {
 pub struct AugmentsResponse {
     pub snapshot_id: String,
     #[serde(default)]
-    pub unresolved_inputs: Vec<serde_json::Value>,
+    pub unresolved_inputs: Vec<Value>,
     pub recommendations: Vec<AugmentRecommendation>,
 }

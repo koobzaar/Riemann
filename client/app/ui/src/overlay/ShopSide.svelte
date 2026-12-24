@@ -40,6 +40,7 @@
   {@attach hoverable(SHOP)}
 ></div>
 <aside
+  class="answer"
   class:faded
   style:transform="translate({column.x}px, {column.y}px)"
   style:width="{column.width}px"

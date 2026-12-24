@@ -39,7 +39,14 @@
   const movePanel = (to: DesignPoint) => onmove(barUnder(panelAt(barUnder(to), height, stage)));
 </script>
 
-<div class="stage" data-theme={theme} style:width="{stage.width}px" style:height="{stage.height}px" style:transform="scale({stage.scale})">
+<div
+  class="stage"
+  class:silent={view.offline !== null}
+  data-theme={theme}
+  style:width="{stage.width}px"
+  style:height="{stage.height}px"
+  style:transform="scale({stage.scale})"
+>
   {#if view.cards.length > 0}
     <OfferSides {view} {stage} hovered={under(hovered, "pick")} />
   {:else if strip}

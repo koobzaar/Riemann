@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use riemann_core::{
     api::{
-        AugmentsRequest, AugmentsResponse, GameMode, Health, ItemsRequest, ItemsResponse, LiveMapping, ResolveRequest,
-        Resolved,
+        self, AugmentsRequest, AugmentsResponse, GameMode, Health, ItemsRequest, ItemsResponse, LiveMapping,
+        ResolveRequest, Resolved,
     },
     source::{Backend, SourceError},
 };
@@ -40,11 +40,11 @@ impl HttpBackend {
     }
 
     fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, SourceError> {
-        http::json(self.agent.get(format!("{}{path}", self.base)).call())
+        api::read(http::json(self.agent.get(format!("{}{path}", self.base)).call())?)
     }
 
     fn post<T: DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T, SourceError> {
-        http::json(self.agent.post(format!("{}{path}", self.base)).send_json(body))
+        api::read(http::json(self.agent.post(format!("{}{path}", self.base)).send_json(body))?)
     }
 }
 

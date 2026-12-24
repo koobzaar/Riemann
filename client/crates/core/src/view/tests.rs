@@ -1,6 +1,7 @@
 //! What the overlay says in each situation.
 
 mod arena;
+mod damaged;
 mod moments;
 mod offer;
 mod panel;

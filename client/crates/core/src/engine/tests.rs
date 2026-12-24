@@ -32,6 +32,7 @@ const SHADOWFLAME: u32 = 4645;
 mod arena;
 mod build;
 mod course;
+mod damaged;
 mod kept;
 mod pick;
 

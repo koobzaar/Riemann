@@ -26,7 +26,7 @@
 </script>
 
 <div class="strips" style:width="{PANEL_WIDTH}px" style:transform="translate({at.x}px, {at.y}px)" bind:offsetHeight={height}>
-  <Handle look="strip {strip.ready ? 'inverted' : ''}" open={false} {at} {scale} {onmove} {ondrop}>
+  <Handle look="strip answer {strip.ready ? 'inverted' : ''}" open={false} {at} {scale} {onmove} {ondrop}>
     {#if strip.slot}
       <Piece piece={strip.slot.piece} size={46} ring={strip.slot.ring} coin={strip.slot.coin} lead />
     {/if}

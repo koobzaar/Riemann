@@ -53,7 +53,7 @@
     {/if}
   </div>
   <div class="body">
-    <div class:stale={offline !== null}>
+    <div class="answer">
       {#if panel.body.layout === "track"}
         <TrackBody track={panel.body} {focus} />
       {:else if panel.body.layout === "picker"}
@@ -142,8 +142,5 @@
     border-radius: 0 24px 24px 24px;
     padding: 18px 20px 20px;
     background: var(--panel);
-  }
-  .stale {
-    opacity: 0.5;
   }
 </style>
