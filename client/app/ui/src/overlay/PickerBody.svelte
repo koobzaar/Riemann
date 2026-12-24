@@ -59,8 +59,10 @@
   .build {
     border-radius: 18px;
     padding: 12px 14px 13px;
-    background: var(--fill);
     transition: box-shadow 0.15s;
+  }
+  .build:not(.inverted) {
+    background: var(--fill);
   }
   .build:hover {
     box-shadow: 0 0 0 2px var(--text);
