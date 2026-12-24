@@ -296,6 +296,9 @@ pub struct ItemsResponse {
     pub build_filter: BuildFilter,
     #[serde(default)]
     pub selected_core_build_active: Option<bool>,
+    /// Items of the picked build that the shop refuses beside the ones owned.
+    #[serde(default)]
+    pub refused_core_items: Vec<String>,
     #[serde(default)]
     pub matchup_boot: Option<MatchupBoot>,
     #[serde(default)]

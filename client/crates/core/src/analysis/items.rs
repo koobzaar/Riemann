@@ -241,9 +241,7 @@ fn sections(
     let mut shop_request = ItemsRequest { plan_depth: 3, ..ItemsRequest::new(context, ItemPool::Shop) };
     let selected: &[String] = work.selected_core_build.as_deref().unwrap_or_default();
     let owns = |id: &String| held(inventory.iter().map(String::as_str), id);
-    let left: Vec<&String> = selected.iter().filter(|id| class(id).is_some() && !owns(id)).collect();
-    // The player's pick stands until all of it is owned, whatever else they buy.
-    let following = !left.is_empty() && owned_legendaries < full_target;
+    let mut left: Vec<&String> = selected.iter().filter(|id| class(id).is_some() && !owns(id)).collect();
     let route = route(selected, inventory, mapping);
     shop_request.selected_core_build = &route;
     // The backend tells when the core is done. It also counts finished items that the catalog
@@ -262,6 +260,9 @@ fn sections(
     let boots = boots.transpose()?;
     current.check()?;
 
+    left.retain(|id| !shop.refused_core_items.contains(id));
+    // The player's pick stands until all of it that the shop sells is owned, whatever else they buy.
+    let following = !left.is_empty() && owned_legendaries < full_target;
     let followed = following
         && shop
             .selected_core_build_active
@@ -284,7 +285,11 @@ fn sections(
 
     let owned: Vec<ItemRow> = inventory.iter().filter(|id| mapping.is_legendary(id)).map(|id| rows.owned(id)).collect();
     let room = full_target.saturating_sub(owned.len());
-    let mut planned: Vec<ItemRow> = if post_core || following && !followed {
+    // The rows are alternatives for one purchase: past the core only the plan is a sequence the shop allows.
+    let mut planned: Vec<ItemRow> = if post_core && !shop.planned_path.is_empty() {
+        let row = |id: &String| shop_rows.iter().find(|row| row.id == *id).cloned();
+        shop.planned_path.iter().map(|s| row(&s.item_id).unwrap_or_else(|| planned_row(s, rows))).collect()
+    } else if post_core || following && !followed {
         shop_rows.clone()
     } else {
         shop.planned_path

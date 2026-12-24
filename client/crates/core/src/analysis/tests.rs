@@ -9,8 +9,8 @@ use riemann_vision::Title;
 
 use super::*;
 use crate::{
-    api::{BuildSource, GameMode, ItemPool},
-    testing::{ItemsAnswer, Reader, Recorded, Rewritten},
+    api::{BuildSource, GameMode, ItemPool, ItemsResponse},
+    testing::{ItemsAnswer, Reader, Recorded, Rewritten, fixture},
 };
 
 fn ryze(items: Vec<u32>) -> Match {
@@ -350,6 +350,48 @@ fn a_purchase_outside_the_picked_build_takes_the_place_of_its_last_item() {
     let (route, left) = sent(vec![3040]);
     assert_eq!(route, serde_json::json!(picked));
     assert!(!left.contains(&"archangel_s_staff".to_owned()), "{left:?}");
+}
+
+#[test]
+fn a_pick_the_shop_refuses_leaves_the_build() {
+    let panel = |refused: &'static [&'static str]| {
+        let backend = Rewritten::items(Box::new(move |request| {
+            (request.item_pool == ItemPool::Shop).then(|| {
+                let mut shop = fixture::<ItemsResponse>("items_opening");
+                shop.refused_core_items = refused.iter().map(|id| (*id).to_owned()).collect();
+                Ok(shop)
+            })
+        }));
+        let mut w = work(ryze(vec![6657]));
+        w.selected_core_build = Some(["rod_of_ages", "archangel_s_staff", "actualizer"].map(str::to_owned).to_vec());
+        analyzer(Arc::new(backend)).run(&w).expect("recorded").items.expect("the Build panel")
+    };
+    let has = |items: &Items, id: &str| items.shop.iter().chain(&items.path).any(|row| row.id == id);
+    let whole = panel(&[]);
+    assert!(has(&whole, "archangel_s_staff") && has(&whole, "actualizer"));
+    let rest = panel(&["archangel_s_staff"]);
+    assert!(!has(&rest, "archangel_s_staff") && has(&rest, "actualizer") && rest.selected_build.is_some());
+    assert_eq!(panel(&["archangel_s_staff", "actualizer"]).selected_build, None, "nothing of it is left to buy");
+}
+
+#[test]
+fn the_purchases_after_the_core_are_the_plan_and_not_the_first_rows() {
+    let backend = Rewritten::items(Box::new(|request| {
+        (request.item_pool == ItemPool::Shop).then(|| {
+            let mut shop = fixture::<ItemsResponse>("items_post_core");
+            let steps = serde_json::json!([
+                { "slot_index": 4, "item_id": "riftmaker", "evidence": "slot" },
+                { "slot_index": 5, "item_id": "void_staff", "evidence": "all_fallback" },
+            ]);
+            shop.planned_path = serde_json::from_value(steps).expect("planned steps");
+            Ok(shop)
+        })
+    }));
+    let items =
+        analyzer(Arc::new(backend)).run(&work(ryze(FULL_CORE.to_vec()))).expect("recorded").items.expect("the panel");
+    let next: Vec<&str> = items.path.iter().filter(|row| !row.owned).map(|row| row.id.as_str()).collect();
+    assert_eq!(next, ["riftmaker", "void_staff"]);
+    assert_eq!(items.path[3].reason, items.shop[0].reason, "a ranked row keeps what it says");
 }
 
 #[test]
