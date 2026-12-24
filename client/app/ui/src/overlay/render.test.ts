@@ -1,161 +1,116 @@
-// Renders the overlay's components from views the engine draws (crates/core/src/engine/tests.rs
-// keeps the fixtures equal to them), so a broken template fails here and not in a match.
+// Renders the stage from the views the core draws (crates/core/src/view/tests.rs keeps the file
+// equal to them), so what a template forgets fails here and not in a match.
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { render } from "svelte/server";
-import type { BadgeView, PanelView, View } from "../lib/types.ts";
-import Badge from "./Badge.svelte";
-import Offers from "./Offers.svelte";
-import Panel from "./Panel.svelte";
+import type { View } from "../lib/types.ts";
+import { DEFAULT_BAR, stageOf } from "./layout.ts";
+import Stage from "./Stage.svelte";
 
-const fixture = <T>(name: string): T =>
-  JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8")) as T;
+const situations = Object.entries(
+  JSON.parse(readFileSync(new URL("./fixtures/situations/en_us.json", import.meta.url), "utf8")) as Record<string, View>,
+);
 
-const count = (html: string, pattern: RegExp) => html.match(new RegExp(pattern, "g"))?.length ?? 0;
-
-function panel(view: PanelView): string {
-  const props = { panel: view, at: { x: 72, y: 120 }, scale: 1, onmove: () => {}, ondrop: () => {} };
-  return render(Panel, { props }).body;
+function draw(view: View, hovered: string | null = null, open = true): string {
+  const props = {
+    view,
+    stage: stageOf(1920, 1080),
+    bar: DEFAULT_BAR,
+    hovered,
+    theme: "light" as const,
+    open,
+    onmove: () => {},
+    ondrop: () => {},
+  };
+  return render(Stage, { props }).body;
 }
 
-test("Arena ranks each card on the card itself and fills the Build panel like Mayhem", () => {
-  const view = fixture<View>("arena_offer");
-  assert.equal(view.badges.length, 3);
-  assert.equal(view.badges.filter((badge) => badge.first).length, 1);
-  for (const badge of view.badges) {
-    const html = render(Badge, { props: { badge } }).body;
-    assert.ok(html.includes(badge.name) && html.includes(badge.value[0]));
-    assert.ok(badge.icon && html.includes(badge.icon), "the card's icon");
-    assert.ok(html.includes(badge.why[0]!.text), "the main reason; the rest is in the hover aside");
-    assert.equal(count(html, /class="card-ring/), badge.first ? 1 : 0);
-  }
-  assert.ok(view.panel?.body?.layout === "arena");
-  const body = view.panel.body;
-  const html = panel(view.panel);
-  assert.ok(body.champion && html.includes(body.champion.label) && html.includes(body.champion.tile.icon!));
-  assert.ok(body.opponent && html.includes(body.opponent.label));
-  for (const face of body.opponent.champions) assert.ok(html.includes(face.icon!), face.name);
-  assert.ok(body.route && html.includes(body.route.detail));
-  for (const step of body.route.steps) assert.ok(html.includes(step.icon!), step.name);
-  assert.ok(html.includes(body.mix) && html.includes(body.phase));
-});
+const plain = (html: string) => html.replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&quot;", '"');
 
-test("the Arena shop shows the next buy, alternatives, boots and a sale", () => {
-  const view = fixture<View>("arena_offer");
-  assert.ok(view.panel?.body?.layout === "arena");
-  const item = view.panel.body.route!.steps[0]!;
-  const tile = { ...item, reason: "Top 4 61% · 5.793 partidas · posição média 3,09", step: "next" as const };
-  const shop = {
-    ...view.panel.body,
-    hero: { label: "Compre agora · 3300g", tile, stat: ["+1,2 pp", "up"] as [string, "up"], games: tile.reason, tie: null },
-    choices: [{ tile: { ...item, id: "alt", name: "Cutelo" }, stat: ["+0,4 pp", "up"] as [string, "up"] }],
-    boots: { kind: "compact" as const, label: "Botas", tile: { ...item, id: "boots", name: "Grevas" } },
-    run: "Bigornas 9/10",
-    notice: "Role novamente",
-  };
-  const html = panel({ ...view.panel, body: shop });
-  for (const text of ["Compre agora · 3300g", "+1,2 pp", tile.reason, "Cutelo", "+0,4 pp", "Grevas", "Bigornas 9/10", "Role novamente"]) {
-    assert.ok(html.includes(text), text);
-  }
-});
+/** What a player reads or hears of the page: its texts and the names of its pictures. */
+function said(html: string): string {
+  const names = [...html.matchAll(/(?:alt|aria-label)="([^"]*)"/g)].map(([, name]) => name);
+  return plain([...html.replace(/<!--.*?-->/g, "").split(/<[^>]*>/), ...names].join("\n"));
+}
 
-test("a recorded Mayhem offer draws each ranked augment above its own card", () => {
-  const { badges } = fixture<View>("mayhem_offer");
-  assert.equal(badges.length, 3);
-  assert.equal(badges.filter((badge) => badge.first).length, 1);
-  for (const badge of badges) {
-    const html = render(Badge, { props: { badge } }).body;
-    const { left, right, top } = badge.card;
-    const width = Math.max(120, (right - left) * 0.9);
-    assert.match(html, new RegExp(`left: ${(left + right) / 2 - width / 2}px; top: ${top - 10}px; width: ${width}px`));
-    assert.ok(html.includes(badge.value[0]), badge.value[0]);
-    assert.equal(count(html, /class="card-ring/), badge.first ? 1 : 0, "only the best card is ringed");
-  }
-});
+/** Every text of `value`, with where it is; ids, addresses and codes are none. */
+function texts(value: unknown, at = ""): [at: string, text: string][] {
+  const codes = ["id", "ids", "icon", "item", "kind", "layout", "letter", "mark", "mode", "place", "shape", "state", "tone"];
+  if (typeof value === "string") return value === "" ? [] : [[at, value]];
+  if (Array.isArray(value)) return value.flatMap((one, index) => texts(one, `${at}/${index}`));
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([name, one]) =>
+    codes.includes(name) && !at.endsWith("/effects/" + name) ? [] : texts(one, `${at}/${name}`),
+  );
+}
 
-test("a trap badge and its reasons render", () => {
-  const badge: BadgeView = {
-    ...fixture<View>("mayhem_offer").badges[1]!,
-    trap: true,
-    power_ranked: false,
-    icon: "augment-card.png",
-    why: [{ code: "", icon_url: null, letter: "I", text: "Combina com Inventor Apex", tone: "up", value: "+0,16" }],
-  };
-  const html = render(Badge, { props: { badge } }).body;
-  assert.match(html, /class="badge[^"]* trap"/);
-  assert.ok(html.includes("Combina com Inventor Apex") && html.includes("+0,16"));
-  assert.ok(html.includes('src="augment-card.png"'));
-  delete badge.icon;
-  assert.ok(!render(Badge, { props: { badge } }).body.includes("augment-card.png"));
-});
+/** Every way the cursor can be over a situation. */
+function hovers(view: View): (string | null)[] {
+  const items = view.panel?.why.map((card) => `item:${card.piece.id}`) ?? [];
+  const picks = view.badges.filter((badge) => badge.id !== "").map((badge) => `pick:${badge.id}`);
+  return [null, ...items, ...picks];
+}
 
-test("the opening picker offers one button per build and no route switch", () => {
-  const view = fixture<PanelView>("mayhem_picker");
-  assert.equal(view.body?.layout, "picker");
-  const html = panel(view);
-  const builds = view.body?.layout === "picker" ? view.body.builds : [];
-  assert.equal(count(html, /<button class="build/), builds.length);
-  for (const build of builds) assert.ok(html.includes(build.name), build.name);
-  assert.equal(count(html, /<button class="switch/), 0);
-});
-
-test("a held route keeps the switch to release it", () => {
-  const view = fixture<PanelView>("mayhem_route");
-  const html = panel(view);
-  assert.equal(view.switch_build, "↺ Soltar rota");
-  assert.match(html, /<button class="switch[^>]*>↺ Soltar rota<\/button>/);
-  assert.equal(count(html, /<button class="build/), 0);
-  assert.ok(count(html, /class="tile/) > 0, "the route's items");
-});
-
-test("a minimized panel draws only its bar", () => {
-  const view = { ...fixture<PanelView>("mayhem_route"), minimized: true, switch_build: null, body: null };
-  const html = panel(view);
-  assert.ok(html.includes(view.bar));
-  assert.equal(count(html, /<button class="switch/), 0);
-  assert.equal(count(html, /class="tile/), 0);
-});
-
-test("card hover reveals evidence while the default focus keeps only the item and margin", () => {
-  const { cards, badges } = fixture<View>("mayhem_offer");
-  const best = badges.find(b => b.first)!;
-  const props = { cards, badges, strings: {}, stage: { width: 1920, height: 1080 }, panel: null };
-  const idle = render(Offers, { props: { ...props, cursor: null } }).body;
-  assert.ok(idle.includes(best.evidence.item![0]) && idle.includes(best.evidence.margin!));
-  assert.ok(!idle.includes(best.evidence.interval!));
-  for (const b of badges) {
-    const cursor = { x: b.card.left + 1, y: b.card.top + 1 };
-    const hovered = render(Offers, { props: { ...props, cursor } }).body;
-    if (b.evidence.games && b.evidence.interval) {
-      assert.ok(hovered.includes(b.evidence.games) && hovered.includes(b.evidence.interval));
-      assert.ok(hovered.includes('class="interval '), "draws the 90% interval plot");
-    } else {
-      assert.ok(!hovered.includes(best.evidence.interval!) && !hovered.includes("null"));
-      assert.ok(hovered.includes(b.evidence.power![1]));
+test("everything the core says in a situation can be read on the page", () => {
+  /** What the page leaves out on purpose. */
+  const left = (view: View, at: string) =>
+    // The tones of a badge and of a table's cells.
+    /\/tag_tone$|\/values\/\d+\/1$/.test(at) ||
+    // The same total in few rows, for the other setting and for a short screen.
+    at.includes("/brief/") ||
+    // The third line of a badge stands in for the columns beside the cards.
+    (at.endsWith("/extra") && view.cards.length < 4) ||
+    // Four cards leave no room for the columns.
+    (at.startsWith("/offer/") && view.cards.length > 3 && !at.startsWith("/offer/notice/")) ||
+    // The reasons above it already say what the column is about.
+    (at === "/panel/against/title" && (view.panel?.why.length ?? 0) > 0 && view.panel?.against?.foes.length === 0) ||
+    // The strip has no tab, and a server that is silent takes the place of the title.
+    (at === "/panel/title" && (view.panel?.body.layout === "strip" || view.offline !== null)) ||
+    // The heads of columns that are not there.
+    (/\/columns\//.test(at) && !at.includes("/table/"));
+  for (const [name, view] of situations) {
+    const page = hovers(view)
+      .map((hovered) => said(draw(view, hovered)))
+      .join("\n");
+    for (const [at, text] of texts(view)) {
+      if (!left(view, at)) assert.ok(page.includes(text), `${name}${at}: ${text}`);
     }
-    assert.equal(count(hovered, /<button/), 0);
   }
 });
 
-test("the side card stays off a card that has no badge yet", () => {
-  const { cards, badges } = fixture<View>("mayhem_offer");
-  const outer = cards[0]!;
-  const others = badges.filter((badge) => badge.card.left !== outer.left);
-  assert.equal(others.length, 2);
-  const props = { cards, badges: others, strings: {}, stage: { width: 1920, height: 1080 }, panel: null, cursor: null };
-  const html = render(Offers, { props }).body;
-  assert.match(html, new RegExp(`<aside[^>]*right: ${1920 - outer.left + 20}px`));
+test("few rows of reasons add up to the same total as all of them", () => {
+  for (const [name, view] of situations) {
+    for (const card of view.panel?.why ?? []) {
+      const page = said(draw(view, `item:${card.piece.id}`, false));
+      for (const row of card.brief) assert.ok(page.includes(row.text) && page.includes(row.points), `${name} ${row.text}`);
+      if (card.total) assert.ok(page.includes(card.total.points), `${name} ${card.title}`);
+    }
+  }
 });
 
-test("the recorded route keeps the starter separate and compares defense after penetration", () => {
-  const view = fixture<PanelView>("mayhem_route");
-  const body = view.body;
-  assert.ok(body?.layout === "track");
-  const html = panel(view);
-  assert.ok(html.includes(body.tear_for!) && html.includes(body.steps[0]!.name));
-  assert.ok(html.includes(body.hero!.tile.reason));
-  for (const choice of body.footer.choices) assert.ok(html.includes(choice.tile.name));
-  assert.ok(html.includes(body.footer.defense!.context));
-  for (const chip of body.footer.defense!.chips) assert.ok(html.includes(chip.ratio));
+test("no situation shows a value that is not there", () => {
+  for (const [name, view] of situations) {
+    for (const hovered of hovers(view)) {
+      const html = draw(view, hovered);
+      const wrong = /undefined|NaN|\[object|>null</.exec(html);
+      assert.equal(wrong, null, `${name} ${hovered}: ${html.slice(Math.max(0, (wrong?.index ?? 0) - 80), (wrong?.index ?? 0) + 40)}`);
+    }
+  }
+});
+
+test("the reasons follow the cursor, and go back to the item the panel leads with", () => {
+  const dead = situations.find(([name]) => name === "dead")![1];
+  const [first, second] = dead.panel!.why;
+  assert.ok(said(draw(dead)).includes(first!.title) && !said(draw(dead)).includes(second!.title));
+  assert.ok(said(draw(dead, `item:${second!.piece.id}`)).includes(second!.title));
+  assert.ok(said(draw(dead, "item:nothing_of_the_kind")).includes(first!.title));
+});
+
+test("a card that could not be read says so and never takes the focus", () => {
+  const unread = situations.find(([name]) => name === "cards_unread")![1];
+  const page = said(draw(unread, "pick:"));
+  assert.ok(page.includes("Card not read"));
+  assert.ok(page.includes(unread.offer!.effects[0]!.title));
 });

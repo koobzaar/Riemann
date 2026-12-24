@@ -80,3 +80,15 @@ test("a piece gone is no longer reported", () => {
   draw();
   assert.deepEqual(reports.at(-1), { clicks: [], hovers: [] });
 });
+
+test("where two pieces overlap the smaller one is under the cursor", () => {
+  const { measurer, reports, draw, hovers } = surface();
+  const shop = { box: { left: 0, top: 0, right: 800, bottom: 500 } };
+  const row = { box: at(100, 100) };
+  measurer.hover(shop, "shop");
+  measurer.hover(row, "row");
+  draw();
+  // Rust and the page both take the first region that holds the cursor.
+  assert.deepEqual(reports.at(-1)?.hovers, [row.box, shop.box]);
+  assert.deepEqual(hovers().map(({ info }) => info), ["row", "shop"]);
+});

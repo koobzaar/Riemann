@@ -3,7 +3,11 @@
 use riemann_vision::{Card, Followed, Offer, stabilize};
 
 use super::{Engine, INCOMPLETE_GRACE_S, Session};
-use crate::analysis::{Analysis, Standing};
+use crate::{
+    analysis::{Analysis, Items, Standing},
+    api::LiveMapping,
+    i18n::Locale,
+};
 
 /// An analysis and the cards it ranked, by fingerprint: its badges are drawn on those alone, so
 /// a reroll takes one badge away and leaves the others as they are.
@@ -59,6 +63,32 @@ pub(super) struct Closed {
     shown: Shown,
 }
 
+/// The item the panel leads with, from one analysis to the next.
+#[derive(Debug)]
+pub(super) struct Course {
+    item: String,
+    /// The Legendaries owned then: after a purchase the question is another one.
+    owned: Vec<String>,
+    /// The item it took the place of, and when.
+    pub moved: Option<(String, f64)>,
+}
+
+impl Course {
+    fn follow(last: Option<Self>, items: &mut Items, catalog: &LiveMapping, locale: Locale, now: f64) -> Option<Self> {
+        if items.complete || !items.builds.is_empty() {
+            return None;
+        }
+        let owned: Vec<String> = items.owned().map(str::to_owned).collect();
+        let last = last.filter(|last| last.owned == owned);
+        if let Some(held) = last.as_ref().and_then(|last| items.holding(&last.item, catalog, locale)) {
+            *items = held;
+        }
+        let item = items.shop.first()?.id.clone();
+        let moved = last.and_then(|last| if last.item == item { last.moved } else { Some((last.item, now)) });
+        Some(Self { item, owned, moved })
+    }
+}
+
 impl Session {
     /// The offer on screen, in a frame that shows these cards: the one up, else the one that
     /// closed last when every card is the same again, else a new one.
@@ -98,9 +128,28 @@ impl Session {
 }
 
 impl Engine {
+    /// The player settles what to buy next. Nothing is asked again: it changes no ranking.
+    pub(super) fn want(&mut self, item: Option<String>) {
+        let Some(items) = self.session.shown.as_ref().and_then(|shown| shown.analysis.items.as_ref()) else { return };
+        let known = |id: &String| {
+            self.catalog.as_ref().is_some_and(|catalog| catalog.item_classes.contains_key(id)) && !items.owns(id)
+        };
+        if item.as_ref().is_some_and(|id| !known(id)) {
+            return;
+        }
+        let suggested = items.shop.first().map(|row| row.id.as_str());
+        self.session.picks.wanted = item.filter(|id| Some(id.as_str()) != suggested);
+        if let Some(course) = &mut self.session.course {
+            course.moved = None;
+        }
+        self.shown_changes += 1;
+    }
+
     /// The Build panel changes with the click; the analysis it asks for completes it.
     pub(super) fn follow_build(&mut self, build: Option<Vec<String>>) {
         self.session.picks.selected_core_build = build;
+        self.session.picks.wanted = None;
+        self.session.course = None;
         self.invalidate(false);
         let Session { shown, picker, picks, .. } = &mut self.session;
         let Some((items, catalog, locale)) = shown.as_mut().and_then(|shown| {
@@ -128,7 +177,7 @@ impl Engine {
 
     /// Shows a new analysis, unless it knows less of the cards on screen (a new card read
     /// mid-animation, a backend that failed once): that waits a moment for a better one.
-    pub(super) fn replace_shown(&mut self, analysis: Box<Analysis>, now: f64) {
+    pub(super) fn replace_shown(&mut self, mut analysis: Box<Analysis>, now: f64) {
         let cards = self.session.screen.fingerprints();
         if let Some(shown) = &mut self.session.shown
             && shown.loses_to(&analysis, &cards)
@@ -137,6 +186,11 @@ impl Engine {
             if !shown.outdated(now) {
                 return;
             }
+        }
+        let Analysis { items, catalog, locale, .. } = &mut *analysis;
+        if let Some(items) = items {
+            let last = self.session.course.take();
+            self.session.course = Course::follow(last, items, catalog, *locale, now);
         }
         self.show(Some(analysis));
     }

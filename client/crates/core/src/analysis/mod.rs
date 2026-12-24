@@ -4,12 +4,13 @@
 
 mod arena;
 mod catalog;
-mod defense;
-mod evidence;
-pub use evidence::Evidence;
 mod items;
 mod offer;
+mod price;
 mod rows;
+mod sales;
+mod scored;
+mod shop;
 
 use std::sync::{
     Arc,
@@ -18,14 +19,15 @@ use std::sync::{
 
 pub use arena::LastDecision;
 pub use catalog::Catalog;
-pub use defense::{DefenseChip, DefenseSummary};
-pub use items::CORE_ITEMS;
-pub use items::{BuildOption, Items, LastItems, SellSwap};
-pub use offer::{BackendFailure, Badge, CardTitle, OfferStatus, Offered};
-pub use rows::{ItemRow, Ledger, Stats, TEAR_ID};
+pub use items::{BuildOption, Items, LastItems, MAX_ITEMS, Matchup, TearOffer};
+pub use offer::{BackendFailure, Badge, CardTitle, OfferStatus, Offered, Pivot, Trio};
+pub use rows::{ItemRow, TEAR_ID, TearState};
+pub(crate) use rows::{grown_from, stacking};
+pub use sales::Sale;
+pub use scored::{Over, Scored};
 
 use crate::{
-    api::{AugmentBindings, Context},
+    api::{AugmentBindings, Context, ScoringMode},
     game::{Match, MatchError},
     i18n::Locale,
     rules::DisplayState,
@@ -80,6 +82,8 @@ pub struct Analysis {
     pub locale: Locale,
     pub offered: Option<Offered>,
     pub items: Option<Items>,
+    /// The augments the player held.
+    pub chosen: Vec<String>,
 }
 
 /// How much an analysis says of an offered card.
@@ -211,13 +215,13 @@ impl Analyzer {
             }
             context => context?,
         };
-        let rows = rows::RowMaker::new(mapping, work.locale);
+        let rows = rows::RowMaker::new(mapping, work.locale, &context.current_items);
         let backend = self.backend.as_ref();
         let reader = self.reader.as_ref();
         let wants_items = work.display != DisplayState::Hidden;
-        let item_context = wants_items.then(|| items::item_context(work, &context, mapping));
+        let item_context = wants_items.then(|| shop::item_context(work, &context, mapping));
         // The items named beside each card answer the enemies, as the shop will. Gold is not part of them.
-        let offer_context = Context { current_gold: None, ..items::item_context(work, &context, mapping) };
+        let offer_context = Context { current_gold: None, ..shop::item_context(work, &context, mapping) };
         let rank_offer = || {
             work.offer
                 .as_ref()
@@ -249,6 +253,7 @@ impl Analyzer {
             locale: work.locale,
             offered,
             items,
+            chosen: work.chosen.clone(),
         })
     }
 }
@@ -263,6 +268,7 @@ fn request_context(work: &Work, mapping: &crate::api::LiveMapping) -> Result<Con
         .any(|a| a == "weapon_of_destiny")
         .then(|| work.binding.clone().unwrap_or(AugmentBindings::Auto));
     Ok(Context {
+        scoring_mode: ScoringMode::Winrate,
         mode: work.game.mode,
         champion_id,
         chosen_augments: work.chosen.clone(),

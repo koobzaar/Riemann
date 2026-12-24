@@ -43,7 +43,8 @@ struct Tracker {
     sent: Option<Option<Window>>,
     placed: Option<Rect>,
     interactive: bool,
-    cursor: Option<DesignPoint>,
+    /// The hover region under the cursor.
+    hovered: Option<DesignRect>,
     pressed: bool,
 }
 
@@ -120,9 +121,8 @@ impl Tracker {
         })
     }
 
-    /// Takes the mouse only over a clickable region (or while the Build bar is dragged), and
-    /// tells the page where the cursor is over a hover region, so hovering never takes input
-    /// from the game. Elsewhere the page hears nothing: each message wakes the web view.
+    /// Takes the mouse only over a clickable region (or while the panel is dragged), and tells the
+    /// page of the hover region under the cursor, so hovering never takes input from the game.
     fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) -> Option<DesignPoint> {
         let shown = shared.shown.load(Ordering::Acquire);
         let offer = shared.offer.load(Ordering::Acquire);
@@ -138,22 +138,29 @@ impl Tracker {
         }
         let (over_click, hover) = at.map_or((false, None), |point| {
             let regions = shared.regions.lock().unwrap_or_else(PoisonError::into_inner);
-            let over = |rects: &[DesignRect]| rects.iter().any(|r| r.contains(point));
-            (over(&regions.clicks), (shown && over(&regions.hovers)).then_some(point))
+            let over = |rects: &[DesignRect]| rects.iter().copied().find(|r| r.contains(point));
+            (over(&regions.clicks).is_some(), over(&regions.hovers).filter(|_| shown).map(|region| (region, point)))
         });
         let interactive = shown && (over_click || shared.dragging.load(Ordering::Acquire));
         if interactive != self.interactive && overlay.interactive(interactive) {
             self.interactive = interactive;
         }
-        if hover != self.cursor {
-            overlay.cursor(hover);
-            self.cursor = hover;
-        }
+        self.hover(overlay, hover);
         // Observed only while cards are on offer in the focused game, which keeps the input.
         let pressed = at.is_some() && !interactive && offer && win::primary_button_down();
         let rising = pressed && !self.pressed;
         self.pressed = pressed;
         at.filter(|_| rising)
+    }
+
+    /// The page hears of the cursor only when it goes over another region: each message wakes the
+    /// web view, and the shop is one large region.
+    fn hover(&mut self, overlay: &dyn Overlay, over: Option<(DesignRect, DesignPoint)>) {
+        let region = over.map(|(region, _)| region);
+        if region != self.hovered {
+            overlay.cursor(over.map(|(_, point)| point));
+            self.hovered = region;
+        }
     }
 }
 
@@ -182,6 +189,7 @@ mod tests {
     struct Page {
         ready: AtomicBool,
         covered: Mutex<Vec<Rect>>,
+        cursors: Mutex<Vec<Option<DesignPoint>>>,
     }
 
     impl Overlay for Page {
@@ -204,7 +212,32 @@ mod tests {
             true
         }
 
-        fn cursor(&self, _: Option<DesignPoint>) {}
+        fn cursor(&self, at: Option<DesignPoint>) {
+            self.cursors.lock().expect("unpoisoned").push(at);
+        }
+    }
+
+    #[test]
+    fn the_page_is_woken_once_for_each_region_the_cursor_goes_over() {
+        let page = Page::default();
+        let mut tracker = Tracker::default();
+        let region = |top: f64| DesignRect { left: 0.0, top, right: 100.0, bottom: top + 50.0 };
+        let at = |y: f64| DesignPoint { x: 10.0, y };
+        let moves = [
+            Some((region(0.0), at(5.0))),
+            Some((region(0.0), at(45.0))),
+            Some((region(50.0), at(55.0))),
+            None,
+            None,
+            Some((region(50.0), at(60.0))),
+            // The page moved its regions under a cursor that stays.
+            Some((region(40.0), at(60.0))),
+        ];
+        for over in moves {
+            tracker.hover(&page, over);
+        }
+        let told = [Some(at(5.0)), Some(at(55.0)), None, Some(at(60.0)), Some(at(60.0))];
+        assert_eq!(*page.cursors.lock().expect("unpoisoned"), told);
     }
 
     #[test]

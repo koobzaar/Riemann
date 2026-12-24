@@ -1,0 +1,12 @@
+/* The palette of the Controls window. */
+:root {
+  --window-bg: #14181f;
+  --window-fg: #e6e1d6;
+  --window-muted: #9aa3ad;
+  --panel-bg: #010a13;
+  --panel-edge: #22272e;
+  --gold: #c8aa6e;
+  --down: #e8875b;
+
+  font-family: "Segoe UI", system-ui, sans-serif;
+}

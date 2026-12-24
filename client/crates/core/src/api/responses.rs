@@ -87,21 +87,14 @@ pub struct Score {
     pub composite_score: f64,
     pub association_mean_logit: f64,
     pub association_ci_90_logit: (f64, f64),
-    pub standardized_wr_delta: f64,
     pub mechanistic_delta_logit: f64,
-    pub bias_sensitivity_bound: f64,
     pub sensitivity_envelope_logit: (f64, f64),
-    #[serde(default)]
-    pub is_bias_robust_on_means: Option<bool>,
-    #[serde(default)]
-    pub is_envelope_separated: Option<bool>,
     #[serde(default)]
     pub win_probability_over_next: Option<f64>,
     #[serde(default)]
     pub is_popular_trap: bool,
     pub effective_sample_size: f64,
     pub corroboration: Corroboration,
-    pub prior_mean_logit: f64,
     #[serde(default)]
     pub reasons: Vec<Reason>,
     /// The power scale: damage dealt before dying this pick adds, as a share of the champion
@@ -114,14 +107,44 @@ pub struct Score {
     pub power_reasons: Vec<PowerReason>,
 }
 
+/// What a logit adds to the win rate of an even match, as a share of games.
+pub fn gain_of(logit: f64) -> f64 {
+    1.0 / (1.0 + (-logit).exp()) - 0.5
+}
+
+impl Score {
+    /// The win rate this pick adds, everything counted.
+    pub fn gain(&self) -> f64 {
+        gain_of(self.composite_score)
+    }
+
+    /// Whether the data hardly tells this pick from `next`, the one right after it in the backend's
+    /// order. The backend's own bounds on bias would call almost every pair a tie.
+    pub fn ties_with(&self, next: &Self) -> bool {
+        /// Under this chance of being better, either will do.
+        const SURE: f64 = 0.6;
+        /// Two estimates from different counts have no such chance: half a point of win rate.
+        const CLOSE: f64 = 0.005;
+        match self.win_probability_over_next {
+            Some(chance) => chance < SURE,
+            None => self.gain() - next.gain() < CLOSE,
+        }
+    }
+
+    /// Where 90% of the estimates of [`Self::gain`] fall. `None` without games behind them.
+    pub fn gain_range(&self) -> Option<(f64, f64)> {
+        let (low, high) = self.association_ci_90_logit;
+        (self.effective_sample_size > 0.0 && low < high)
+            .then(|| (gain_of(low + self.mechanistic_delta_logit), gain_of(high + self.mechanistic_delta_logit)))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct ItemMetrics {
     #[serde(default, deserialize_with = "lenient")]
     pub base_cooldown_s: Option<f64>,
     #[serde(default)]
     pub effective_cooldown_s: Option<f64>,
-    #[serde(default)]
-    pub usable_crit_added: f64,
     #[serde(default)]
     pub wasted_crit_added: f64,
     /// What crit chance above 100% turns into: `adaptive_force`, `bonus_ad_per_crit`, ...
@@ -139,10 +162,13 @@ pub struct AugmentMetrics {
     pub converted_overflow_stats: BTreeMap<String, f64>,
 }
 
+/// Where the games of an item were seen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Evidence {
+    /// At this point of the build.
     Slot,
+    /// At any point of it.
     AllFallback,
     Pivot,
     #[serde(other)]
@@ -229,14 +255,6 @@ pub struct MatchupBoot {
     pub count: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Defense {
-    Armor,
-    MagicResist,
-    Health,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DamageType {
@@ -267,9 +285,6 @@ pub struct DefenseEnemy {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct DefenseMatchup {
-    /// `None` for a verdict this client does not know: no line is highlighted.
-    #[serde(deserialize_with = "lenient")]
-    pub verdict: Option<Defense>,
     pub value_health: f64,
     pub value_armor: f64,
     pub value_mr: f64,
@@ -278,16 +293,6 @@ pub struct DefenseMatchup {
     pub effective_mr: f64,
     #[serde(default)]
     pub enemies: Vec<DefenseEnemy>,
-}
-
-impl DefenseMatchup {
-    pub fn value(&self, kind: Defense) -> f64 {
-        match kind {
-            Defense::Armor => self.value_armor,
-            Defense::MagicResist => self.value_mr,
-            Defense::Health => self.value_health,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -304,20 +309,13 @@ pub enum SwapTrigger {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SellSuggestion {
     pub sell_item_id: String,
-    pub sell_display_name: String,
     pub buy_item_id: String,
-    pub buy_display_name: String,
     pub trigger: SwapTrigger,
-    pub reason_message: String,
-    /// What the sold item is worth where it is, in the same logits as the bought one's score.
+    /// What the bought item is worth in place of the sold one.
     #[serde(default, deserialize_with = "lenient")]
-    pub current_item_score: Option<f64>,
+    pub replacement_score: Option<f64>,
     pub score_gain: f64,
     pub net_gold_cost: u32,
-    #[serde(default)]
-    pub affordable_now: bool,
-    #[serde(default)]
-    pub is_boot_swap: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -326,10 +324,6 @@ pub struct ItemsResponse {
     #[serde(default)]
     pub warnings: Vec<String>,
     pub recommendations: Vec<ItemRecommendation>,
-    #[serde(default)]
-    pub inferred_slot_index: Option<u32>,
-    #[serde(default)]
-    pub core_leader_item_id: Option<String>,
     #[serde(default)]
     pub planned_path: Vec<PlannedStep>,
     #[serde(default)]
@@ -349,14 +343,11 @@ pub struct ItemsResponse {
     pub defense: Option<DefenseMatchup>,
     #[serde(default)]
     pub sell_suggestions: Vec<SellSuggestion>,
-    #[serde(default)]
-    pub scoring_mode: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ItemPivot {
     pub item_id: String,
-    pub display_name: String,
     #[serde(default, deserialize_with = "lenient")]
     pub composite_score: Option<f64>,
     #[serde(default)]
@@ -389,8 +380,6 @@ pub struct AugmentRecommendation {
     #[serde(default)]
     pub trio_matches: Vec<TrioMatch>,
     #[serde(default)]
-    pub curated_tier: Option<i32>,
-    #[serde(default)]
     pub champion_rank: Option<u32>,
     #[serde(default)]
     pub champion_rank_total: Option<u32>,
@@ -402,32 +391,4 @@ pub struct AugmentsResponse {
     #[serde(default)]
     pub unresolved_inputs: Vec<serde_json::Value>,
     pub recommendations: Vec<AugmentRecommendation>,
-    #[serde(default)]
-    pub scoring_mode: Option<String>,
-}
-
-/// The backend returns both scales and orders by one; the power numbers are shown only when
-/// they are the order, so a list ranked by win rate never reads as a power ranking.
-fn keep_ranked_scale<'a>(scoring_mode: Option<&str>, scores: impl Iterator<Item = &'a mut Score>) {
-    if scoring_mode != Some("power") {
-        for score in scores {
-            score.power_score = None;
-            score.power_complete = None;
-            score.power_reasons.clear();
-        }
-    }
-}
-
-impl ItemsResponse {
-    pub fn on_ranked_scale(mut self) -> Self {
-        keep_ranked_scale(self.scoring_mode.as_deref(), self.recommendations.iter_mut().map(|r| &mut r.score));
-        self
-    }
-}
-
-impl AugmentsResponse {
-    pub fn on_ranked_scale(mut self) -> Self {
-        keep_ranked_scale(self.scoring_mode.as_deref(), self.recommendations.iter_mut().map(|r| &mut r.score));
-        self
-    }
 }

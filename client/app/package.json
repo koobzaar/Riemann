@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "gallery": "set \"RIEMANN_SITUATIONS=write\" && cargo test -p riemann-core --lib the_page_is_tested && vite --open /gallery.html",
     "test": "node --import ./ui/test/register.mjs --test \"ui/src/**/*.test.ts\"",
     "tauri": "tauri"
   },

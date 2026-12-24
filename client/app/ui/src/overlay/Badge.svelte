@@ -1,100 +1,139 @@
 <script lang="ts">
   import type { BadgeView } from "../lib/types";
-  import { cardHover } from "./regions.svelte";
-  import MiniIcon from "./MiniIcon.svelte";
+  import { badgeOver } from "./layout";
+  import Piece from "./Piece.svelte";
 
-  let { badge, strings = {} }: { badge: BadgeView; strings?: Record<string,string> } = $props();
-
+  let { badge, height, detailed }: { badge: BadgeView; height: number; /** Room for a third line. */ detailed: boolean } =
+    $props();
+  const box = $derived(badgeOver(badge.card, badge.best, height));
   const card = $derived(badge.card);
-  const cardWidth = $derived(card.right - card.left);
-  // Wider than its card on a small client, so the words still fit.
-  const width = $derived(Math.max(120, cardWidth * 0.9));
 </script>
 
+{#if badge.best}
+  <div
+    class="frame"
+    style:transform="translate({card.left}px, {card.top}px)"
+    style:width="{card.right - card.left}px"
+    style:height="{card.bottom - card.top}px"
+  ></div>
+{/if}
 <div
   class="badge"
-  style:max-height="{Math.max(0, card.top-14)}px"
-  class:first={badge.first}
-  class:trap={badge.trap}
-  style:left="{(card.left + card.right) / 2 - width / 2}px"
-  style:top="{card.top - 10}px"
-  style:width="{width}px"
+  class:best={badge.best}
+  style:transform="translate({box.left}px, {box.top}px)"
+  style:width="{box.right - box.left}px"
+  style:height="{box.bottom - box.top}px"
 >
-  <div class="head">
-    {#if badge.rank}<b class:positive={badge.first && !badge.trap && !badge.close_call} class="tone-{badge.rank[1]}">{badge.rank[0]}</b>{/if}
-    {#if badge.close_call}<b class="tone-tie">{badge.close_call}</b>{/if}
-    <span class="fit tone-{badge.value[1]}">{badge.value[0]}</span>
-  </div>
-  <div class="title">
-    {#if badge.icon}<MiniIcon url={badge.icon} letter={badge.name} size={22} />{/if}
-    <strong class="fit">{badge.name}</strong>
-  </div>
-  {#if badge.why[0]}
-    {@const line = badge.why[0]}
-    <div class="why">
-      <MiniIcon url={line.icon_url} letter={line.letter} size={30} />
-      <span>{line.text}</span>
-      {#if line.value && !badge.power_ranked}<b class="tone-{line.tone}">{line.value}</b>{/if}
-    </div>
-  {/if}
-  {#if badge.stats}
-    <div class="stats">{badge.stats_label ?? strings["graph.wr"]}<b class="tone-{badge.stats[1]}">{badge.stats[0]}</b></div>
-  {/if}
-</div>
-<div class="target" class:highlight={badge.first} style:left="{card.left}px" style:top="{card.top}px"
-  style:width="{cardWidth}px" style:height="{card.bottom-card.top}px" {@attach cardHover}>
-  {#if badge.first}<div class="card-ring" style:border-radius="{cardWidth * 0.12}px"></div>{/if}
+  {#if badge.id === ""}<span class="unread">?</span>{/if}
+  <span class="text">
+    <span class="tag fit tone-{badge.tag_tone}">{badge.tag}</span>
+    {#if badge.line}
+      <span class="line">{#if badge.piece}<Piece piece={badge.piece} size={22} />{/if}<span class="two">{badge.line}</span></span>
+    {/if}
+    {#if detailed && badge.extra}<span class="muted small fit">{badge.extra}</span>{/if}
+  </span>
+  {#if badge.value}<span class="big tone-{badge.tone}">{badge.value}</span>{/if}
 </div>
 
 <style>
   .badge {
-    position: absolute;
-    box-sizing: border-box;
-    transform: translateY(-100%);
-    background: #22242afc;
-    color: var(--panel-text);
-    --panel-text: #f6f7f9;
+    --panel: #23252b;
+    --text: #f6f7f9;
     --muted: #c5c9d2;
-    --teal: #88e2ad;
+    --up: #86dcaa;
     --down: #ffaaa9;
-    --zero: #c5c9d2;
-    padding: 12px 15px;
-    border-radius: 15px;
-    font-size: 16px;
-    overflow: hidden;
-    animation: reveal .2s ease-out;
+    --tie: #f0c57c;
+    --fill: #35383f;
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    border-radius: 22px;
+    padding: 0 18px 1px;
+    background: var(--panel);
+    box-shadow: 0 8px 18px #05091366;
+    color: var(--text);
   }
-  .first {
-    background: var(--panel-bg);
-    --panel-text: #191b20;
+  /* The badge of the best card is a tab on the frame around it, as the panel's is. */
+  .best {
+    --panel: #fafafc;
+    --text: #191b20;
     --muted: #575e69;
-    --teal: #12683d;
+    --up: #12683d;
     --down: #a33336;
-    --zero: #606771;
+    --tie: #895209;
+    --fill: #eceef1;
+    border-radius: 22px 22px 0 0;
+    padding-inline: 20px;
+    box-shadow: none;
   }
-  .trap .head b { color: var(--down); }
-  .positive { color: var(--teal); }
-  .head, .stats, .why { display: flex; align-items: center; gap: 7px; }
-  .head, .stats { font-size: 15px; }
-  .head b { white-space: nowrap; }
-  .head span, .stats b { margin-left: auto; }
-  .title { display: flex; align-items: center; gap: 7px; margin: 3px 0 6px; }
-  strong { min-width: 0; font-size: 19px; }
-  .why span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-  .why b { white-space: nowrap; }
-  .stats { margin-top: 6px; }
-  .stats b { font-size: 18px; }
-  .target { position: absolute; pointer-events: none; }
-  .card-ring { position: absolute; inset: -4px; border: 2px solid #fafafc; }
-  .highlight::before {
+  .frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 27px;
+    box-shadow: 0 0 0 5px #fafafc;
+  }
+  .frame::before,
+  .frame::after {
     content: "";
     position: absolute;
-    top: -19px;
-    left: calc(50% - 7px);
-    width: 14px;
-    height: 14px;
-    background: var(--panel-bg);
-    transform: rotate(45deg);
+    top: -5px;
+    width: 32px;
+    height: 32px;
   }
-  @keyframes reveal { from { opacity: 0; } }
+  .frame::before {
+    left: -5px;
+    background: radial-gradient(circle at 32px 32px, transparent 26.5px, #fafafc 27px);
+  }
+  .frame::after {
+    right: -5px;
+    background: radial-gradient(circle at 0 32px, transparent 26.5px, #fafafc 27px);
+  }
+  .text {
+    display: grid;
+    flex: 1;
+    line-height: 1.25;
+  }
+  .tag {
+    font-size: 15.5px;
+    font-weight: 600;
+  }
+  .tag.tone-plain {
+    color: var(--text);
+  }
+  .line {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .two {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    text-wrap: balance;
+  }
+  .big {
+    flex: none;
+    font-size: 34px;
+  }
+  .unread {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 2px dashed var(--muted);
+    border-radius: 50%;
+    color: var(--muted);
+    font: 20px var(--serif);
+  }
 </style>

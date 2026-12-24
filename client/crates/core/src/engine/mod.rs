@@ -28,7 +28,7 @@ use self::{
     kept::Picks,
     output::Status,
     pick::Press,
-    shown::{Closed, Shown},
+    shown::{Closed, Course, Shown},
 };
 use crate::{
     analysis::{Analysis, BackendFailure, Items, Work, WorkOffer},
@@ -63,6 +63,11 @@ const SAMPLE_MAX_AGE_S: f64 = 0.75;
 /// While something is shown, the backend is asked this often whether its catalog changed. Every
 /// analysis notices it too.
 const HEALTH_EVERY_S: f64 = 30.0;
+/// The strip tells of a build that changed by itself for this long.
+const NEWS_S: f64 = 15.0;
+/// Readings in a row that fail before the player is told a card cannot be read: by then it has
+/// long stopped moving.
+const GIVE_UP_AFTER: u32 = 4;
 /// A new reading this far behind the last one is a new match.
 const CLOCK_REWIND_S: f64 = 5.0;
 const MAX_CHOSEN: usize = 4;
@@ -125,6 +130,7 @@ struct Session {
     failures: u32,
     shown: Option<Shown>,
     closed: Option<Closed>,
+    course: Option<Course>,
 }
 
 /// The game does not answer, or answers with something that is no match.
@@ -145,6 +151,8 @@ pub struct Engine {
     kept: Option<Kept>,
     /// When the first analysis that the backend failed to answer was asked for.
     silent_since: Option<f64>,
+    /// When the backend last answered in this match.
+    answered_at: Option<f64>,
     catalog: Option<Arc<LiveMapping>>,
     /// The snapshot a health check answered after the catalog was dropped: its download is on
     /// the way, so the same answer does not drop it again.
@@ -178,6 +186,7 @@ impl Engine {
             outage: None,
             kept: None,
             silent_since: None,
+            answered_at: None,
             catalog: None,
             awaited: None,
             revision: 0,
@@ -259,6 +268,7 @@ impl Engine {
         self.shown_changes += 1;
         self.confirm_mayhem = false;
         self.silent_since = None;
+        self.answered_at = None;
         self.invalidate(true);
     }
 
@@ -343,6 +353,7 @@ impl Engine {
         self.catalog = Some(Arc::clone(&analysis.catalog));
         self.awaited = None;
         if let Some(result) = &analysis.arena {
+            self.answered_at = Some(now);
             self.arena_result(result, now);
             self.replace_shown(analysis, now);
             return;
@@ -368,6 +379,9 @@ impl Engine {
             Some(offered) => Status::Offer(offered.status),
             None => Status::Recommendations,
         };
+        if self.silent_since.is_none() {
+            self.answered_at = Some(now);
+        }
         if analysis.offered.is_some() || analysis.items.is_some() {
             self.replace_shown(analysis, now);
         }
@@ -388,7 +402,8 @@ impl Engine {
         self.session.retry_at = Some(now + RETRY_S);
     }
 
-    /// Close Mayhem's opening picker after a purchase or an unpinned shop ranking.
+    /// Close Mayhem's opening picker after a purchase or an unpinned shop ranking, and what the
+    /// player wanted next once they bought something.
     fn items_learn(&mut self, analysis: &Analysis) {
         let Some(items) = &analysis.items else { return };
         let session = &mut self.session;
@@ -406,6 +421,9 @@ impl Engine {
         if items.selected_build.is_none() {
             session.picks.selected_core_build = None;
         }
+        let before = session.shown.as_ref().and_then(|shown| shown.analysis.items.as_ref());
+        let bought = before.is_some_and(|before| !before.owned().eq(items.owned()));
+        session.picks.wanted.take_if(|wanted| bought || items.owns(wanted) || items.complete);
     }
 
     fn step(&mut self, now: f64, effects: &mut Vec<Effect>) {

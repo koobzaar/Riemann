@@ -30,7 +30,7 @@ fn a_detail_missing_or_in_another_shape_never_costs_the_whole_answer() {
         ("items_post_core", "/recommendations/0/physical_metrics", "base_cooldown_s"),
         ("items_post_core", "/defense/enemies/0", "champion_id"),
         ("items_post_core", "/defense/enemies/0", "damage_type"),
-        ("items_post_core", "/sell_suggestions/0", "current_item_score"),
+        ("items_post_core", "/sell_suggestions/0", "replacement_score"),
         ("augments", "/recommendations/0", "physical_metrics"),
         ("augments", "/recommendations/0/top_item_pivots/0", "composite_score"),
         ("augments", "/recommendations/0/trio_matches/0", "missing_augment_ids"),
@@ -41,8 +41,7 @@ fn a_detail_missing_or_in_another_shape_never_costs_the_whole_answer() {
         match name {
             "items_post_core" => {
                 recorded["sell_suggestions"] = json!([{
-                    "sell_item_id": "rod_of_ages", "sell_display_name": "Rod of Ages", "buy_item_id": "riftmaker",
-                    "buy_display_name": "Riftmaker", "trigger": "full_build_upgrade", "reason_message": "",
+                    "sell_item_id": "rod_of_ages", "buy_item_id": "riftmaker", "trigger": "full_build_upgrade",
                     "score_gain": 0.1, "net_gold_cost": 1000,
                 }]);
             }

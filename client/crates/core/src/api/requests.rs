@@ -39,9 +39,18 @@ pub struct PlayerStats {
     pub basic_attack: Option<BasicAttackStats>,
 }
 
+/// The scale that orders an answer. The backend sends both scales whichever it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScoringMode {
+    /// The overlay leads with the win rate, so its lists must be in that order.
+    Winrate,
+}
+
 /// What every recommendation request shares.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Context {
+    pub scoring_mode: ScoringMode,
     pub mode: GameMode,
     pub champion_id: String,
     pub chosen_augments: Vec<String>,

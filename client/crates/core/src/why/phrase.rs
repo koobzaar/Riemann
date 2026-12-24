@@ -1,10 +1,10 @@
 //! One reason as a sentence: the locale's phrase for its code, with the numbers of the
 //! backend's message.
 
-use super::{Names, Tone, WhyLine, logit_pp};
+use super::Names;
 use crate::{
     api::{EntityKind, Reason},
-    i18n::{Locale, Sign},
+    i18n::Sign,
 };
 
 /// Every decimal number in a backend message, in order (`\d+(?:\.\d+)?`).
@@ -42,7 +42,8 @@ fn count(value: f64) -> String {
 }
 
 /// The phrase for a reason, and whether a locale phrase (not the raw message) wrote it.
-pub fn phrase(reason: &Reason, locale: Locale, names: &Names<'_>) -> (String, bool) {
+pub fn phrase(reason: &Reason, names: &Names<'_>) -> (String, bool) {
+    let locale = names.locale;
     let code = reason.code.as_str();
     let found = numbers(&reason.message);
     let first = found.first().copied();
@@ -95,12 +96,7 @@ pub fn phrase(reason: &Reason, locale: Locale, names: &Names<'_>) -> (String, bo
             return written(locale.tf(&key, &[]));
         }
         "apex_inventor_item_haste" if found.len() >= 2 => {
-            return written(locale.tf(&key, &[("haste", &plain(found[0], 0)), ("cut", &plain(found[1], 1))]));
-        }
-        "weapon_of_destiny_first_legendary" => {
-            if let Some(tier) = found.last() {
-                return written(locale.tf(&key, &[("tier", &plain(*tier, 2))]));
-            }
+            return written(locale.tf(&key, &[("cut", &plain(found[1], 1))]));
         }
         "crit_overcap_penalty" => {
             if let Some(wasted) = first {
@@ -108,10 +104,6 @@ pub fn phrase(reason: &Reason, locale: Locale, names: &Names<'_>) -> (String, bo
             }
         }
         "owned_component" => return written(locale.tf(&key, &[("component", &reason.message)])),
-        "mechanistic_pivot" => {
-            let signal = first.map(|v| locale.number(v, 2, Sign::Always)).unwrap_or_default();
-            return written(locale.tf(&key, &[("signal", &signal)]));
-        }
         "weapon_of_destiny_locked_synergy" | "empirical_augment_trio" | "mechanics_with" => {
             if let Some(partner) = &partner {
                 return written(locale.tf(&key, &[("partner", partner)]));
@@ -128,24 +120,6 @@ pub fn phrase(reason: &Reason, locale: Locale, names: &Names<'_>) -> (String, bo
     }
     let message = if reason.message.is_empty() { reason.code.clone() } else { reason.message.clone() };
     (message, false)
-}
-
-pub(super) fn line(reason: &Reason, locale: Locale, names: &Names<'_>, context: bool) -> WhyLine {
-    let (text, known) = phrase(reason, locale, names);
-    let (value, tone) = if context {
-        (String::new(), Tone::Muted)
-    } else {
-        (logit_pp(locale, reason.delta_logit), Tone::of_pp(reason.delta_logit))
-    };
-    let mut out = WhyLine::new(text, value, tone);
-    if let Some(id) = related(reason) {
-        let (name, icon) = names.of(id, reason.related_kind.unwrap_or(EntityKind::Item));
-        out = out.with_icon(icon, &name);
-    }
-    if !known {
-        out.code.clone_from(&reason.code);
-    }
-    out
 }
 
 /// The entity a reason names; an empty id names none.

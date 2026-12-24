@@ -92,6 +92,11 @@ impl Match {
         Ok((champion.clone(), items))
     }
 
+    /// The gold to spend: the game reports a fraction of the next one too.
+    pub fn whole_gold(&self) -> u32 {
+        self.gold.floor().clamp(0.0, f64::from(u32::MAX)) as u32
+    }
+
     /// The Legendaries in the inventory, in slot order.
     pub fn legendaries(&self, mapping: &LiveMapping) -> Vec<String> {
         self.items

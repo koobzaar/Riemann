@@ -78,7 +78,6 @@ fn a_finished_core_asks_for_the_rest_of_the_build() {
     assert_eq!(boots["top_k"], 50);
 
     assert!(items.post_core && !items.complete);
-    assert_eq!(items.target_items, 6, "no boots owned");
     let path: Vec<(&str, bool)> = items.path.iter().map(|r| (r.id.as_str(), r.owned)).collect();
     assert_eq!(
         path,
@@ -87,16 +86,18 @@ fn a_finished_core_asks_for_the_rest_of_the_build() {
             ("rod_of_ages", true),
             ("rabadon_s_deathcap", true),
             ("riftmaker", false),
-            ("cosmic_drive", false),
+            ("actualizer", false),
             ("shadowflame", false),
-        ]
+        ],
+        "six Legendaries, with no boots owned"
     );
-    assert_eq!(items.shop[0].reason, "Continuação da build");
-    assert!(items.shop[0].ledger.is_some());
-    let boots: Vec<(&str, &str)> = items.boots.iter().take(2).map(|r| (r.id.as_str(), r.reason.as_str())).collect();
-    assert_eq!(boots, [("sorcerer_s_shoes", "1.663 jogos"), ("mercury_s_treads", "1.142 jogos")], "most played first");
-    assert!(items.defense.is_some());
-    assert!(items.tear.as_ref().is_some_and(|t| t.owned), "Seraph's is built from the Tear");
+    assert_eq!(items.shop[0].reason, "Quem faz esta build compra em seguida");
+    let games = |row: &ItemRow| row.scored.as_ref().and_then(|scored| scored.games.clone()).unwrap_or_default();
+    let boots: Vec<(&str, String)> = items.boots.iter().take(2).map(|r| (r.id.as_str(), games(r))).collect();
+    let most_played = [("sorcerer_s_shoes", "1.663 jogos".into()), ("mercury_s_treads", "1.142 jogos".into())];
+    assert_eq!(boots, most_played);
+    assert!(items.matchup.is_some());
+    assert_eq!(items.tear, None, "the Tear has already become Seraph's Embrace");
 
     analyzer.run(&work(ryze(FULL_CORE.to_vec()))).expect("second analysis");
     assert_eq!(backend.mapping_calls.load(Ordering::SeqCst), 1, "the catalog is fetched once per snapshot");
@@ -145,8 +146,8 @@ fn augment_badges_land_on_their_cards() {
     assert_eq!(offered.status, OfferStatus::Ready);
     assert_eq!(offered.titles[1].as_ref().map(|t| t.0.as_str()), Some("apex_inventor"));
     let placed: Vec<(usize, usize)> = offered.badges.iter().map(|b| (b.rank, b.position)).collect();
-    // The recorded ranking is big_brain, adapt, apex_inventor.
-    assert_eq!(placed, [(1, 2), (2, 0), (3, 1)]);
+    // The recorded ranking is big_brain, apex_inventor, adapt.
+    assert_eq!(placed, [(1, 2), (2, 1), (3, 0)]);
 }
 
 #[test]
@@ -434,7 +435,7 @@ fn boots_take_a_slot_of_the_build_and_five_legendaries_with_boots_finish_it() {
     let with_boots = analyzer.run(&work(ryze(vec![3040, 6657, 3089, 3020, 1052, 2022]))).expect("recorded");
     let items = with_boots.items.expect("the Build panel");
     assert!(items.post_core && !items.complete);
-    assert_eq!((items.target_items, items.path.len()), (5, 5), "one slot is the boots'");
+    assert_eq!(items.path.len(), 5, "one slot is the boots'");
 
     let full = analyzer.run(&work(ryze(vec![3040, 6657, 3089, 3157, 4645, 3020]))).expect("recorded");
     let items = full.items.expect("the Build panel");

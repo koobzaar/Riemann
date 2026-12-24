@@ -36,6 +36,7 @@ impl Engine {
                     self.follow_build(taken_back.filter(|_| self.session.picks.released.is_none()));
                 }
             }
+            Command::Want(item) => self.want(item),
             Command::Locale(locale) if locale != self.locale => {
                 self.locale = locale;
                 self.invalidate(false);

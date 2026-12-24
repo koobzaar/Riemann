@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     arena::{Phase, hud},
     source::TitleReader,
-    view::{Body, Boots, DesignPoint, DesignRect, Step},
+    view::{Body, DesignPoint, DesignRect, Main, Track},
 };
 use riemann_vision::{ARENA, Gray, Rect};
 use std::{collections::VecDeque, sync::Mutex};
@@ -32,6 +32,11 @@ fn frame_cards(frame: &Capture) -> Vec<Rect> {
         Capture::Arena { panel: Panel::Offer(offer), .. } => offer.cards.iter().map(|c| c.bounds).collect(),
         _ => panic!("an Arena offer"),
     }
+}
+
+fn track(panel: &PanelView) -> &Track {
+    let Body::Track(track) = &panel.body else { panic!("the shop: {:?}", panel.body) };
+    track
 }
 
 struct Readings(Mutex<VecDeque<&'static str>>);
@@ -74,29 +79,23 @@ fn arena_opens_for_shopping_and_folds_for_combat_without_undoing_manual_toggles(
 }
 
 #[test]
-fn recorded_modal_routes_to_arena_only_and_renders_a_weighted_trio() {
+fn a_recorded_anvil_is_ranked_by_arena_alone_with_a_badge_over_each_card() {
     let backend = Arc::new(Recorded::default());
     let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
     let frame = modal();
     let effects = h.grab(frame.clone());
     let result = h.settle(effects);
     let view = rendered(&result).expect("Arena view");
-    // One badge over each card, the best on the card where it was read, as in ARAM: Mayhem.
-    assert_eq!(view.badges.len(), 3);
-    let best = view.badges.iter().find(|b| b.first).expect("a best card");
-    assert_eq!(best.name, "Fenda Dimensional");
-    let read = frame_cards(&frame);
-    assert_eq!(best.card, DesignRect::of(read[1], CLIENT));
-    assert!(view.badges.iter().all(|b| b.icon.is_some() && b.stats_label.is_some()));
-    let panel = view.panel.as_ref().expect("Arena panel");
-    let Some(Body::Arena(body)) = &panel.body else {
-        panic!("Arena body");
-    };
-    let opponent = body.opponent.as_ref().expect("next opponent");
-    assert!(opponent.label.contains("65%") && opponent.champions.iter().any(|c| c.name == "Tristana"));
-    // The cards are ranked on screen: the panel keeps context and drops shop picks.
-    assert!(body.hero.is_none() && body.choices.is_empty() && body.notice.is_none());
-    ui_fixture("arena_offer", view);
+    let ranked =
+        [("empyrean_promise", "2ª opção"), ("reality_fracture", "Melhor opção"), ("cloak_of_starry_night", "3ª opção")];
+    assert_eq!(tags(&result), ranked);
+    let best = view.badges.iter().find(|badge| badge.best).expect("a best card");
+    assert_eq!((best.id.as_str(), best.card), ("reality_fracture", DesignRect::of(frame_cards(&frame)[1], CLIENT)));
+    let offer = view.offer.as_ref().expect("the cards compared");
+    let estimates: Vec<&str> =
+        offer.table.as_ref().expect("a table").rows.iter().map(|row| row.values[0].0.as_str()).collect();
+    assert_eq!(estimates, ["−0,2", "+0,5", "−0,8"], "in the order of the cards");
+    assert!(offer.notice.is_none() && view.panel.is_none());
     assert!(work(&h.grab(frame)).is_none());
     assert!(work(&h.send(Event::Game(Ok(lobby(1050.0))))).is_none());
     let requests = backend.requests();
@@ -124,22 +123,28 @@ fn a_shop_round_shows_the_item_to_save_for_the_winning_build_and_boots() {
     let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
     let effects = h.settle(effects);
     let view = rendered(&effects).expect("the shop view");
-    assert!(view.badges.is_empty() && view.cards.is_empty());
-    let Some(Body::Arena(body)) = &view.panel.as_ref().expect("Arena panel").body else {
-        panic!("Arena body");
-    };
+    assert!(view.badges.is_empty() && view.offer.is_none() && view.cards.is_empty());
+    let panel = build_panel(&effects);
+    let shop = track(&panel);
     // 1050 gold buys no legendary: the panel names the one to save for, and the boots apart.
-    let hero = body.hero.as_ref().expect("the item to save for");
-    assert!(hero.label.contains("Junte mais") && hero.tile.icon.is_some() && hero.stat.is_some());
-    assert!(hero.games.as_ref().is_some_and(|line| line.contains("Top 4")));
-    assert!(
-        matches!(&body.boots, Boots::Compact { tile, .. } if tile.reason.contains("Top 4") && tile.ledger.is_some())
-    );
-    let route = body.route.as_ref().expect("the winning build");
-    assert!(route.steps.iter().all(|s| s.icon.is_some()) && route.detail.contains("partidas"));
-    assert!(route.steps.iter().any(|s| s.id == hero.tile.id && s.step == Some(Step::Next)));
-    assert!(body.champion.as_ref().is_some_and(|c| c.label.contains("Pos. média")));
-    ui_fixture("arena_shop", view);
+    let Main::Buy(hero) = &shop.main else { panic!("the item to save for: {:?}", shop.main) };
+    assert!(hero.slot.piece.as_ref().is_some_and(|piece| piece.id == "trinity_force" && piece.icon.is_some()));
+    let gold = hero.gold.as_ref().map(|gold| gold.text.as_str());
+    assert_eq!((hero.value.as_str(), gold, hero.slot.ring), ("+5,6", Some("faltam 1.450 de ouro"), Some(42)));
+    assert!(hero.reason.contains("62% de top 4 em 4.221 partidas"), "{}", hero.reason);
+    let build = [
+        ("trinity_force", Place::Next),
+        ("black_cleaver", Place::Later),
+        ("chempunk_chainsword", Place::Later),
+        ("plated_steelcaps", Place::Later),
+    ];
+    assert_eq!(pieces(&shop.slots), build, "the winning build, with its boots last");
+    assert!(shop.record.as_ref().is_some_and(|record| record.contains("95 partidas")), "{:?}", shop.record);
+    assert!(shop.boots[0].detail.contains("54% de top 4"), "{:?}", shop.boots);
+    let explained: Vec<&str> = panel.why.iter().map(|card| card.piece.id.as_str()).collect();
+    assert_eq!(explained, ["trinity_force", "plated_steelcaps"]);
+    let next = panel.against.as_ref().expect("the next team");
+    assert!(next.sure == "65% de chance" && next.foes.iter().any(|foe| foe.piece.name == "Tristana"), "{next:?}");
 }
 
 #[test]
@@ -188,14 +193,11 @@ fn the_weaker_cards_are_worth_a_reroll_first_only_from_one_point_on() {
         let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
         let effects = h.grab(modal());
         let result = h.settle(effects);
-        let panel = rendered(&result).and_then(|view| view.panel.as_ref()).expect("Arena panel");
-        let Some(Body::Arena(body)) = &panel.body else {
-            panic!("Arena body");
-        };
-        body.notice.clone()
+        rendered(&result).and_then(|view| view.offer.as_ref()).expect("the cards compared").notice.clone()
     };
     assert_eq!(notice(0.9), None);
-    assert!(notice(1.4).is_some_and(|text| text.contains("1,4 pp") && text.contains("outras duas")));
+    let told = notice(1.4).expect("worth a line");
+    assert!(told.title.contains("outras duas") && told.text.contains("1,4"), "{told:?}");
 }
 
 /// The recorded modal after `edit` touched its pixels, under the same standings.
@@ -302,7 +304,7 @@ fn an_answer_that_knows_less_of_the_cards_waits_a_moment_for_a_better_one() {
         decision.kind = Some(crate::arena::Kind::Unreadable);
         decision.ranked.clear();
         let effects = h.send(Event::Analyzed(asked.revision, Ok(Box::new(analysis))));
-        if rendered(&effects).is_some_and(|view| view.badges.is_empty()) {
+        if rendered(&effects).is_some_and(|view| view.badges.iter().all(|badge| badge.id.is_empty())) {
             cleared.get_or_insert(step);
         }
     }
@@ -311,19 +313,19 @@ fn an_answer_that_knows_less_of_the_cards_waits_a_moment_for_a_better_one() {
 }
 
 #[test]
-fn a_purchase_and_a_new_phase_keep_the_panel_and_the_badges_until_the_next_ranking() {
+fn a_purchase_and_a_new_phase_keep_the_badges_until_the_next_ranking() {
     let (_, mut h) = ranked();
     let mut fighting = lobby(300.0);
     fighting["gameData"]["phase"] = json!("combat");
     for change in [lobby(300.0), fighting] {
         let effects = h.send(Event::Game(Ok(change)));
         assert!(work(&effects).is_some());
-        assert!(rendered(&effects).is_none_or(|view| view.panel.is_some() && view.badges.len() == 3));
+        assert!(rendered(&effects).is_none_or(|view| view.offer.is_some() && view.badges.len() == 3));
     }
 }
 
 #[test]
-fn the_panel_holds_while_an_offer_closes_and_the_same_one_comes_back_with_its_badges() {
+fn the_panel_is_back_as_an_offer_closes_and_the_same_one_comes_back_with_its_badges() {
     let backend = Arc::new(Recorded::default());
     let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
     let frame = modal();
@@ -335,7 +337,7 @@ fn the_panel_holds_while_an_offer_closes_and_the_same_one_comes_back_with_its_ba
     assert!(view.panel.is_some() && view.badges.is_empty());
     let effects = h.grab(frame.clone());
     let view = rendered(&effects).expect("redrawn");
-    assert!(view.panel.is_some() && view.badges.len() == 3);
+    assert!(view.offer.is_some() && view.badges.len() == 3);
     let cards = &work(&effects).expect("ranked again").offer.as_ref().expect("cards").cards;
     assert!(cards.iter().all(|card| matches!(card, WorkCard::Changed(..))), "read again behind them: {cards:?}");
     reads_next(&mut h, &["ADAPt", "80 40% 300", "Gamba Anvil", "", "Matryoshka", ""]);
@@ -428,7 +430,7 @@ fn a_covered_card_keeps_every_badge_and_its_press_is_the_pick() {
     let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
     let effects = h.grab(modal());
     let effects = h.settle(effects);
-    let names: Vec<String> = rendered(&effects).expect("ranked").badges.iter().map(|b| b.name.clone()).collect();
+    let names: Vec<String> = rendered(&effects).expect("ranked").badges.iter().map(|b| b.id.clone()).collect();
     let hovered = covered();
     for _ in 0..40 {
         h.now += 0.125;
@@ -448,13 +450,12 @@ fn a_reroll_drops_only_the_badge_of_the_card_replaced() {
     let (_, mut h) = ranked();
     h.send(Event::Press(SECOND_CARD));
     let effects = h.grab(rerolled());
-    let view = rendered(&effects).expect("redrawn");
-    assert_eq!(view.badges.len(), 2);
-    assert!(view.badges.iter().all(|b| b.rank.is_some()), "the others keep their places");
+    let left = [("empyrean_promise", "2ª opção"), ("cloak_of_starry_night", "3ª opção")];
+    assert_eq!(tags(&effects), left, "the others keep their places");
     reads_next(&mut h, &["Fenda Dimensional", ""]);
     let effects = h.settle(effects);
     let view = rendered(&effects).expect("ranked again");
-    assert!(view.badges.len() == 3 && view.badges.iter().any(|b| b.first));
+    assert!(view.badges.len() == 3 && view.badges.iter().any(|badge| badge.best));
     h.grab(gone());
     assert!(h.engine.session.picks.chosen.is_empty(), "the card pressed was replaced");
 }
@@ -465,8 +466,8 @@ fn one_unreadable_card_leaves_the_others_scored_and_is_read_again() {
     let mut h = harness(&backend, ["Promessa Empírea", "?", "Manto da Noite Estrelada"]);
     let effects = h.grab(modal());
     let effects = h.settle(effects);
-    let view = rendered(&effects).expect("drawn");
-    assert!(view.badges.len() == 2 && view.badges.iter().all(|b| b.rank.is_none()));
+    let read = [("empyrean_promise", "Melhor das lidas"), ("cloak_of_starry_night", "Abaixo da melhor")];
+    assert_eq!(tags(&effects), read);
     reads_next(&mut h, &["Fenda Dimensional", ""]);
     h.now += UNREADABLE_RETRY_S;
     let effects = h.grab(modal());
@@ -540,13 +541,7 @@ fn the_scoreboard_replaces_the_followed_augments_and_tells_the_opponents() {
     assert_eq!(last["players"][3]["augments"], seen, "an icon still shared is not guessed");
     assert!(last["players"][0].get("augments").is_none() && last["players"][4].get("augments").is_none());
     assert_eq!(h.engine.session.picks.chosen, ["gamba_anvil", "heavy_hitter", "spirit_link", "tank_engine"]);
-    let view = rendered(&effects).expect("drawn");
-    let Some(Body::Arena(body)) = &view.panel.as_ref().expect("panel").body else { panic!("Arena body") };
-    let opponent = body.opponent.as_ref().expect("next opponent");
-    assert_eq!(opponent.seen.len(), 1);
-    assert_eq!(opponent.seen[0].augments.len(), 4);
-    assert_eq!(opponent.seen[0].augments[3].name, "ADAPte-se / EscapaDdA / Aprimorar Coletora");
-    assert!(body.augments.len() == 4 && body.augments_note.is_none());
+    assert!(rendered(&effects).is_none(), "it is still over the cards");
 
     for _ in 0..40 {
         h.now += 0.125;
@@ -560,6 +555,15 @@ fn the_scoreboard_replaces_the_followed_augments_and_tells_the_opponents() {
     let effects = h.send(Event::Game(Ok(lobby(300.0))));
     h.settle(effects);
     assert_eq!(backend.requests().last().expect("asked")["players"][3]["augments"], seen);
+
+    let closed = h.grab(gone());
+    let panel = build_panel(&closed);
+    let foes = &panel.against.as_ref().expect("the next team").foes;
+    let known: Vec<&str> =
+        foes.iter().map(|foe| foe.detail.as_str()).filter(|told| *told != "augments ainda não vistos").collect();
+    assert!(known.len() == 1 && known[0].contains("ADAPte-se / EscapaDdA / Aprimorar Coletora"), "{known:?}");
+    let held = track(&panel).held.as_ref().expect("the player's own");
+    assert!(held.pieces.len() == 4 && held.note.is_none(), "{held:?}");
 }
 
 #[test]
@@ -567,12 +571,13 @@ fn an_icon_nothing_settles_is_shown_with_its_names_and_never_sent() {
     let (backend, mut h) = ranked();
     reads(&mut h, &["Xin Zhao", "Kai'Sa"]);
     let effects = h.grab(scoreboard(false));
-    let effects = h.settle(effects);
+    h.settle(effects);
     assert_eq!(backend.requests().last().expect("asked")["augments"], json!({"tank_engine": 2, "spirit_link": 3}));
-    let view = rendered(&effects).expect("drawn");
-    let Some(Body::Arena(body)) = &view.panel.as_ref().expect("panel").body else { panic!("Arena body") };
-    assert!(body.augments_note.is_some() && body.augments.len() == 4);
-    assert!(body.augments.iter().any(|a| a.name.contains("Porradeiro / Iluminando!")));
+    let closed = h.grab(gone());
+    let panel = build_panel(&closed);
+    let held = track(&panel).held.as_ref().expect("the player's own");
+    assert!(held.note.is_some() && held.pieces.len() == 4, "{held:?}");
+    assert!(held.pieces.iter().any(|(piece, _)| piece.name.contains("Porradeiro / Iluminando!")), "{held:?}");
 }
 
 #[test]

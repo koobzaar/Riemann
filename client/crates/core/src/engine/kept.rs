@@ -31,6 +31,8 @@ pub(super) struct Picks {
     /// The build let go last, to take back.
     pub released: Option<Vec<String>>,
     pub opening_done: bool,
+    /// The item to buy next as the player wants it, whatever ranks first.
+    pub wanted: Option<String>,
 }
 
 /// The picks of one match and what tells the match. It names no player.

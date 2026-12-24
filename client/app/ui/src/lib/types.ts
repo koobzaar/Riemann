@@ -1,7 +1,6 @@
 // The shapes Rust serializes (crates/core/src/view, engine/output.rs, src-tauri/src/shell).
 
-export type Tone = "up" | "down" | "zero" | "tie" | "muted" | "plain" | "gold" | "bright" | "silver";
-export type Toned = [text: string, tone: Tone];
+export type Tone = "up" | "down" | "zero" | "tie" | "muted" | "plain";
 
 export interface DesignPoint {
   x: number;
@@ -15,195 +14,306 @@ export interface DesignRect {
   bottom: number;
 }
 
-export interface WhyLine {
-  text: string;
-  value: string;
-  tone: Tone;
-  icon_url: string | null;
-  letter: string;
-  code: string;
-}
+/** An item is square, a Tear or a champion round, an augment line art on a disc. */
+export type Shape = "square" | "round" | "glyph";
 
-export interface WhySection {
-  title: string;
-  total: string;
-  lines: WhyLine[];
-}
-
-export interface Ledger {
-  score: string;
-  sections: WhySection[];
-}
-
-export type Titled = [title: string, ledger: Ledger];
-
-export type Step = "owned" | "next" | "future";
-
-export interface Tile {
+export interface Piece {
   id: string;
   name: string;
   icon: string | null;
+  /** Drawn in place of a missing icon. */
   letter: string;
-  coin: boolean;
-  reason: string;
-  delta: number | null;
-  step: Step | null;
-  ring: Tone | null;
-  ledger: Titled | null;
+  shape: Shape;
 }
 
-export interface BadgeView {
-  name: string;
-  icon?: string;
-  power_ranked?: boolean;
-  evidence: {
-    standing: string | null;
-    games: string | null;
-    interval: string | null;
-    interval_bounds?: [number, number] | null;
-    chance: string | null;
-    margin: string | null;
-    item: [string, string | null] | null;
-    power: [number, string] | null;
-    synergy_summary?: string | null;
-    synergies?: WhyLine[];
-    power_breakdown?: WhyLine[];
-  };
-  card: DesignRect;
-  first: boolean;
-  trap: boolean;
-  rank: Toned | null;
-  close_call: string | null;
-  value: Toned;
-  fill: number | null;
-  stats: Toned | null;
-  /** The statistic's label when it is not the win rate (Arena: top 4). */
-  stats_label?: string;
-  why: WhyLine[];
+export interface Coin {
+  piece: Piece;
+  state: "buy" | "stacking" | "waiting" | "augment";
 }
 
-export interface Choice {
-  tile: Tile;
-  stat: Toned | null;
+export interface Slot {
+  piece: Piece | null;
+  place: "owned" | "next" | "later" | "out" | "empty";
+  /** The share of its price the player holds, in percent. */
+  ring: number | null;
+  coin: Coin | null;
 }
 
-export interface BootsLine {
-  tile: Tile;
-  title: string;
-  reason: string;
+/** A number and its likely range, as shares of the width of a scale. */
+export interface Spread {
+  low: number;
+  high: number;
+  at: number;
 }
 
-export type Boots =
-  | { kind: "none" }
-  | { kind: "named"; label: string; tile: Tile }
-  | { kind: "compact"; label: string; tile: Tile }
-  | { kind: "split"; lines: BootsLine[] };
-
-export interface DefenseChip {
-  tile: Tile;
-  ratio: string;
-  best: boolean;
-}
-
-export interface DefenseRow {
-  context: string;
-  label: string;
-  chips: DefenseChip[];
-  ledger: Titled;
-}
-
-export interface Footer {
-  or_label: string;
-  choices: Choice[];
-  boots: Boots;
-  defense: DefenseRow | null;
-}
-
-export interface Labeled {
-  label: string;
-  tile: Tile;
-}
-
-export interface Hero {
-  label: string;
-  tile: Tile;
-  stat: Toned | null;
-  games: string | null;
-  tie: [Labeled, string | null] | null;
-}
-
-export interface BuildCard {
-  name: string;
-  tag: Toned;
-  starters: Tile[];
-  items: Tile[];
-  ids: string[];
-}
-
-export interface SwapRow {
-  sell: Tile;
-  buy: Tile;
-  headline: string;
-  detail: Toned;
+export interface GoldLine {
+  text: string;
   ready: boolean;
 }
 
-export interface Track {
-  hero: Hero | null;
-  heading: Toned;
-  count: string;
+export interface Action {
+  label: string;
+  /** `null` goes back to the backend's item. */
+  item: string | null;
+}
+
+export interface Note {
+  piece: Piece | null;
+  mark: "plain" | "refused" | "waiting";
+  title: string;
+  text: string;
+  action: Action | null;
+}
+
+export interface Strip {
+  slot: Slot | null;
+  title: string;
+  detail: string;
+  ready: boolean;
+  chip: [label: string, value: string] | null;
+  note: Note | null;
+}
+
+export interface First {
+  slot: Slot;
+  title: string;
+  name: string;
+  text: string;
+}
+
+export interface Hero {
+  slot: Slot;
+  /** Empty when nothing backs a number. */
+  value: string;
+  tone: Tone;
+  unit: string;
+  gold: GoldLine | null;
+  reason: string;
+  tie: string | null;
+}
+
+export interface Sale {
+  sell: Piece;
+  buy: Slot;
+  value: string;
+  tone: Tone;
+  title: string;
+  text: string;
+  gold: GoldLine | null;
+}
+
+export interface Anvils {
+  title: string;
+  text: string;
+  done: number;
   target: number;
-  steps: Tile[];
-  open_slots: number;
-  tear_for: string | null;
-  tear_next: [label: string, name: string] | null;
-  swaps: [Toned, SwapRow[]] | null;
-  footer: Footer;
+  count: string;
+  detail: string;
+}
+
+export type Main =
+  | ({ kind: "buy" } & Hero)
+  | ({ kind: "sale" } & Sale)
+  | ({ kind: "anvils" } & Anvils)
+  | { kind: "rest"; title: string; text: string };
+
+export interface Rival {
+  piece: Piece;
+  coin: Coin | null;
+  detail: string;
+  value: string;
+  tone: Tone;
+  spread: Spread | null;
+}
+
+export interface Axis {
+  zero: number;
+  best: number;
+  label: string;
+}
+
+export interface Rivals {
+  title: string;
+  axis: Axis | null;
+  rows: Rival[];
+  /** Clicking one makes it the next to buy. */
+  pickable: boolean;
+}
+
+export interface Step {
+  piece: Piece;
+  coin: Coin | null;
+  detail: string;
+}
+
+export interface Steps {
+  title: string;
+  rows: Step[];
+  pickable: boolean;
+}
+
+export interface Tiles {
+  title: string;
+  tiles: { label: string; value: string; best: boolean }[];
+  text: string;
+}
+
+export interface Held {
+  text: string;
+  pieces: [piece: Piece, level: string][];
+  note: string | null;
+}
+
+export interface Track {
+  slots: Slot[];
+  record: string | null;
+  notes: Note[];
+  first: First | null;
+  main: Main;
+  rivals: Rivals[];
+  sales: Sale[];
+  later: Steps | null;
+  boots: Step[];
+  tiles: Tiles | null;
+  held: Held | null;
+}
+
+export interface BuildCard {
+  ids: string[];
+  name: string;
+  detail: string;
+  value: string;
+  tone: Tone;
+  slots: Slot[];
+}
+
+export interface Picker {
+  text: string;
+  first: First | null;
+  notes: Note[];
+  builds: BuildCard[];
+  boots: Step[];
+  tiles: Tiles | null;
 }
 
 export type Body =
-  | { layout: "picker"; required: Labeled | null; heading: string; hint: string; builds: BuildCard[]; footer: Footer }
-  | { layout: "core_complete"; heading: string; count: string; choices: [Tile, string][]; footer: Footer | null }
+  | ({ layout: "strip" } & Strip)
+  | ({ layout: "picker" } & Picker)
   | ({ layout: "track" } & Track)
-  | ({ layout: "footer" } & Footer)
-  | ({ layout: "arena" } & ArenaBody)
   | { layout: "empty"; text: string };
 
-export interface ArenaBody {
-  champion: Labeled | null;
-  phase: string;
-  opponent: { label: string; champions: Tile[]; seen: { champion: Tile; augments: Tile[] }[] } | null;
-  mix: string;
-  penetration: string | null;
-  partial: string | null;
-  run: string | null;
-  notice: string | null;
-  hero: Hero | null;
-  route: { heading: Toned; count: string; steps: Tile[]; detail: string } | null;
-  or_label: string;
-  choices: Choice[];
-  boots: Boots;
-  swap: SwapRow | null;
-  augments_label: string;
-  augments: Tile[];
-  augments_note: string | null;
+export interface WhyRow {
+  piece: Piece | null;
+  text: string;
+  detail: string;
+  points: string;
+  tone: Tone;
+  damage: string;
+  /** Where the bar starts and how wide it is, as shares of the column. */
+  bar: [start: number, width: number];
+}
+
+export interface Versus {
+  text: string;
+  tie: string | null;
+  zero: number;
+  lines: [name: string, spread: Spread][];
+}
+
+export interface WhyCard {
+  piece: Piece;
+  title: string;
+  /** The heads of the two number columns; the second is empty without damage. */
+  columns: [string, string];
+  rows: WhyRow[];
+  /** The same total in few rows. */
+  brief: WhyRow[];
+  total: WhyRow | null;
+  versus: Versus | null;
+  facts: { label: string; value: string; tone: Tone }[];
+  notes: { text: string; tone: Tone }[];
+}
+
+export interface Alert {
+  piece: Piece | null;
+  title: string;
+  text: string;
+  tone: Tone;
+}
+
+export interface Against {
+  title: string;
+  sure: string;
+  faces: { piece: Piece; detail: string; alert: boolean }[];
+  foes: { piece: Piece; detail: string; items: Piece[] }[];
+  mix: { label: string; percent: number }[];
+  worth: { label: string; before: string; after: string }[];
+  alerts: Alert[];
+  note: string | null;
 }
 
 export interface PanelView {
-  bar: string;
-  minimized: boolean;
-  preview: Tile | null;
+  title: string;
   switch_build: string | null;
-  /** Said on the bar while the backend does not answer. */
-  offline?: string;
-  body: Body | null;
+  body: Body;
+  /** Why each item of the panel, the one it leads with first. Empty in the strip. */
+  why: WhyCard[];
+  against: Against | null;
+}
+
+export interface BadgeView {
+  card: DesignRect;
+  /** What the card offers; empty when it could not be read. */
+  id: string;
+  best: boolean;
+  tag: string;
+  tag_tone: Tone;
+  piece: Piece | null;
+  line: string;
+  extra: string;
+  value: string;
+  tone: Tone;
+}
+
+export interface Effect {
+  id: string;
+  title: string;
+  text: string;
+  slots: Slot[];
+  changes: { piece: Piece; detail: string; value: string; tone: Tone }[];
+  trio: { pieces: [piece: Piece, held: boolean][]; title: string; text: string } | null;
+  place: string;
+}
+
+export interface Table {
+  columns: string[];
+  /** Where the zero of the spreads is; `null` without spreads. */
+  zero: number | null;
+  rows: { id: string; name: string; detail: string; spread: Spread | null; values: [text: string, tone: Tone][] }[];
+}
+
+export interface OfferView {
+  notice: { title: string; text: string } | null;
+  effects: Effect[];
+  table: Table | null;
+  why: WhyCard[];
+  held: Held | null;
+}
+
+export interface Offline {
+  title: string;
+  text: string;
 }
 
 export interface View {
+  /** The game's own screen under the overlay. */
+  mode: GameMode | null;
   /** The cards on offer, with a badge or without. */
   cards: DesignRect[];
   badges: BadgeView[];
+  offer: OfferView | null;
   panel: PanelView | null;
+  offline: Offline | null;
 }
 
 export type GameMode = "aram_mayhem" | "arena";
@@ -263,6 +373,7 @@ export type UiCommand =
   | { kind: "bind"; text: string }
   | { kind: "select_build"; ids: string[] }
   | { kind: "switch_build" }
+  | { kind: "want"; item: string | null }
   | { kind: "locale"; code: string }
   | { kind: "backend"; url: string; key: string }
   | { kind: "bar"; x: number; y: number };

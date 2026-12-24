@@ -8,8 +8,9 @@ program that the client reaches over HTTP only.
 
 During a League of Legends match the client reads the game state from the Live Client Data API,
 watches the screen for an augment offer, reads the card titles with Windows OCR, asks
-the backend to rank the cards and the next items, and draws badges over the cards and a Build
-panel beside them. Everything the player sees is decided in Rust; two web pages only lay it out.
+the backend to rank the cards and the next items, and draws the answer over the game: a verdict on
+each card with the reasons beside them, and what to buy next. Everything the player sees is decided
+in Rust; two web pages only lay it out.
 
 ## Crates
 
@@ -86,10 +87,30 @@ on the network.
    growing intervals up to 4 s.
 4. `engine::shown` keeps what is on the overlay and the cards it ranked. Only those cards have a
    badge, so a reroll takes one away and leaves the others. See "Badges hold".
-5. The engine composes a `View`: where the offered cards are, their badges and the Build panel,
-   every text already written in the player's language, every rectangle in design pixels. It
-   emits the view only when it changed.
+5. The engine composes a `View`: where the offered cards are, their badges and what stands beside
+   them, or the Build panel, every text already written in the player's language, every rectangle
+   in design pixels. It emits the view only when it changed.
 6. The overlay page lays the view out. It holds no game logic.
+
+### What a view shows
+
+One thing at a time, for the moment the player is in:
+
+| Moment | On screen |
+| --- | --- |
+| cards on offer | a badge over each card, the best one framed; at their sides what it changes in the build, its reasons and the comparison of all of them |
+| dead, in the shop, or an Arena preparation | the Build panel, with the reasons of its item and the enemy team at the other side of the shop |
+| the start of a Mayhem match | the panel with the builds to choose from |
+| fighting | a strip with the next item and whether the gold is enough |
+
+Every number is an account (`why::account`): one row for each cause, in points of win rate and in
+damage, that adds up to the total as it is shown. Causes too small to name are one row, "Everything
+else", so the sum is always whole. A sale, a choice of the player and a build that changed by itself
+say so in words.
+
+Under the cursor an item or a card shows its own reasons; a click on another item makes it the next
+one, until it is bought or the player goes back to the suggestion. Gold alone never changes what is
+suggested, and neither does a near tie: the item that led goes on until another is clearly better.
 
 ### Badges hold
 
@@ -138,9 +159,9 @@ mode but can be downloaded more.
 - **Overlay.** A transparent, undecorated, always-on-top, never-focused window over the game's
   client area, excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`), so neither our capture
   nor a stream sees it. It is click-through except over the rectangles the page reports as
-  clickable (the Build bar, the build picker); hovering never takes the mouse: the tracker sends
-  the cursor position only while it is over a reported hover rectangle, and the page opens the
-  ledger. The window is built visible and never hidden, because showing a capture-excluded
+  clickable (the strip, the panel's tab, the items and builds to choose from); hovering never takes
+  the mouse: the tracker sends the cursor position each time another of the reported hover
+  rectangles is under it, and the page shows the reasons of what is there. The window is built visible and never hidden, because showing a capture-excluded
   window again resets the exclusion; it shows nothing by rendering an empty view. It stays one
   pixel wide until the page calls `overlay_ready`, and every page load shrinks it again: a page that
   fails to load (a browser error page) never covers the game.
@@ -148,8 +169,11 @@ mode but can be downloaded more.
   a field to correct (empty when the OCR could not read it), chosen augments (filled in by the
   picks above), Weapon of Destiny, the overlay switch, the language
   and the backend address. Closing it hides it.
-- **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a 1920-pixel
-  design stage scaled to the window; the engine sends card bounds already in design pixels.
+- **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a design stage of
+  at least 1920 × 1080 pixels scaled to the window, so an ultrawide screen gets a wider stage and a
+  4:3 one a taller stage; the engine sends card bounds already in design pixels. A column that
+  is taller than its place gives up its least needed parts (`overlay/fit.ts`), and a card that fails
+  to draw leaves the others on screen (`overlay/Guard.svelte`).
   Pages get events (`view`, `controls`, `info`, `ocr`, `cursor`, `pulse`) and call the commands
   in `shell/commands.rs` (`send` carries what the player does). Item icons load from
   CommunityDragon, the only remote host the content security policy allows.

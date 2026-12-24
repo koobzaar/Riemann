@@ -87,6 +87,7 @@ cargo test --workspace                                  # all Rust tests
 cd app; npm ci                                          # once, and after package.json changes
 cd app; npm run check                                   # Svelte + TypeScript check
 cd app; npm test                                        # the pages' logic and rendered components (node --test)
+cd app; npm run gallery                                 # every screen of the overlay in a browser, without the game
 cd app; npx tauri dev                                   # run the app with hot-reloaded pages
 cd app; npx tauri build                                 # release build + NSIS installer
 .\scripts\record-api-fixtures.ps1 -Backend <url> -Key <key>  # re-record backend fixtures
@@ -102,6 +103,9 @@ the controls window.
   debug builds to the terminal that runs `npx tauri dev` too. Panics and errors in the pages'
   scripts land there. Never log a key or a player's name; problems the player must see go to the
   controls window.
+- **Overlay.** `npm run gallery` runs the real overlay page over an outline of the game, with the
+  views `crates/core/src/view/tests.rs` draws: pick a situation, a language and a screen size. It is
+  the first place to look at a change of layout, and the pictures in the README come from it.
 - **Pages.** In debug builds, right-click Controls and choose Inspect. The in-game overlay blocks the context menu. Every
   output is also kept for the `snapshot` command, so a reloaded page shows the current state.
 - **Settings** live in `%LOCALAPPDATA%\Riemann\settings.json`. Delete it to start fresh.
@@ -210,11 +214,16 @@ game), used to read and resolve card titles. Keep them apart.
 
 ### The UI
 
-Svelte 5 with runes and TypeScript, two pages. The page lays out at a 1920-pixel-wide design
-stage scaled to the window, receives `view`, `controls`, `info`, `ocr`, `cursor` and `pulse` events, and
+Svelte 5 with runes and TypeScript, two pages. The overlay lays out on a design stage of at least
+1920 × 1080 pixels, scaled to the window (`design_scale` in Rust and `stageOf` in the page are the
+same rule), and keeps clear of what the game draws, measured in
+`crates/testdata/recorded/geometry.md`. A page receives `view`, `controls`, `info`, `ocr`, `cursor` and `pulse` events, and
 calls the commands in `shell/commands.rs`. It holds no game logic and makes no network calls. It must
-answer every `pulse`: a page that goes quiet is loaded again. The overlay is click-through except over the regions the page reports, so
-any new clickable element must be in `regions`.
+answer every `pulse`: a page that goes quiet is loaded again. The overlay is click-through except
+over the regions the page reports, so any new clickable element must be in `regions`
+(`{@attach clickable}`, or `hoverable` for one that only answers the cursor). Its colours are the
+variables of `overlay/stage.css`, in every palette. Nothing in it moves for long: an endless
+animation draws the whole window again and again beside the game.
 
 ## Tests
 
@@ -229,6 +238,11 @@ sentences about behavior (`a_covered_title_keeps_the_badges_for_a_moment`). A te
 is missing must fail, not pass. The engine is tested through `handle` with a hand-driven
 clock; analysis against `core::testing::Recorded`; vision against the recorded frames. The
 pages keep their geometry in pure modules (`app/ui/src/overlay/layout.ts`) tested with `node --test`.
+
+What the overlay can show is one list of situations (`every` in `crates/core/src/view/tests.rs`), kept
+as a file that the page's tests render too: every text the core writes must be on the page. A new
+thing to show is a new situation there. `npm run gallery` writes the file again; look at the screens
+it changes.
 
 ## Before opening a pull request
 

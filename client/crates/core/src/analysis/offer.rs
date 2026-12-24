@@ -6,12 +6,16 @@ use std::{
     sync::Arc,
 };
 
-use super::{AnalysisError, Current, Work, WorkCard, WorkOffer, rows::RowMaker, same_snapshot};
+use super::{
+    AnalysisError, Current, Work, WorkCard, WorkOffer,
+    rows::{ItemRow, RowMaker},
+    same_snapshot,
+    scored::Scored,
+};
 use crate::{
-    api::{AugmentRecommendation, AugmentsRequest, Context, LiveMapping, ResolveRequest},
-    i18n::Sign,
+    api::{AugmentRecommendation, AugmentsRequest, Context, LiveMapping, ResolveRequest, gain_of},
     source::{Backend, SourceError, TitleReader},
-    why::{WhyLine, augment_reasons, percent, power_lines, pp_rounds_to_zero},
+    why::{Points, augment_notes},
 };
 
 /// What a card resolved to: `(canonical id, display name)`; `None` when unreadable.
@@ -22,24 +26,46 @@ const MAX_TITLE_CHARS: usize = 160;
 /// Augments a match takes.
 const MAX_AUGMENTS: usize = 4;
 
+/// Items asked for beside each card: the shop as it would rank with that augment. The backend ranks
+/// all of it whatever the number.
+const ITEMS_AFTER: u32 = 5;
+
+/// An offered card, ranked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Badge {
-    pub evidence: super::Evidence,
+    pub id: String,
     /// Card index, left to right.
     pub position: usize,
     pub rank: usize,
     pub name: String,
-    pub icon: Option<String>,
-    /// True only when the backend ranked this offer on the power scale.
-    pub power_ranked: bool,
-    /// Where it stands among the champion's augments: `Top 12%` or "few games".
-    pub reason: String,
+    pub scored: Option<Scored>,
+    /// Its place among all the augments of the champion, and how many there are.
+    pub place: Option<(u32, u32)>,
     pub close_call: bool,
-    pub top_percent: Option<u32>,
-    pub why: Vec<WhyLine>,
-    pub stats: String,
-    pub wr_delta: Option<f64>,
     pub trap: bool,
+    /// The shop with this augment, best first. Empty with a full inventory.
+    pub shop: Vec<Pivot>,
+    pub trio: Option<Trio>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pivot {
+    pub row: ItemRow,
+    pub gain: Option<Points>,
+    /// The augment works only with this item.
+    pub asked: bool,
+}
+
+/// Three augments that win more together, this one among them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trio {
+    pub partners: Vec<String>,
+    pub missing: Vec<String>,
+    pub completed: bool,
+    pub gain: Option<Points>,
+    /// The share of those games it won.
+    pub rate: f64,
+    pub games: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,7 +79,7 @@ pub enum OfferStatus {
 pub struct Offered {
     pub titles: Vec<CardTitle>,
     pub badges: Vec<Badge>,
-    /// A card is unreadable: badges show standings only, since it could be the best.
+    /// A card is unreadable, and it could be the best.
     pub partial: bool,
     pub status: OfferStatus,
     /// The backend failed: the cards stand without a ranking.
@@ -271,77 +297,55 @@ pub(super) fn augments(
         return Ok(offered);
     }
     let slot_index = u32::try_from(work.chosen.len() + 1).unwrap_or(u32::MAX);
-    let request = AugmentsRequest { context, slot_index, offered_augments: &ids, top_item_pivots_k: 1 };
-    let raw = backend.augments(&request)?;
-    let names = rows.names();
-    let raw_power: HashMap<String, (f64, Vec<WhyLine>)> = raw
-        .recommendations
-        .iter()
-        .filter_map(|r| {
-            r.score.power_score.map(|p| (r.canonical_id.clone(), (p, power_lines(&r.score, rows.locale, &names))))
-        })
-        .collect();
-    let ranked = raw.on_ranked_scale();
+    let request = AugmentsRequest { context, slot_index, offered_augments: &ids, top_item_pivots_k: ITEMS_AFTER };
+    let ranked = backend.augments(&request)?;
     current.check()?;
     same_snapshot(snapshot, &ranked.snapshot_id)?;
     let returned: HashSet<&String> = ranked.recommendations.iter().map(|r| &r.canonical_id).collect();
     if !ranked.unresolved_inputs.is_empty() || ranked.recommendations.len() != ids.len() || returned != distinct {
         return Err(contract("the augment ranking does not cover the offered cards"));
     }
-    let close = close_call(&ranked.recommendations);
     let positions = positions(&offered.titles);
     offered.badges = ranked
         .recommendations
         .iter()
         .enumerate()
-        .map(|(index, rec)| {
-            let top_percent = top_percent(rec.champion_rank, rec.champion_rank_total);
-            let sampled = rec.score.effective_sample_size > 0.0;
-            let (raw_p, p_lines) = raw_power
-                .get(&rec.canonical_id)
-                .map(|(p, lines)| (Some(*p), lines.clone()))
-                .unwrap_or((None, Vec::new()));
-            let effective_wr_delta = if pp_rounds_to_zero(rec.score.mechanistic_delta_logit) {
-                rec.score.standardized_wr_delta
-            } else {
-                1.0 / (1.0 + (-rec.score.composite_score).exp()) - 0.5
-            };
-            Badge {
-                evidence: super::evidence::evidence(
-                    rec,
-                    if offered.partial { None } else { ranked.recommendations.get(index + 1) },
-                    rows,
-                    &context.current_items,
-                    raw_p,
-                    p_lines,
-                ),
-                position: positions[rec.canonical_id.as_str()],
-                rank: index + 1,
-                name: rec.display_name.clone(),
-                icon: rows.mapping.augment_icons.get(&rec.canonical_id).cloned(),
-                power_ranked: rec.score.power_score.is_some(),
-                reason: match (rec.score.power_score, top_percent) {
-                    (Some(power), _) => {
-                        rows.locale.tf("flow.power", &[("value", &percent(rows.locale, power, Sign::Always))])
-                    }
-                    (None, Some(pct)) => rows.locale.tf("flow.top_percent", &[("pct", &pct.to_string())]),
-                    (None, None) => rows.locale.t("flow.few_games").to_owned(),
-                },
-                // The close call weighs the win-rate statistics, not the power scale.
-                close_call: index == 0 && close && rec.score.power_score.is_none(),
-                top_percent,
-                why: augment_reasons(rec, rows.locale, &names),
-                stats: if sampled {
-                    rows.locale.stats_line(effective_wr_delta, rec.score.effective_sample_size)
-                } else {
-                    String::new()
-                },
-                wr_delta: sampled.then_some(effective_wr_delta),
-                trap: rec.score.is_popular_trap,
-            }
-        })
+        .map(|(index, rec)| badge(index, &ranked.recommendations, positions[rec.canonical_id.as_str()], partial, rows))
         .collect();
     Ok(offered)
+}
+
+fn badge(index: usize, ranked: &[AugmentRecommendation], position: usize, partial: bool, rows: &RowMaker<'_>) -> Badge {
+    let rec = &ranked[index];
+    // With a card unread, the next in the order may not be the next best.
+    let next = ranked.get(index + 1).filter(|_| !partial).map(|next| (next.display_name.clone(), &next.score));
+    Badge {
+        id: rec.canonical_id.clone(),
+        position,
+        rank: index + 1,
+        name: rec.display_name.clone(),
+        scored: Scored::of(&rec.score, next, augment_notes(rec, &rows.names()), rows.locale),
+        place: rec.champion_rank.zip(rec.champion_rank_total).filter(|(rank, total)| *rank > 0 && rank <= total),
+        close_call: index == 0 && ranked.get(1).is_some_and(|next| rec.score.ties_with(&next.score)),
+        trap: rec.score.is_popular_trap,
+        shop: rec
+            .top_item_pivots
+            .iter()
+            .map(|pivot| Pivot {
+                row: rows.item(&pivot.item_id),
+                gain: pivot.composite_score.and_then(|score| Points::of(gain_of(score))),
+                asked: pivot.reason_codes.iter().any(|code| code == "required_by_augment"),
+            })
+            .collect(),
+        trio: rec.trio_matches.first().map(|trio| Trio {
+            partners: trio.partner_augment_ids.clone(),
+            missing: trio.missing_augment_ids.clone(),
+            completed: trio.completed,
+            gain: trio.shrunk_excess_logit.and_then(|logit| Points::of(gain_of(logit))),
+            rate: trio.win_rate,
+            games: trio.games,
+        }),
+    }
 }
 
 /// A retry may also mend what broke.
@@ -352,73 +356,4 @@ fn worst(seen: Option<BackendFailure>, failure: BackendFailure) -> Option<Backen
 /// Each resolved id's card. The caller checked that the ranking returned exactly these ids.
 fn positions(titles: &[CardTitle]) -> HashMap<&str, usize> {
     titles.iter().enumerate().filter_map(|(index, title)| title.as_ref().map(|(id, _)| (id.as_str(), index))).collect()
-}
-
-/// N of "Top N%": the augment's place among all of the champion's augments.
-fn top_percent(rank: Option<u32>, total: Option<u32>) -> Option<u32> {
-    let (rank, total) = (rank?, total.filter(|t| *t > 0)?);
-    Some((100 * u64::from(rank)).div_ceil(u64::from(total)).clamp(1, u64::from(u32::MAX)) as u32)
-}
-
-/// The top two are not separated: overlapping sensitivity or too little Bayesian separation
-/// with real statistics; the same curated tier on tier-only snapshots.
-fn close_call(ordered: &[AugmentRecommendation]) -> bool {
-    let [first, second, ..] = ordered else {
-        return false;
-    };
-    let separated = first.score.is_envelope_separated;
-    if first.score.effective_sample_size > 0.0 && second.score.effective_sample_size > 0.0 {
-        if separated == Some(true) {
-            return false;
-        }
-        let confident = first.score.win_probability_over_next.is_some_and(|p| p >= 0.90);
-        if first.score.is_bias_robust_on_means == Some(true) && confident {
-            return false;
-        }
-        return separated == Some(false);
-    }
-    if first.curated_tier.is_some() || second.curated_tier.is_some() {
-        return first.curated_tier == second.curated_tier;
-    }
-    separated == Some(false)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn top_percent_rounds_up_and_never_says_top_zero() {
-        assert_eq!(top_percent(Some(1), Some(200)), Some(1));
-        assert_eq!(top_percent(Some(3), Some(20)), Some(15));
-        assert_eq!(top_percent(Some(7), Some(20)), Some(35));
-        assert_eq!(top_percent(Some(1), Some(0)), None, "no total");
-        assert_eq!(top_percent(None, Some(10)), None);
-    }
-
-    #[test]
-    fn a_close_call_is_two_cards_the_data_cannot_separate() {
-        let path = format!("{}/tests/fixtures/api/augments.json", env!("CARGO_MANIFEST_DIR"));
-        let recorded: crate::api::AugmentsResponse =
-            serde_json::from_str(&std::fs::read_to_string(path).expect("recorded fixture")).expect("the contract");
-        let pair = |n_eff: f64, separated: bool, robust: bool, confidence: f64, tiers: [Option<i32>; 2]| {
-            let mut pair: Vec<AugmentRecommendation> = recorded.recommendations[..2].to_vec();
-            for (rec, tier) in pair.iter_mut().zip(tiers) {
-                rec.score.effective_sample_size = n_eff;
-                rec.score.is_envelope_separated = Some(separated);
-                rec.score.is_bias_robust_on_means = Some(robust);
-                rec.score.win_probability_over_next = Some(confidence);
-                rec.curated_tier = tier;
-            }
-            pair
-        };
-        let same = [Some(0), Some(0)];
-        assert!(!close_call(&pair(40.0, true, false, 0.6, same)), "separated envelopes");
-        assert!(close_call(&pair(40.0, false, false, 0.6, same)));
-        assert!(!close_call(&pair(40.0, false, true, 0.95, same)), "robust and confident");
-        assert!(close_call(&pair(40.0, false, true, 0.8, same)), "robust but not confident");
-        assert!(close_call(&pair(0.0, true, true, 0.95, same)), "tier only: the same tier");
-        assert!(!close_call(&pair(0.0, false, false, 0.5, [Some(0), Some(1)])), "tier only: another tier");
-        assert!(!close_call(&recorded.recommendations[..1]), "one card");
-    }
 }

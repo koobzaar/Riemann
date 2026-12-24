@@ -79,6 +79,7 @@ impl Analyzer {
             arena: Some(Box::new(ResultData { request, decision, knowledge })),
             offered: None,
             items: None,
+            chosen: Vec::new(),
         })
     }
 

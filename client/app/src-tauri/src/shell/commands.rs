@@ -53,6 +53,10 @@ pub enum UiCommand {
         ids: Vec<String>,
     },
     SwitchBuild,
+    /// The item the player wants next; without one, the backend's again.
+    Want {
+        item: Option<String>,
+    },
     Locale {
         code: String,
     },
@@ -82,6 +86,7 @@ pub fn send(app: State<'_, App>, command: UiCommand) -> Result<(), &'static str>
         UiCommand::Bind { text } => app.send(Command::Bind(text)),
         UiCommand::SelectBuild { ids } => app.send(Command::SelectBuild(ids)),
         UiCommand::SwitchBuild => app.send(Command::SwitchBuild),
+        UiCommand::Want { item } => app.send(Command::Want(item)),
         UiCommand::Locale { code } if code.is_empty() || Locale::available().any(|(known, _)| known == code) => {
             app.apply(Change::Locale(code))
         }

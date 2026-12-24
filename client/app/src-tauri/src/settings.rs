@@ -240,7 +240,7 @@ mod tests {
         fs::write(scratch.file(), r#"{ "backend": "ftp://x", "bar": { "x": -5.0, "y": 1e308 } }"#).expect("written");
         let settings = at(scratch.file()).0.get();
         assert_eq!(settings.backend, DEFAULT_BACKEND);
-        assert_eq!(settings.bar, Some(DesignPoint { x: 0.0, y: riemann_core::view::DESIGN_WIDTH }));
+        assert_eq!(settings.bar, Some(DesignPoint { x: 0.0, y: 1e308 }), "the page knows where its stage ends");
     }
 
     #[test]

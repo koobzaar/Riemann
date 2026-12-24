@@ -65,6 +65,8 @@ pub enum Command {
     SelectBuild(Vec<String>),
     /// Lets go of the build picked, or takes back the one let go last.
     SwitchBuild,
+    /// The item the player wants next; `None` goes back to the one the backend ranks first.
+    Want(Option<String>),
     Locale(Locale),
 }
 

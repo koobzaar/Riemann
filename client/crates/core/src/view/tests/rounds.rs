@@ -1,0 +1,70 @@
+//! The panel and the cards of the Arena.
+
+use super::{
+    super::*,
+    arena::{ALL, CLEAVER, Moment, Pick, SAVING},
+};
+
+fn pt() -> Locale {
+    Locale::get("pt_br")
+}
+
+fn moment(name: &str) -> Moment {
+    ALL.into_iter().find(|(known, _)| *known == name).expect("a situation").1
+}
+
+fn track(moment: &Moment) -> Track {
+    let panel = moment.view(pt()).panel.expect("no card is on screen");
+    let Body::Track(track) = panel.body else { panic!("the shop") };
+    *track
+}
+
+#[test]
+fn the_legendary_to_save_for_leads_over_what_the_gold_already_buys() {
+    let shop = const { &[Pick { cost: 1500, ..CLEAVER }] };
+    let track = track(&Moment { shop, ..SAVING });
+    let Main::Buy(hero) = &track.main else { panic!("something to buy") };
+    let leads = hero.slot.piece.as_ref().map(|piece| piece.id.as_str());
+    assert_eq!((leads, hero.slot.ring), (Some("trinity_force"), Some(78)));
+    let affordable: Vec<_> = track.rivals[0].rows.iter().map(|row| row.piece.id.as_str()).collect();
+    assert_eq!((track.rivals[0].title.as_str(), affordable), ("Já dá para comprar", vec!["black_cleaver"]));
+}
+
+#[test]
+fn a_sale_counts_the_gold_it_gives_back() {
+    let sale = |gold| {
+        let Main::Sale(sale) = track(&Moment { gold, ..moment("arena_swap") }).main else { panic!("a sale") };
+        sale.gold.map(|line| (line.text, line.ready))
+    };
+    assert_eq!(sale(750), Some(("dá para comprar".into(), true)), "2,500 less the 1,750 of the old item");
+    assert_eq!(sale(700), Some(("faltam 50 de ouro".into(), false)));
+}
+
+#[test]
+fn a_team_that_heals_is_told_with_the_item_that_answers_it() {
+    let alerts = |moment: Moment| {
+        let against = moment.view(pt()).panel.and_then(|panel| panel.against).expect("a team to face");
+        let pairs = against.alerts.into_iter().map(|alert| (alert.title, alert.piece.map(|piece| piece.id)));
+        pairs.collect::<Vec<_>>()
+    };
+    let heals = "Eles curam muito".to_owned();
+    assert!(alerts(moment("arena_swap")).contains(&(heals.clone(), Some("chempunk_chainsword".into()))));
+    assert!(alerts(SAVING).contains(&(heals.clone(), None)), "nothing on sale cuts it");
+    assert!(alerts(Moment { heals: 0.2, ..SAVING }).iter().all(|(title, _)| *title != heals));
+}
+
+#[test]
+fn a_card_of_an_augment_held_says_the_level_it_reaches() {
+    let view = moment("arena_upgrade").view(pt());
+    let lines: Vec<&str> = view.badges.iter().map(|badge| badge.line.as_str()).collect();
+    assert_eq!(lines[0], "Sobe para o nível 2");
+    assert!(!lines[1].contains("nível"), "{lines:?}");
+}
+
+#[test]
+fn an_offer_worth_less_than_a_new_roll_has_no_best_card() {
+    let view = moment("arena_reroll").view(pt());
+    assert!(view.badges.iter().all(|badge| !badge.best));
+    let notice = view.offer.and_then(|offer| offer.notice).expect("what to do instead");
+    assert_eq!(notice.text, "Uma nova rolagem rende em média 2,9 a mais", "from the best card, not from zero");
+}

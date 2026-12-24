@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::{
     api::{
         AugmentsRequest, AugmentsResponse, GameMode, Health, ItemPool, ItemsRequest, ItemsResponse, LiveMapping,
-        ResolveRequest, Resolved,
+        ResolveRequest, Resolved, Score,
     },
     source::{Backend, SourceError, TitleReader},
 };
@@ -21,6 +21,12 @@ use crate::{
 pub fn fixture<T: serde::de::DeserializeOwned>(name: &str) -> T {
     let path = format!("{}/tests/fixtures/api/{name}.json", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(path).expect("recorded fixture")).expect("matches the contract")
+}
+
+/// The answers were recorded ranked by power. By win rate, as the client asks, the backend sorts
+/// them so.
+pub fn by_win_rate<T>(ranked: &mut [T], score: impl Fn(&T) -> &Score) {
+    ranked.sort_by(|a, b| score(b).composite_score.total_cmp(&score(a).composite_score));
 }
 
 /// The backend continues past the core by its own count, which has Rite of Ruin in it.
@@ -106,6 +112,7 @@ impl Backend for Recorded {
             }
         };
         let mut response: ItemsResponse = fixture(name);
+        by_win_rate(&mut response.recommendations, |rec| &rec.score);
         if self.resynced {
             response.snapshot_id = "snap_newer".into();
         }
@@ -114,7 +121,9 @@ impl Backend for Recorded {
 
     fn augments(&self, request: &AugmentsRequest<'_>) -> Result<AugmentsResponse, SourceError> {
         self.offers.lock().expect("unpoisoned").push(serde_json::to_value(request).expect("serializable"));
-        Ok(fixture("augments"))
+        let mut response: AugmentsResponse = fixture("augments");
+        by_win_rate(&mut response.recommendations, |rec| &rec.score);
+        Ok(response)
     }
 }
 

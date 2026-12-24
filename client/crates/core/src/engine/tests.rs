@@ -15,8 +15,8 @@ use crate::{
     analysis::{AnalysisError, Analyzer, BackendFailure, Catalog, WorkCard},
     api::{BuildFilter, GameMode, ItemPool, ItemsResponse},
     source::SourceError,
-    testing::{Reader, Recorded, Rewritten, fixture},
-    view::{Body, DesignRect, View},
+    testing::{Reader, Recorded, Rewritten, by_win_rate, fixture},
+    view::{Body, DesignRect, PanelView, Place, Slot, View},
 };
 
 const QHD: Size = Size::new(2560, 1440);
@@ -31,6 +31,7 @@ const SHADOWFLAME: u32 = 4645;
 
 mod arena;
 mod build;
+mod course;
 mod kept;
 mod pick;
 
@@ -102,12 +103,7 @@ impl Harness {
             last_decision: Arc::default(),
             revision: Arc::new(AtomicU64::new(0)),
         };
-        let mut harness = Self {
-            engine: Engine::new(Locale::get(if en() { "en_us" } else { "pt_br" }), None, true),
-            analyzer,
-            reader,
-            now: 100.0,
-        };
+        let mut harness = Self { engine: Engine::new(Locale::get("pt_br"), None, true), analyzer, reader, now: 100.0 };
         harness.send(Event::Window(Some(Window { id: 1, focused: true, language: None })));
         harness
     }
@@ -175,28 +171,20 @@ fn rendered(effects: &[Effect]) -> Option<&View> {
     effects.iter().find_map(|e| if let Effect::Render(view) = e { Some(&**view) } else { None })
 }
 
-/// The overlay UI renders these views in its tests (`app/ui/src/overlay/render.test.ts`), so
-/// the file must hold what the engine draws.
-fn en() -> bool {
-    std::env::var_os("RIEMANN_UI_DUMP").is_some()
+/// The Build panel drawn.
+fn build_panel(effects: &[Effect]) -> PanelView {
+    rendered(effects).expect("redrawn").panel.clone().expect("the Build panel")
 }
-fn ui_fixture(name: &str, view: &impl serde::Serialize) {
-    if let Some(dir) = std::env::var_os("RIEMANN_UI_DUMP") {
-        let out = std::path::Path::new(&dir).join(format!("{name}.json"));
-        let json = serde_json::to_string_pretty(view).expect("serializable");
-        std::fs::write(out, json).expect("write UI fixture");
-        return;
-    }
-    let path = format!("{}/../../app/ui/src/overlay/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
-    let actual = serde_json::to_value(view).expect("serializable");
-    let expected: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("the UI fixture")).expect("JSON");
-    assert_eq!(
-        actual,
-        expected,
-        "{path} must be:
-{}",
-        serde_json::to_string_pretty(&actual).expect("JSON")
-    );
+
+/// The items in `slots`, each with its place.
+fn pieces(slots: &[Slot]) -> Vec<(&str, Place)> {
+    slots.iter().filter_map(|slot| Some((slot.piece.as_ref()?.id.as_str(), slot.place))).collect()
+}
+
+/// The badges drawn: which card, and what its tag says.
+fn tags(effects: &[Effect]) -> Vec<(&str, &str)> {
+    let view = rendered(effects).expect("redrawn");
+    view.badges.iter().map(|badge| (badge.id.as_str(), badge.tag.as_str())).collect()
 }
 
 fn controls(effects: &[Effect]) -> Option<&Controls> {
@@ -216,14 +204,6 @@ fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
     let mut h = Harness::in_match();
     let asked = h.grab(seen("05-29"));
     let effects = h.complete(&asked);
-    if en() {
-        let retry = h.after(UNREADABLE_RETRY_S);
-        h.complete(&retry);
-        let first = h.correct(["ADAPt", "Apex Inventor", "Big Brain"]);
-        let effects = h.settle(first);
-        ui_fixture("mayhem_offer", rendered(&effects).expect("badges"));
-        return;
-    }
     assert_eq!(h.reader.reads(), 3);
     assert_eq!(names(&effects), [None, None, None]);
 
@@ -242,12 +222,10 @@ fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
 
     let view = rendered(&effects).expect("badges");
     let Panel::Offer(offer) = panel("05-29") else { panic!("an offer") };
-    let placed: Vec<(bool, DesignRect)> = view.badges.iter().map(|b| (b.first, b.card)).collect();
+    let placed: Vec<(&str, DesignRect)> = view.badges.iter().map(|b| (b.id.as_str(), b.card)).collect();
     let card = |i: usize| DesignRect::of(offer.cards[i].bounds, QHD);
-    // The recorded ranking is big_brain, adapt, apex_inventor.
-    assert_eq!(placed, [(true, card(2)), (false, card(0)), (false, card(1))]);
+    assert_eq!(placed, [("adapt", card(0)), ("apex_inventor", card(1)), ("big_brain", card(2))]);
     assert_eq!(names(&effects), TITLES.map(|t| Some(t.to_owned())));
-    ui_fixture("mayhem_offer", view);
 
     assert!(h.grab(seen("05-29")).is_empty(), "the same screen changes nothing");
     assert!(work(&h.after(1.0)).is_none(), "nothing left to retry");
@@ -278,6 +256,7 @@ fn a_title_that_never_resolves_is_read_less_and_less_often() {
     let asked = h.grab(frame.clone());
     h.complete(&asked);
     let mut waits = Vec::new();
+    let mut told = Vec::new();
     for _ in 0..6 {
         let failed_at = h.now;
         let retry = loop {
@@ -288,9 +267,11 @@ fn a_title_that_never_resolves_is_read_less_and_less_often() {
             }
         };
         waits.push(h.now - failed_at);
-        h.complete(&retry);
+        let read = h.complete(&retry);
+        told.push(rendered(&read).map_or(0, |view| view.badges.len()));
     }
     assert_eq!(waits, [0.25, 0.5, 1.0, 2.0, 4.0, 4.0]);
+    assert_eq!(told, [0, 0, 3, 0, 0, 0], "the player is told once the cards have long stopped moving");
 
     let other = h.grab(seen("08-48"));
     h.complete(&other);
@@ -351,12 +332,7 @@ fn a_reroll_takes_one_badge_and_the_others_keep_their_places_while_it_is_read() 
 
     offer.cards[2] = other.cards[2].clone();
     let effects = h.grab(shows(Panel::Offer(offer.clone())));
-    let places = |effects: &[Effect]| -> Vec<(String, bool)> {
-        let view = rendered(effects).expect("redrawn");
-        view.badges.iter().map(|badge| (badge.name.clone(), badge.rank.is_some())).collect()
-    };
-    let left = |placed: bool| TITLES[..2].iter().map(|name| ((*name).to_owned(), placed)).collect::<Vec<_>>();
-    assert_eq!(places(&effects), left(true));
+    assert_eq!(tags(&effects), [("adapt", "3ª opção"), ("apex_inventor", "2ª opção")]);
     let cards = &work(&effects).expect("the new card is read").offer.as_ref().expect("cards").cards;
     assert!(matches!(cards[..], [WorkCard::Known(..), WorkCard::Known(..), WorkCard::Unread(_)]), "{cards:?}");
 
@@ -364,7 +340,7 @@ fn a_reroll_takes_one_badge_and_the_others_keep_their_places_while_it_is_read() 
     assert!(rendered(&h.complete(&effects)).is_none());
     h.now += INCOMPLETE_GRACE_S;
     let effects = h.grab(shows(Panel::Offer(offer)));
-    assert_eq!(places(&effects), left(false));
+    assert_eq!(tags(&effects), [("adapt", "Lendo as cartas"), ("apex_inventor", "Lendo as cartas")]);
 }
 
 #[test]
@@ -657,13 +633,13 @@ fn what_an_unusable_game_hid_is_back_with_the_next_frame() {
         assert_eq!(rendered(&h.grab(away)), Some(&View::default()));
         let effects = h.grab(seen("05-29"));
         let view = rendered(&effects).expect("redrawn");
-        assert!(view.badges.len() == 3 && view.panel.is_some(), "{view:?}");
+        assert!(view.badges.len() == 3 && view.offer.is_some(), "{view:?}");
         h.settle(effects);
     }
     h.grab(Capture::Unusable);
     let effects = h.grab(seen("08-48"));
     let view = rendered(&effects).expect("redrawn");
-    assert!(view.badges.is_empty() && view.panel.is_some(), "other cards: {view:?}");
+    assert!(view.badges.is_empty() && view.offer.is_none() && view.cards.len() == 3, "other cards: {view:?}");
 }
 
 #[test]
@@ -728,6 +704,7 @@ fn opening(request: &crate::api::ItemsRequest<'_>) -> Option<Result<ItemsRespons
         return None;
     }
     let mut response: ItemsResponse = fixture("items_opening");
+    by_win_rate(&mut response.recommendations, |rec| &rec.score);
     let owned = &request.context.current_items;
     let legendaries: Vec<&String> =
         owned.iter().filter(|id| ["rod_of_ages", "hextech_gunblade"].contains(&id.as_str())).collect();
@@ -752,17 +729,15 @@ fn a_picked_core_build_holds_through_purchases_on_and_off_its_route() {
     h.send(holding(&[NEEDLESSLY_LARGE_ROD], 748.0, true));
     let asked = h.grab(Capture::Seen { client: QHD, panel: Panel::None });
     let shown = h.settle(asked);
-    let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
-    ui_fixture("mayhem_picker", &panel);
-    let Some(Body::Picker { builds, .. }) = panel.body else { panic!("the picker: {:?}", panel.body) };
+    let panel = build_panel(&shown);
+    let Body::Picker(picker) = panel.body else { panic!("the picker: {:?}", panel.body) };
     assert!(panel.switch_build.is_none());
-    let picked = builds[0].ids.clone();
+    let picked = picker.builds[0].ids.clone();
 
     let effects = h.send(Event::Command(Command::SelectBuild(picked.clone())));
     assert_eq!(work(&effects).expect("analyzed").selected_core_build.as_ref(), Some(&picked));
-    let shown = h.settle(effects);
-    let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
-    assert!(panel.switch_build.is_some() && matches!(panel.body, Some(Body::Track(_))), "{panel:?}");
+    let panel = build_panel(&h.settle(effects));
+    assert!(panel.switch_build.is_some() && matches!(panel.body, Body::Track(_)), "{panel:?}");
 
     let effects = h.send(Event::Command(Command::SwitchBuild));
     assert_eq!(work(&effects).expect("analyzed").selected_core_build, None);
@@ -774,48 +749,47 @@ fn a_picked_core_build_holds_through_purchases_on_and_off_its_route() {
     let bought = h.send(holding(&[6657], 749.0, true));
     assert_eq!(work(&bought).expect("analyzed").selected_core_build.as_ref(), Some(&picked));
     let shown = h.settle(bought);
-    let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
-    ui_fixture("mayhem_route", &panel);
-    if en() {
-        return;
-    }
-    assert_eq!(panel.switch_build.as_deref(), Some("↺ Soltar rota"));
+    assert_eq!(build_panel(&shown).switch_build.as_deref(), Some("Soltar a build"));
     assert_eq!(h.engine.session.picks.selected_core_build.as_ref(), Some(&picked));
     assert!(h.engine.session.picks.opening_done);
 
     let diverged = h.send(holding(&[6657, HEXTECH_GUNBLADE], 750.0, true));
-    let shown = h.settle(diverged);
+    let panel = build_panel(&h.settle(diverged));
     assert_eq!(h.engine.session.picks.selected_core_build.as_ref(), Some(&picked), "only the player lets go of it");
-    let panel = rendered(&shown).and_then(|v| v.panel.clone()).expect("the Build panel");
-    let Some(Body::Track(track)) = panel.body else { panic!("the picked build: {:?}", panel.body) };
+    let Body::Track(track) = panel.body else { panic!("the picked build: {:?}", panel.body) };
     assert!(panel.switch_build.is_some(), "the button that lets go of it");
-    let ahead: Vec<(&str, bool)> =
-        track.steps.iter().map(|tile| (tile.id.as_str(), tile.step == Some(crate::view::Step::Owned))).collect();
     let expected = [
-        ("tear_of_the_goddess", false),
-        ("rod_of_ages", true),
-        ("hextech_gunblade", true),
-        ("archangel_s_staff", false),
-        ("actualizer", false),
+        ("rod_of_ages", Place::Owned),
+        ("hextech_gunblade", Place::Owned),
+        ("archangel_s_staff", Place::Next),
+        ("actualizer", Place::Later),
+        ("sorcerer_s_shoes", Place::Later),
     ];
-    assert_eq!(ahead, expected, "what is left of the pick, after what is owned");
+    assert_eq!(pieces(&track.slots), expected, "what is left of the pick, after what is owned");
+    assert_eq!(track.first.expect("the Tear comes before").slot.piece.expect("drawn").id, "tear_of_the_goddess");
 }
 
 #[test]
-fn an_offer_back_on_screen_leaves_the_build_panel_as_it_became_meanwhile() {
+fn an_offer_back_on_screen_is_about_the_build_as_it_became_meanwhile() {
     let mut h = Harness::with(Arc::new(Rewritten::items(Box::new(opening))));
     h.send(holding(&[NEEDLESSLY_LARGE_ROD], 748.0, true));
     let mut h = ranked_in(h);
     let effects = h.grab(shows(Panel::None));
-    let panel = rendered(&effects).and_then(|view| view.panel.clone()).expect("the Build panel");
+    let panel = build_panel(&effects);
     h.settle(effects);
-    let Some(Body::Picker { builds, .. }) = panel.body else { panic!("the picker: {:?}", panel.body) };
-    let effects = h.send(Event::Command(Command::SelectBuild(builds[0].ids.clone())));
+    let Body::Picker(picker) = panel.body else { panic!("the picker: {:?}", panel.body) };
+    let picked = &picker.builds[1].ids;
+    let effects = h.send(Event::Command(Command::SelectBuild(picked.clone())));
     h.settle(effects);
     let effects = h.grab(seen("05-29"));
     let view = rendered(&effects).expect("redrawn");
-    let panel = view.panel.as_ref().expect("the Build panel");
-    assert!(view.badges.len() == 3 && matches!(panel.body, Some(Body::Track(_))), "{panel:?}");
+    assert_eq!(view.badges.len(), 3);
+    for effect in &view.offer.as_ref().expect("the cards compared").effects {
+        let slots: Vec<&str> = pieces(&effect.slots).into_iter().map(|(id, _)| id).collect();
+        assert!(picked.iter().all(|id| slots.contains(&id.as_str())), "{}: {slots:?}", effect.id);
+    }
+    let closed = h.grab(shows(Panel::None));
+    assert!(matches!(build_panel(&closed).body, Body::Track(_)));
 }
 
 /// The 05-29 offer answered without a ranking: its middle card failed on the backend.
@@ -914,8 +888,7 @@ fn an_answer_that_takes_long_is_told_and_the_note_stays_when_it_fails() {
     let mut h = Harness::in_match();
     let asked = h.grab(shows(Panel::None));
     assert!(rendered(&h.after(SLOW_AFTER_S - 0.1)).is_none());
-    let bar = rendered(&h.after(0.1)).and_then(|view| view.panel.clone()).expect("a bar");
-    assert!(bar.offline.is_some());
+    assert!(rendered(&h.after(0.1)).expect("told").offline.is_some());
     h.grab(shows(Panel::None));
     let revision = work(&asked).expect("an analysis").revision;
     let failed = h.send(Event::Analyzed(revision, Err(AnalysisError::Source(SourceError::Timeout))));
@@ -930,12 +903,12 @@ fn an_analysis_that_panicked_is_tried_again_later_and_blames_no_backend() {
     h.send(Event::Analyzed(revision, Err(AnalysisError::Panicked)));
     let later = h.after(BROKEN_RETRY_S - 0.1);
     assert!(work(&later).is_none());
-    assert!(rendered(&later).is_none_or(|view| view.panel.as_ref().is_none_or(|bar| bar.offline.is_none())));
+    assert!(rendered(&later).is_none_or(|view| view.offline.is_none()));
     assert!(work(&h.after(0.1)).is_some());
 }
 
 #[test]
-fn the_bar_says_that_the_backend_does_not_answer_until_it_does() {
+fn the_overlay_says_that_the_backend_does_not_answer_until_it_does() {
     let mut h = Harness::in_match();
     let asked = h.grab(shows(Panel::None));
     let failed = h.send(Event::Analyzed(
@@ -944,13 +917,28 @@ fn the_bar_says_that_the_backend_does_not_answer_until_it_does() {
     ));
     assert!(rendered(&failed).is_none(), "one failure is not worth a word");
     let retry = h.after(OFFLINE_AFTER_S);
-    let bar = rendered(&retry).and_then(|view| view.panel.clone()).expect("a bar, with nothing else to show");
-    assert!(bar.offline.is_some() && bar.minimized && bar.body.is_none(), "{bar:?}");
+    let view = rendered(&retry).expect("told, with nothing else to show");
+    assert!(view.offline.is_some() && view.panel.is_none(), "{view:?}");
 
     h.grab(shows(Panel::None));
     let answered = h.complete(&retry);
-    let bar = rendered(&answered).and_then(|view| view.panel.clone()).expect("the Build bar");
-    assert!(bar.offline.is_none() && bar.preview.is_some(), "{bar:?}");
+    assert!(rendered(&answered).expect("redrawn").offline.is_none());
+    let Body::Strip(strip) = build_panel(&answered).body else { panic!("alive: the strip") };
+    assert!(strip.slot.is_some(), "{strip:?}");
+}
+
+#[test]
+fn the_player_is_told_for_how_long_the_backend_has_been_silent() {
+    let mut h = Harness::in_match();
+    let asked = h.grab(shows(Panel::None));
+    h.settle(asked);
+    let bought = h.send(reading(&[HEXTECH_GUNBLADE]));
+    let revision = work(&bought).expect("a change of items is analyzed").revision;
+    h.send(Event::Analyzed(revision, Err(AnalysisError::Source(SourceError::Timeout))));
+    let told = |effects: &[Effect]| rendered(effects).and_then(|view| view.offline.clone()).map(|told| told.text);
+    let soon = told(&h.after(OFFLINE_AFTER_S));
+    assert_eq!(soon.as_deref(), Some("Última resposta agora há pouco. Tentando de novo."));
+    assert_eq!(told(&h.after(120.0)).as_deref(), Some("Última resposta há 2 minutos. Tentando de novo."));
 }
 
 #[test]

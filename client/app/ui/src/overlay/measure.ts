@@ -22,6 +22,8 @@ export interface Surface<E, I> {
   hovers(next: Measured<I>[]): void;
 }
 
+const area = ({ left, top, right, bottom }: DesignRect) => (right - left) * (bottom - top);
+
 const sameRect = (a: DesignRect, b: DesignRect) =>
   a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
 
@@ -44,7 +46,7 @@ export class Measurer<E, I> {
     this.remeasure();
   }
 
-  /** While the Build bar is dragged Rust holds the mouse anyway: nothing is measured until the drop. */
+  /** While the panel is dragged Rust holds the mouse anyway: nothing is measured until the drop. */
   setPaused(value: boolean) {
     this.paused = value;
     if (value) this.stop();
@@ -89,6 +91,9 @@ export class Measurer<E, I> {
         const box = rect(element);
         return box === null ? [] : [{ rect: box, info }];
       })
+      // Where two overlap the smaller one is meant: Rust and the page take the first that holds
+      // the cursor.
+      .sort((a, b) => area(a.rect) - area(b.rect))
       .slice(0, MAX_REGIONS);
     const same =
       this.last.length === next.length &&

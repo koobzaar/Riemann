@@ -24,9 +24,11 @@ fn picked(clock: f64) -> (Harness, Kept) {
     h.send(holding(&[NEEDLESSLY_LARGE_ROD], clock, true));
     let asked = h.grab(shows(Panel::None));
     h.settle(asked);
-    h.send(Event::Command(Command::Chosen(vec!["Goliath".into()])));
+    let chosen = h.send(Event::Command(Command::Chosen(vec!["Goliath".into()])));
+    h.settle(chosen);
     let build = vec!["rod_of_ages".into(), "archangel_s_staff".into(), "actualizer".into()];
-    let effects = h.send(Event::Command(Command::SelectBuild(build)));
+    h.send(Event::Command(Command::SelectBuild(build)));
+    let effects = h.send(Event::Command(Command::Want(Some("actualizer".into()))));
     let kept = saved(&effects).expect("saved with the click");
     (h, kept)
 }
@@ -42,6 +44,8 @@ fn a_restart_in_the_middle_of_a_match_brings_back_what_was_picked() {
     let work = work(&asked).expect("analyzed");
     assert_eq!(work.chosen, ["goliath"]);
     assert_eq!(work.selected_core_build.as_ref().map(Vec::len), Some(3));
+    h.settle(asked);
+    assert_eq!(h.engine.session.picks.wanted.as_deref(), Some("actualizer"));
 }
 
 #[test]

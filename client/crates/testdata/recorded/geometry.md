@@ -9,23 +9,29 @@ The frame sources are local Outplayed recordings.
 | Mayhem, 2026-11-23, match beginning around 20:34 | 00:19 open, 00:32 first card rerolled, 00:45 shop | (82,64,190,241), (205,64,313,241), (328,64,436,241), (451,64,559,241) | (91,134,181,155), (214,134,304,155), (337,134,427,155), (460,134,550,155) |
 | Mayhem three-card, 2026-11-29, 2560×1440, panels at 05:29, 08:48 and 13:45 | the crops in this folder | `MAYHEM_THREE` = (143,64,251,241), (266,64,374,241), (389,64,497,241) | (152,134,242,155), (275,134,365,155), (398,134,488,155) |
 
-## Item panel placement
+## What the game draws around the overlay (1080p pixels)
 
-The item panel's default place, its bar included, is `(24,94,138,239)` at 640×360: the
-body starts at `DEFAULT_BAR` (y 102) and the bar's `BAR_HEIGHT` sits above it, with
-`PANEL_WIDTH` and `PANEL_ROOM` (all in `app/ui/src/overlay/layout.ts`). At 1080p this is
-`(72,282,414,717)`; at 1440p it is `(96,376,552,956)`. The following
-obstacles were measured at 1080p from the Mayhem recording at 00:45 and
-00:50. Rectangles here use reference
-coordinates; `layout.test.ts` checks the panel stays clear of all of them. The overlay scales
-one 1920-pixel stage, so the same check holds at 1440p.
+`app/ui/src/overlay/layout.ts` places the overlay clear of these, and `layout.test.ts` checks it.
+The stage of the overlay is scaled to the window, so the same holds at other sizes. Measured in
+the Mayhem recordings of 2026-11-23 (00:45, 00:50) and 2026-11-29, and in recorded Arena matches.
 
 | Mode | HUD element | Rectangle |
 | --- | --- | --- |
-| Mayhem | Ally portraits | `(0,54,22,167)` |
-| Mayhem | Open shop | `(165,56,429,232)` |
-| Mayhem | Lower central HUD | `(184,295,405,360)` |
-| Mayhem | Minimap | `(546,264,640,360)` |
+| Mayhem | Ally portraits | `(4,165,66,505)` |
+| Mayhem | Score | `(1560,0,1920,56)` |
+| Mayhem | Three cards | y 193–719, reroll buttons y 743–785 |
+| Mayhem | "Hide cards" button | `(857,824,1065,890)` |
+| Mayhem | Open shop | `(495,168,1287,696)` |
+| Mayhem | Lower central HUD | `(558,895,1207,1080)` |
+| Mayhem | Minimap | `(1642,802,1920,1080)` |
+| Arena | Countdown | `(770,0,1148,100)` |
+| Arena | Three cards | y 180–708, reroll buttons y 731–772 |
+| Arena | Open shop | `(498,174,1278,688)` |
+| Arena | Item descriptions of the shop | `(753,552,1463,796)` |
+| Arena | List of teams | `(1670,187,1920,850)` |
+
+The Arena has no minimap. The shop's item descriptions can open over the reasons, which fade while
+the mouse is on the shop.
 
 Outplayed's game data logged KIWI / Map12 for Mayhem. It does not give a
 verified nonzero Riot crit value matched to the HUD. Live mode therefore omits observed crit.

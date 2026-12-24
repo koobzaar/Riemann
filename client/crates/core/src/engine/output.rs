@@ -4,13 +4,13 @@
 use riemann_vision::{Blocked, Card, MAYHEM, Profile, Rect, Size};
 use serde::Serialize;
 
-use super::{Effect, Engine, OFFLINE_AFTER_S, SLOW_AFTER_S};
+use super::{Effect, Engine, GIVE_UP_AFTER, NEWS_S, OFFLINE_AFTER_S, SLOW_AFTER_S};
 use crate::{
     analysis::OfferStatus,
     api::{AugmentBindings, GameMode},
-    game::MatchError,
+    game::{Match, MatchError},
     i18n::Locale,
-    view::{Around, DesignRect, PanelView, View, compose},
+    view::{Around, DesignRect, Lead, Silence, View, compose},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -131,8 +131,6 @@ struct ViewKey {
     /// scoreboard is not over it.
     cards: Vec<(Rect, bool)>,
     around: Around,
-    /// The backend does not answer, or takes too long.
-    offline: bool,
 }
 
 #[derive(Debug, Default)]
@@ -186,29 +184,39 @@ impl Engine {
                 released: session.picks.released.as_ref().is_some_and(|build| {
                     shown.and_then(|shown| shown.analysis.items.as_ref()).is_some_and(|items| items.lacks(build))
                 }),
+                news: self.moved().is_some_and(|(_, at)| now - at < NEWS_S),
+                given_up: session.failures >= GIVE_UP_AFTER,
+                gold: session.game.as_ref().map_or(0, Match::whole_gold),
+                silence: self.silence(now),
             },
-            offline: self.silent_since.is_some_and(|at| now - at >= OFFLINE_AFTER_S)
-                || self.in_flight.iter().any(|(_, at)| now - at >= SLOW_AFTER_S),
         };
         let view = (self.sent.view_key.as_ref() != Some(&view_key)).then(|| self.view(&view_key));
         Outputs { view_key, view, controls: self.controls(), capture: self.capture_order(), reading: self.reading() }
     }
 
+    /// The item the build left by itself, and when. What the player wants instead is no such change.
+    fn moved(&self) -> Option<&(String, f64)> {
+        let session = &self.session;
+        session.course.as_ref().filter(|_| session.picks.wanted.is_none()).and_then(|course| course.moved.as_ref())
+    }
+
+    fn silence(&self, now: f64) -> Option<Silence> {
+        let silent = self.silent_since.is_some_and(|at| now - at >= OFFLINE_AFTER_S);
+        let slow = self.in_flight.iter().any(|(_, at)| now - at >= SLOW_AFTER_S);
+        let minutes = |at: f64| ((now - at) / 60.0).max(0.0) as u64;
+        (silent || slow).then(|| Silence { since: self.answered_at.map(minutes) })
+    }
+
     fn view(&self, key: &ViewKey) -> View {
         let Some(client) = key.client else { return View::default() };
-        let cards: Vec<DesignRect> = key.cards.iter().map(|(card, _)| DesignRect::of(*card, client)).collect();
-        let (badges, mut panel) = self.session.shown.as_ref().map_or_else(Default::default, |shown| {
-            let badged: Vec<_> =
-                cards.iter().zip(&key.cards).map(|(card, (_, badged))| badged.then_some(*card)).collect();
-            compose(&shown.analysis, &badged, key.around)
-        });
-        if key.offline {
-            let arena = self.session.game.as_ref().is_some_and(|game| game.arena.is_some());
-            let bar = self.locale.t(if arena { "arena.bar" } else { "ui.build_bar" });
-            let bar = || PanelView { bar: bar.to_owned(), minimized: true, ..PanelView::default() };
-            panel.get_or_insert_with(bar).offline = Some(self.locale.t("ui.offline").to_owned());
-        }
-        View { cards, badges, panel }
+        let cards: Vec<(DesignRect, bool)> =
+            key.cards.iter().map(|(card, badged)| (DesignRect::of(*card, client), *badged)).collect();
+        let lead = Lead {
+            wanted: self.session.picks.wanted.as_deref(),
+            replaced: self.moved().map(|(item, _)| item.as_str()),
+        };
+        let analysis = self.session.shown.as_ref().map(|shown| shown.analysis.as_ref());
+        compose(analysis, &cards, lead, key.around, self.locale)
     }
 
     pub(super) fn status(&self) -> &Status {

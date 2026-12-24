@@ -2,3 +2,5 @@ target/
 app/node_modules/
 app/dist/
 app/src-tauri/gen/
+app/ui/src/overlay/fixtures/situations/*
+!app/ui/src/overlay/fixtures/situations/en_us.json

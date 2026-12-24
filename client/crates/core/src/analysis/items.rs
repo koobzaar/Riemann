@@ -1,33 +1,25 @@
-//! The Build panel: the shop ranking with its plan, the boots, the defense
-//! verdict, the Core builds to pick from and the sell/swap advisor.
+//! The Build panel's data: what to buy next and why, the build it belongs to, and the last answer
+//! kept while nothing it depends on changes.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::{
     AnalysisError, Current, Work,
-    defense::{DefenseSummary, summary},
-    rows::{ItemRow, RowMaker, TEAR_ID, bought_as, held, tear_available},
-    same_snapshot,
+    rows::{ItemRow, RowMaker, follow_tears, held},
+    sales::Sale,
+    scored::Over,
+    shop::{picks, plan, sections, tear_to_buy},
 };
 use crate::{
-    api::{
-        AugmentBindings, BuildFilter, BuildSource, Context, GameMode, ItemClass, ItemPool, ItemRecommendation,
-        ItemsRequest, ItemsResponse, LiveMapping, MatchupReason, SwapTrigger,
-    },
+    api::{AugmentBindings, BuildSource, Context, DefenseMatchup, LiveMapping, PlayerStats},
     i18n::Locale,
     rules::{AnalysisInputs, DisplayState},
     source::Backend,
-    why::{WhyLine, logit_pp, power_lines},
+    why::Points,
 };
 
 pub const CORE_ITEMS: usize = 3;
-const MAX_ITEMS: usize = 6;
-/// Every boot, not the top 5 by score: the panel shows the most played pair, which a thin win
-/// rate could otherwise cut (Soraka: Sorcerer's Shoes on 63 games over Ionian Boots on 1344).
-const ALL_BOOTS: u32 = 50;
+pub const MAX_ITEMS: usize = 6;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuildOption {
@@ -36,45 +28,56 @@ pub struct BuildOption {
     pub starters: Vec<ItemRow>,
     /// A chosen augment favors its first item.
     pub fits: bool,
-    /// Summed composite score of its three items.
-    pub score: Option<f64>,
+    /// What its items add together.
+    pub gain: Option<Points>,
+    /// Zero for a build nobody was seen playing.
+    pub games: u32,
     pub source: BuildSource,
 }
 
+/// The Tear to buy now, so it stacks while the rest is bought.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SellSwap {
-    pub sell: ItemRow,
-    pub buy: ItemRow,
-    pub trigger: SwapTrigger,
-    pub reason: String,
-    pub gain: String,
-    pub net_gold: u32,
-    pub affordable: bool,
+pub struct TearOffer {
+    pub tear: ItemRow,
+    /// The name of the item it will become.
+    pub becomes: String,
+    /// The first has already transformed.
+    pub second: bool,
+}
+
+/// The enemy team's damage, and what each defensive stat is worth against it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Matchup {
+    pub defense: DefenseMatchup,
+    pub stats: Option<PlayerStats>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Items {
     pub display: DisplayState,
-    /// The shop ranking; in post-core its reasons say how each item continues the build.
+    /// The canonical items in the bag, components included.
+    pub bag: Vec<String>,
+    /// The shop ranking, best first.
     pub shop: Vec<ItemRow>,
-    /// Owned Legendaries, then the planned steps.
+    /// The build in buying order: the Legendaries owned, the next item, then the later ones.
     pub path: Vec<ItemRow>,
+    pub owned_boots: Option<ItemRow>,
     /// Most played first.
     pub boots: Vec<ItemRow>,
     /// The boots the enemy team asks for, when they differ from the most played.
     pub matchup_boot: Option<ItemRow>,
-    pub defense: Option<DefenseSummary>,
+    pub matchup: Option<Matchup>,
     /// Before the first Legendary: the Core builds to pick from.
     pub builds: Vec<BuildOption>,
-    pub tear: Option<ItemRow>,
+    pub tear: Option<TearOffer>,
     /// Nothing left to buy: 5 Legendaries and boots, or 6 Legendaries.
     pub complete: bool,
     pub post_core: bool,
-    /// Legendaries the track aims for: 3 in the core phase, 5 or 6 after.
-    pub target_items: usize,
     /// The Core build the player picked, until all of it is owned.
     pub selected_build: Option<Vec<String>>,
-    pub swaps: Vec<SellSwap>,
+    /// Items of that build the shop does not sell beside the ones owned.
+    pub refused: Vec<ItemRow>,
+    pub sales: Vec<Sale>,
 }
 
 impl Items {
@@ -83,27 +86,68 @@ impl Items {
         self.path.iter().filter(|row| row.owned).map(|row| row.id.as_str())
     }
 
+    pub(crate) fn owns(&self, id: &str) -> bool {
+        held(self.bag.iter().map(String::as_str), id)
+    }
+
     /// Whether something of the build `ids` is still to buy.
     pub(crate) fn lacks(&self, ids: &[String]) -> bool {
         ids.iter().any(|id| !held(self.owned(), id))
     }
 
+    /// This panel with `id` as the next to buy, as the player wants it.
+    pub(crate) fn leading_with(&self, id: &str, mapping: &LiveMapping, locale: Locale) -> Self {
+        let rows = RowMaker::new(mapping, locale, &self.bag);
+        let known = self.shop.iter().chain(&self.path).find(|row| row.id == id && !row.owned);
+        let first = known.cloned().unwrap_or_else(|| rows.item(id));
+        let rest = self.shop.iter().filter(|row| row.id != id).cloned();
+        let shop: Vec<ItemRow> = std::iter::once(first).chain(rest).collect();
+        let (owned, planned): (Vec<ItemRow>, Vec<ItemRow>) = self.path.iter().cloned().partition(|row| row.owned);
+        let target = self.path.len().max(owned.len() + 1);
+        let mut path = plan(owned, &shop, planned, target);
+        follow_tears(&mut path, &self.bag);
+        Self { tear: tear_to_buy(&path, &rows), shop, path, ..self.clone() }
+    }
+
+    /// This panel with `id` still first, when the data cannot tell it from the item that passed it:
+    /// a build that changes for nothing helps nobody.
+    pub(crate) fn holding(&self, id: &str, mapping: &LiveMapping, locale: Locale) -> Option<Self> {
+        let mut shop = self.shop.clone();
+        let [first, second, ..] = &mut shop[..] else { return None };
+        if second.id != id || first.required || first.tied_with.take().is_none() {
+            return None;
+        }
+        second.tied_with = Some(first.name.clone());
+        if let (Some(scored), Some(passed)) = (&mut second.scored, &first.scored) {
+            scored.over = passed.over.as_ref().map(|over| Over {
+                name: first.name.clone(),
+                chance: 1.0 - over.chance,
+                gain: passed.gain,
+                range: passed.range,
+            });
+        }
+        Some(Self { shop, ..self.clone() }.leading_with(id, mapping, locale))
+    }
+
     /// This panel with the build `ids` picked, for the moment until its analysis arrives.
     pub(crate) fn following(&self, ids: &[String], mapping: &LiveMapping, locale: Locale) -> Self {
+        let rows = RowMaker::new(mapping, locale, &self.bag);
         let left: Vec<&String> = ids.iter().filter(|id| !held(self.owned(), id)).collect();
-        let mut shop = picks(self.shop.clone(), &left, &RowMaker::new(mapping, locale));
+        let mut shop = picks(self.shop.clone(), &left, &rows);
         // The backend opens a build with its first item, however the others rank.
         shop.sort_by_key(|row| if row.required { None } else { left.iter().position(|id| **id == row.id) });
-        let owned = self.path.iter().filter(|row| row.owned);
-        let path: Vec<ItemRow> = owned.chain(&shop).take(MAX_ITEMS).cloned().collect();
+        let owned = self.path.iter().filter(|row| row.owned).cloned().collect();
+        let mut path = plan(owned, &shop, shop.clone(), MAX_ITEMS);
+        follow_tears(&mut path, &self.bag);
         Self {
-            target_items: CORE_ITEMS.max(path.len()),
+            tear: tear_to_buy(&path, &rows),
             shop,
             path,
             builds: Vec::new(),
             complete: false,
             post_core: false,
             selected_build: Some(ids.to_vec()),
+            refused: Vec::new(),
             ..self.clone()
         }
     }
@@ -167,326 +211,5 @@ impl LastItems {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Option<(ItemsKey, Items)>> {
         self.last.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-pub(super) fn ask(
-    backend: &dyn Backend,
-    request: &ItemsRequest<'_>,
-    snapshot: &str,
-) -> Result<ItemsResponse, AnalysisError> {
-    let response = backend.items(request)?.on_ranked_scale();
-    same_snapshot(snapshot, &response.snapshot_id)?;
-    Ok(response)
-}
-
-type PowerMap = HashMap<String, (f64, Vec<WhyLine>)>;
-
-fn ask_with_power(
-    backend: &dyn Backend,
-    request: &ItemsRequest<'_>,
-    snapshot: &str,
-    rows: &RowMaker<'_>,
-) -> Result<(ItemsResponse, PowerMap), AnalysisError> {
-    let raw = backend.items(request)?;
-    let names = rows.names();
-    let raw_power: HashMap<String, (f64, Vec<WhyLine>)> = raw
-        .recommendations
-        .iter()
-        .filter_map(|r| {
-            r.score.power_score.map(|p| (r.item_id.clone(), (p, power_lines(&r.score, rows.locale, &names))))
-        })
-        .collect();
-    let response = raw.on_ranked_scale();
-    same_snapshot(snapshot, &response.snapshot_id)?;
-    Ok((response, raw_power))
-}
-
-/// The item requests' context: Mayhem adds the enemy team, live stats and gold (matchup boots,
-/// defense verdict and the sell/swap advisor).
-pub(super) fn item_context(work: &Work, base: &Context, mapping: &crate::api::LiveMapping) -> Context {
-    let mut context = base.clone();
-    if work.game.mode == GameMode::AramMayhem {
-        let matchup = work.game.matchup(mapping);
-        context.enemies = matchup.enemies;
-        context.allies = matchup.allies;
-        context.player_stats = matchup.player_stats;
-        // The game reports fractional gold; the request takes whole gold.
-        context.current_gold = Some(work.game.gold.max(0.0).floor().min(f64::from(u32::MAX)) as u32);
-    }
-    context
-}
-
-fn sections(
-    work: &Work,
-    context: &Context,
-    rows: &RowMaker<'_>,
-    backend: &dyn Backend,
-    current: Current<'_>,
-) -> Result<Items, AnalysisError> {
-    let mapping = rows.mapping;
-    let snapshot = mapping.snapshot_id.as_str();
-    let inventory = &context.current_items;
-    let class = |id: &String| mapping.class(id);
-    let owned_legendaries = inventory.iter().filter(|id| class(id).is_some_and(ItemClass::is_legendary)).count();
-    // Finished non-Legendaries take a slot the build cannot use.
-    let other_finished = inventory
-        .iter()
-        .filter(|id| {
-            class(id).is_some_and(|c| !c.is_legendary() && !matches!(c, ItemClass::Component | ItemClass::Starter))
-        })
-        .count();
-    let full_target = CORE_ITEMS.max(MAX_ITEMS.saturating_sub(other_finished));
-
-    let mut shop_request = ItemsRequest { plan_depth: 3, ..ItemsRequest::new(context, ItemPool::Shop) };
-    let selected: &[String] = work.selected_core_build.as_deref().unwrap_or_default();
-    let owns = |id: &String| held(inventory.iter().map(String::as_str), id);
-    let mut left: Vec<&String> = selected.iter().filter(|id| class(id).is_some() && !owns(id)).collect();
-    let route = route(selected, inventory, mapping);
-    shop_request.selected_core_build = &route;
-    // The backend tells when the core is done. It also counts finished items that the catalog
-    // does not class as Legendary, like Rite of Ruin.
-    shop_request.continue_after_core = true;
-    let wants_boots =
-        !mapping.item_classes.is_empty() && !inventory.iter().any(|id| class(id) == Some(ItemClass::Boots));
-    let boots_request = ItemsRequest { top_k: ALL_BOOTS, ..ItemsRequest::new(context, ItemPool::Boots) };
-
-    let (shop, boots) = std::thread::scope(|scope| {
-        let boots = wants_boots.then(|| super::spawn(scope, "boots", || ask(backend, &boots_request, snapshot)));
-        let shop = ask_with_power(backend, &shop_request, snapshot, rows);
-        (shop, boots.map(|job: Result<_, AnalysisError>| job.and_then(super::join)))
-    });
-    let (shop, shop_power) = shop?;
-    let boots = boots.transpose()?;
-    current.check()?;
-
-    left.retain(|id| !shop.refused_core_items.contains(id));
-    // The player's pick stands until all of it that the shop sells is owned, whatever else they buy.
-    let following = !left.is_empty() && owned_legendaries < full_target;
-    let followed = following
-        && shop
-            .selected_core_build_active
-            .unwrap_or(owned_legendaries == 0 && shop.build_filter == BuildFilter::Matched);
-    let post_core = !following && shop.warnings.iter().any(|w| w == "post_core_inference");
-    let nothing_left = shop.recommendations.is_empty() && (post_core || shop.build_filter == BuildFilter::Matched);
-    let complete = !following && (owned_legendaries >= full_target || nothing_left);
-    let mut shop_rows = if complete { Vec::new() } else { rows.ranked_response_with_power(&shop, &shop_power) };
-    if following {
-        shop_rows = picks(shop_rows, &left, rows);
-    }
-    if post_core {
-        for (row, rec) in shop_rows.iter_mut().zip(&shop.recommendations) {
-            row.reason = post_core_reason(rec, rows);
-            row.close_call = false;
-            row.tie_with = None;
-            row.variant_only = rec.pivot_reason_code.as_deref() == Some("core_variant");
-        }
-    }
-
-    let owned: Vec<ItemRow> = inventory.iter().filter(|id| mapping.is_legendary(id)).map(|id| rows.owned(id)).collect();
-    let room = full_target.saturating_sub(owned.len());
-    // The rows are alternatives for one purchase: past the core only the plan is a sequence the shop allows.
-    let mut planned: Vec<ItemRow> = if post_core && !shop.planned_path.is_empty() {
-        let row = |id: &String| shop_rows.iter().find(|row| row.id == *id).cloned();
-        shop.planned_path.iter().map(|s| row(&s.item_id).unwrap_or_else(|| planned_row(s, rows))).collect()
-    } else if post_core || following && !followed {
-        shop_rows.clone()
-    } else {
-        shop.planned_path
-            .iter()
-            .filter(|s| following || s.slot_index as usize <= CORE_ITEMS)
-            .map(|s| planned_row(s, rows))
-            .collect()
-    };
-    if following {
-        planned = picks(planned, &left, rows);
-    }
-    if following || post_core {
-        planned.truncate(room);
-    }
-    let target_items = if following {
-        CORE_ITEMS.max(owned.len() + planned.len())
-    } else if post_core || owned_legendaries >= CORE_ITEMS {
-        full_target
-    } else {
-        CORE_ITEMS
-    };
-    let path: Vec<_> = owned.into_iter().chain(planned).collect();
-    let needs_tear = tear_available(
-        inventory,
-        shop_rows.first().into_iter().chain(&path).filter(|row| !row.owned).map(|row| row.id.as_str()),
-    );
-
-    let boots_rows = boots.as_ref().map(|b| most_played_boots(b, rows)).unwrap_or_default();
-    let matchup_boot = boots
-        .as_ref()
-        .and_then(|b| b.matchup_boot.as_ref())
-        .filter(|m| boots_rows.first().is_some_and(|first| first.id != m.item_id))
-        .map(|m| ItemRow { reason: matchup_reason(m.reason_code, m.count, rows), ..rows.item(&m.item_id) });
-    let defense = shop.defense.as_ref().and_then(|d| summary(d, context.player_stats.as_ref(), rows));
-
-    // Riemann's own build joins the Core builds offered, never stands alone as a picker.
-    let offered: Vec<_> = if !following && shop.build_filter == BuildFilter::None && !shop.core_builds.is_empty() {
-        shop.core_builds.iter().chain(&shop.riemann_build).collect()
-    } else {
-        Vec::new()
-    };
-    let builds = offered
-        .into_iter()
-        .map(|b| BuildOption {
-            items: b.item_ids.iter().map(|id| rows.item(id)).collect(),
-            starters: b
-                .starter_item_ids
-                .iter()
-                .filter(|id| {
-                    !inventory.contains(id)
-                        && (id.as_str() != TEAR_ID || tear_available(inventory, b.item_ids.iter().map(String::as_str)))
-                })
-                .map(|id| rows.item(id))
-                .collect(),
-            fits: b.fits_chosen_augments,
-            score: b.total_score,
-            source: b.source,
-        })
-        .collect();
-    let tear = rows.sells_tear().then(|| ItemRow {
-        owned: !needs_tear && inventory.iter().any(|id| id == TEAR_ID || super::rows::built_from_tear(id)),
-        ..rows.item(TEAR_ID)
-    });
-    let selected_build = following.then(|| selected.to_vec());
-    let swaps = shop
-        .sell_suggestions
-        .iter()
-        .map(|s| SellSwap {
-            sell: ItemRow { name: s.sell_display_name.clone(), ..rows.owned(&s.sell_item_id) },
-            buy: ItemRow { name: s.buy_display_name.clone(), ..rows.item(&s.buy_item_id) },
-            trigger: s.trigger,
-            reason: s.reason_message.clone(),
-            gain: logit_pp(rows.locale, s.score_gain),
-            net_gold: s.net_gold_cost,
-            affordable: s.affordable_now,
-        })
-        .collect();
-
-    Ok(Items {
-        display: work.display,
-        shop: shop_rows,
-        path,
-        boots: boots_rows,
-        matchup_boot,
-        defense,
-        builds,
-        tear,
-        complete,
-        post_core,
-        target_items,
-        selected_build,
-        swaps,
-    })
-}
-
-/// The build as the backend follows it: three items at most, every owned Legendary among them.
-/// One from outside the build takes the place of the build's last.
-fn route(selected: &[String], inventory: &[String], mapping: &LiveMapping) -> Vec<String> {
-    let owned = || inventory.iter().filter(|id| mapping.is_legendary(id)).map(|id| bought_as(id));
-    if selected.is_empty() || owned().all(|id| selected.iter().any(|pick| pick == id)) {
-        return selected.to_vec();
-    }
-    let mut route: Vec<String> = Vec::with_capacity(CORE_ITEMS);
-    for id in owned().chain(selected.iter().map(String::as_str)) {
-        if route.len() < CORE_ITEMS && !route.iter().any(|taken| taken == id) {
-            route.push(id.to_owned());
-        }
-    }
-    route
-}
-
-/// The rows of the player's build: what an augment asks for and the picks the backend ranked,
-/// then the picks it left out.
-fn picks(mut ranked: Vec<ItemRow>, left: &[&String], rows: &RowMaker<'_>) -> Vec<ItemRow> {
-    let all = ranked.len();
-    ranked.retain(|row| row.required || left.contains(&&row.id));
-    if ranked.len() < all {
-        for row in &mut ranked {
-            // The runner-up may be an item outside the build.
-            row.close_call = false;
-            row.tie_with = None;
-        }
-    }
-    let unranked = left.iter().filter(|id| !ranked.iter().any(|row| row.id == ***id)).map(|id| rows.item(id));
-    let unranked: Vec<ItemRow> = unranked.collect();
-    ranked.extend(unranked);
-    ranked
-}
-
-fn planned_row(step: &crate::api::PlannedStep, rows: &RowMaker<'_>) -> ItemRow {
-    let mut row = rows.item(&step.item_id);
-    if !row.tear {
-        row.reason = match step.evidence {
-            Some(crate::api::Evidence::Slot) => rows.locale.tf("graph.slot", &[("slot", &step.slot_index.to_string())]),
-            Some(crate::api::Evidence::AllFallback) => rows.locale.t("graph.all").to_owned(),
-            Some(crate::api::Evidence::Pivot) => rows.locale.t("flow.build_synergy").to_owned(),
-            Some(crate::api::Evidence::Other) | None => String::new(),
-        };
-    }
-    row
-}
-
-fn post_core_reason(rec: &crate::api::ItemRecommendation, rows: &RowMaker<'_>) -> String {
-    let locale = rows.locale;
-    if let Some(component) = rec.score.reasons.iter().find(|r| r.code == "owned_component") {
-        return locale.tf("flow.builds_from", &[("component", &component.message)]);
-    }
-    locale
-        .t(match rec.pivot_reason_code.as_deref() {
-            Some("build_extension") => "flow.build_extension",
-            Some("core_variant") => "flow.core_variant",
-            Some("champion_pool") => "flow.champion_pool",
-            _ => "flow.build_synergy",
-        })
-        .to_owned()
-}
-
-/// The boots most players buy (OP.GG's order) with their games count, ranked in that order.
-/// The panel shows the first; a sample that is not a number counts as none.
-fn most_played_boots(response: &ItemsResponse, rows: &RowMaker<'_>) -> Vec<ItemRow> {
-    let games = |rec: &ItemRecommendation| {
-        let sample = rec.score.effective_sample_size;
-        if sample.is_finite() { sample } else { f64::NEG_INFINITY }
-    };
-    let mut by_games: Vec<&ItemRecommendation> = response.recommendations.iter().collect();
-    by_games.sort_by(|a, b| games(b).total_cmp(&games(a)));
-    rows.ranked(&by_games, response.inferred_slot_index)
-        .into_iter()
-        .zip(by_games)
-        .map(|(row, rec)| ItemRow { reason: rows.locale.games(rec.score.effective_sample_size), ..row })
-        .collect()
-}
-
-fn matchup_reason(code: MatchupReason, count: u32, rows: &RowMaker<'_>) -> String {
-    let key = match code {
-        MatchupReason::Marksmen => "flow.matchup_marksmen",
-        MatchupReason::MagicDamage => "flow.matchup_magic_damage",
-        MatchupReason::CrowdControl => "flow.matchup_crowd_control",
-        MatchupReason::Other => "flow.matchup_other",
-    };
-    rows.locale.tf(key, &[("count", &count.to_string())])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{api::LiveMapping, testing::fixture};
-
-    #[test]
-    fn boots_are_ranked_by_games_and_a_sample_that_is_not_a_number_comes_last() {
-        let mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
-        let mut boots: ItemsResponse = fixture("items_boots");
-        boots.recommendations[0].score.effective_sample_size = f64::NAN;
-        let unknown = boots.recommendations[0].item_id.clone();
-        let rows = most_played_boots(&boots, &RowMaker::new(&mapping, Locale::get("en_us")));
-        let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(ids[..2], ["sorcerer_s_shoes", "mercury_s_treads"]);
-        assert_eq!(ids.last(), Some(&unknown.as_str()));
     }
 }

@@ -179,18 +179,9 @@ impl Locale {
         }
     }
 
-    /// A win-rate delta in percentage points: `0.021` -> `+2,1 pp`.
-    pub fn points(self, delta: f64) -> String {
-        self.tf("flow.points", &[("value", &self.number(delta * 100.0, 1, Sign::Always))])
-    }
-
     /// A games count: `1344.2` -> `1.344 jogos`.
     pub fn games(self, sample: f64) -> String {
-        self.tf("flow.games", &[("count", &self.number(sample, 0, Sign::Negative))])
-    }
-
-    pub fn stats_line(self, delta: f64, sample: f64) -> String {
-        format!("{} · {}", self.points(delta), self.games(sample))
+        self.tf("panel.games", &[("count", &self.number(sample, 0, Sign::Negative))])
     }
 }
 
@@ -287,10 +278,6 @@ mod tests {
         assert_eq!(pt.number(-0.004, 2, Sign::Always), "0,00");
         assert_eq!(en.number(0.0049, 2, Sign::Always), "0.00");
         assert_eq!(en.number(f64::NAN, 2, Sign::Always), "—");
-        assert_eq!(pt.points(0.021), "+2,1 pp");
-        assert_eq!(pt.stats_line(-0.0126, 15764.4), "\u{2212}1,3 pp · 15.764 jogos");
-        // Binary floats: 0.0125 * 100 is 1.2499…, so Python and Rust both show 1,2.
-        assert_eq!(pt.points(-0.0125), "\u{2212}1,2 pp");
         // Exact halves round to even, as Python's `round`.
         assert_eq!((en.games(2.5), en.games(3.5)), ("2 games".to_owned(), "4 games".to_owned()));
         assert!(rounds_to_zero(0.0049, 2) && !rounds_to_zero(0.0051, 2) && !rounds_to_zero(f64::NAN, 2));

@@ -224,7 +224,6 @@ pub struct Threat {
 pub struct Run {
     pub active: bool,
     pub eligible: bool,
-    pub invalidated: bool,
     pub purchased_anvils: u32,
     pub shardholder: f64,
     pub anvil_cost: u32,

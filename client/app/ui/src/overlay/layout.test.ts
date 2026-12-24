@@ -1,94 +1,126 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { WhyLine, WhySection } from "../lib/types.ts";
+import type { DesignPoint, DesignRect } from "../lib/types.ts";
 import {
-  BAR_HEIGHT,
-  besideOffer,
-  clampBar,
+  BADGE,
+  badgeOver,
+  barUnder,
+  besideCards,
+  besideShop,
   DEFAULT_BAR,
-  fitLedger,
-  LEDGER,
-  PANEL_ROOM,
+  leastFit,
   PANEL_WIDTH,
-  placeLedger,
+  panelAt,
+  panelRoom,
+  shopArea,
+  type Stage,
+  stageOf,
+  stripAt,
 } from "./layout.ts";
 
-const line = (text: string): WhyLine => ({ text, value: "", tone: "plain", icon_url: null, letter: "", code: "" });
-const section = (title: string, count: number): WhySection => ({
-  title,
-  total: "",
-  lines: Array.from({ length: count }, (_, n) => line(`${title} ${n}`)),
+const FULL_HD = stageOf(1920, 1080);
+const rect = (at: DesignPoint, width: number, height: number): DesignRect => ({
+  left: at.x,
+  top: at.y,
+  right: at.x + width,
+  bottom: at.y + height,
 });
+const apart = (a: DesignRect, b: DesignRect) =>
+  a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
-test("a ledger that fits keeps every line", () => {
-  const fitted = fitLedger([section("stats", 3), section("context", 2)], 1080);
-  assert.equal(fitted.hidden, 0);
-  assert.equal(fitted.height, 2 * LEDGER.pad + LEDGER.title + 2 * LEDGER.head + 5 * LEDGER.line);
-});
+/** What the game draws at 1920 × 1080, from crates/testdata/recorded/geometry.md. */
+const MINIMAP = { left: 1642, top: 802, right: 1920, bottom: 1080 };
+const ALLIES = { left: 4, top: 165, right: 66, bottom: 505 };
+const SHOP = { left: 495, top: 168, right: 1287, bottom: 696 };
+const ARENA_CLOCK = { left: 770, top: 0, right: 1148, bottom: 100 };
+const ARENA_TEAMS = { left: 1670, top: 187, right: 1920, bottom: 850 };
+const row = (lefts: number[], width: number, top: number, bottom: number): DesignRect[] =>
+  lefts.map((left) => ({ left, top, right: left + width, bottom }));
+const THREE = row([429, 798, 1167], 324, 192, 723);
+const FOUR = row([246, 615, 984, 1353], 324, 192, 723);
+const ARENA = row([445, 800, 1154], 320, 180, 708);
 
-test("a short stage drops the context first and counts the more-lines row", () => {
-  const full = 2 * LEDGER.pad + LEDGER.title + 2 * LEDGER.head + 3 * LEDGER.line;
-  // One line over: dropping one adds the "+1 more lines" row, so a second must go.
-  const fitted = fitLedger([section("stats", 1), section("context", 2)], full - 1 + 2 * LEDGER.margin);
-  assert.equal(fitted.hidden, 2);
-  assert.deepEqual(
-    fitted.sections.map((s) => s.lines.length),
-    [1, 0],
-  );
-  assert.ok(fitted.height <= full - 1);
-});
-
-test("a stage shorter than the ledger hides every line but never goes negative", () => {
-  const fitted = fitLedger([section("stats", 4)], 10);
-  assert.equal(fitted.hidden, 4);
-  assert.equal(fitted.sections[0]?.lines.length, 0);
-});
-
-test("the Build bar stays on stage, even on a stage shorter than the panel", () => {
-  assert.deepEqual(clampBar({ x: -50, y: 9999 }, 1080), { x: 0, y: 1080 - 411 });
-  assert.deepEqual(clampBar({ x: 5000, y: -3 }, 0), { x: 1920 - 342, y: 24 });
-  // Three builds and the split boots footer are taller than the room kept.
-  assert.deepEqual(clampBar({ x: 72, y: 669 }, 1080, 520), { x: 72, y: 1080 - 520 });
-  assert.deepEqual(clampBar({ x: 72, y: 669 }, 1080, 200), { x: 72, y: 669 }, "a short panel keeps the room");
-});
-
-test("the ledger goes left of a panel at the right edge and stays inside a short stage", () => {
-  const panel = { left: 1578, top: 300, right: 1920, bottom: 711 };
-  const piece = { left: 1600, top: 500, right: 1640, bottom: 540 };
-  const at = placeLedger(panel, piece, 500, { width: 1920, height: 100 });
-  assert.deepEqual(at, { x: 1578 - 12 - 400, y: 0 });
-  assert.deepEqual(placeLedger({ ...panel, left: 72, right: 414 }, piece, 100, { width: 1920, height: 1080 }), {
-    x: 426,
-    y: 480,
-  });
-});
-
-test("the default panel clears the HUD", () => {
-  // crates/testdata/recorded/geometry.md, in 640×360 reference pixels: ×3 is the 1920 stage.
-  const hud: [string, number, number, number, number][] = [
-    ["Mayhem ally portraits", 0, 54, 22, 167],
-    ["Mayhem open shop", 165, 56, 429, 232],
-    ["Mayhem lower central HUD", 184, 295, 405, 360],
-    ["Mayhem minimap", 546, 264, 640, 360],
-  ];
-  // The bar sits above its anchor.
-  const panel = {
-    left: DEFAULT_BAR.x,
-    top: DEFAULT_BAR.y - BAR_HEIGHT,
-    right: DEFAULT_BAR.x + PANEL_WIDTH,
-    bottom: DEFAULT_BAR.y + PANEL_ROOM,
+test("the stage is the one the core places the cards on", () => {
+  const size = (width: number, height: number) => {
+    const { width: w, height: h } = stageOf(width, height);
+    return [Math.round(w), Math.round(h)];
   };
-  for (const [name, left, top, right, bottom] of hud) {
-    const apart =
-      panel.right <= left * 3 || right * 3 <= panel.left || panel.bottom <= top * 3 || bottom * 3 <= panel.top;
-    assert.ok(apart, name);
+  // The same windows as a_client_of_any_shape_gets_a_stage_of_at_least_1920_by_1080 in Rust.
+  assert.deepEqual(size(2560, 1440), [1920, 1080]);
+  assert.deepEqual(size(3440, 1440), [2580, 1080]);
+  assert.deepEqual(size(1024, 768), [1920, 1440]);
+  assert.deepEqual(stageOf(0, 0), { width: 1920, height: 1080, scale: 1 }, "a window that is not laid out yet");
+});
+
+test("the strip and the panel it opens into keep clear of the game's own screen", () => {
+  const strip = rect(stripAt(DEFAULT_BAR, 72, FULL_HD), PANEL_WIDTH, 72);
+  const panel = rect(panelAt(DEFAULT_BAR, 700, FULL_HD), PANEL_WIDTH, 700);
+  assert.deepEqual([strip.top, panel.top], [306, 64]);
+  for (const own of [strip, panel]) {
+    for (const game of [ALLIES, SHOP]) assert.ok(apart(own, game), JSON.stringify([own, game]));
   }
 });
 
-test("a saved bar clears the left focus panel and the game cards during an offer", () => {
-  const cards = [{ left: 429, right: 753, top: 192, bottom: 723 }];
-  const saved = { x: 560, y: 306 };
-  const at = besideOffer(saved, cards, true);
-  assert.ok(at.x + PANEL_WIDTH < cards[0]!.left && at.y < cards[0]!.top);
-  assert.deepEqual(besideOffer(saved, [], true), saved);
+test("a panel that would run off the stage moves up, and one taller than it keeps its tab", () => {
+  assert.equal(panelAt({ x: 72, y: 900 }, 800, FULL_HD).y, 1080 - 800 - 12);
+  assert.equal(panelAt({ x: 72, y: 900 }, 4000, FULL_HD).y, 12);
+  assert.deepEqual(stripAt({ x: 5000, y: 5000 }, 72, FULL_HD), { x: 1920 - PANEL_WIDTH, y: 1080 - 72 - 12 });
+  assert.deepEqual(stripAt({ x: -40, y: -40 }, 72, FULL_HD), { x: 0, y: 12 });
+  assert.ok(panelRoom(FULL_HD) < 1080);
+});
+
+test("a panel dropped somewhere closes into the strip it will open from again", () => {
+  const dropped = { x: 600, y: 200 };
+  assert.deepEqual(panelAt(barUnder(dropped), 500, FULL_HD), dropped);
+});
+
+test("the reasons stand beside the shop, clear of the map, the teams and the panel", () => {
+  const panel = panelAt(DEFAULT_BAR, 700, FULL_HD);
+  for (const [mode, games] of [["aram_mayhem", [MINIMAP, SHOP]], ["arena", [ARENA_CLOCK, ARENA_TEAMS, SHOP]]] as const) {
+    const column = besideShop(panel, FULL_HD, mode);
+    const own = rect(column, column.width, column.room);
+    for (const game of games) assert.ok(apart(own, game), `${mode} ${JSON.stringify([own, game])}`);
+  }
+  const wide = stageOf(3440, 1440);
+  const column = besideShop(panel, wide, "aram_mayhem");
+  assert.equal(Math.round(column.x + column.width), Math.round(wide.width) - 16);
+  assert.ok(column.x > shopArea(wide).right, "the shop stays in the middle of a wider screen");
+});
+
+test("a panel dragged to the right leaves its place to the reasons", () => {
+  const column = besideShop({ x: 1500, y: 64 }, FULL_HD, "aram_mayhem");
+  assert.ok(column.x + column.width < 1500);
+});
+
+test("the columns beside the cards touch neither the cards nor what the game has around them", () => {
+  const cases: [Stage, DesignRect[], "aram_mayhem" | "arena", DesignRect[]][] = [
+    [FULL_HD, THREE, "aram_mayhem", [ALLIES, MINIMAP]],
+    [FULL_HD, ARENA, "arena", [ARENA_CLOCK, ARENA_TEAMS]],
+  ];
+  for (const [stage, cards, mode, games] of cases) {
+    const { left, right } = besideCards(cards, stage, mode);
+    assert.ok(left, mode);
+    for (const column of [left, right]) {
+      if (column === null) continue;
+      const own = rect(column, column.width, column.room);
+      assert.ok(own.left >= 0 && own.right <= stage.width && own.bottom <= stage.height, JSON.stringify(own));
+      for (const other of [...cards, ...games]) assert.ok(apart(own, other), `${mode} ${JSON.stringify([own, other])}`);
+    }
+  }
+  assert.deepEqual(besideCards(FOUR, FULL_HD, "aram_mayhem"), { left: null, right: null }, "four cards leave no room");
+  assert.deepEqual(besideCards([], FULL_HD, null), { left: null, right: null });
+});
+
+test("the badges of a row are level at the top and leave the Arena's countdown in sight", () => {
+  for (const [cards, height] of [[THREE, BADGE.plain], [FOUR, BADGE.detailed], [ARENA, BADGE.arena]] as const) {
+    const tops = cards.map((card, index) => badgeOver(card, index === 1, height).top);
+    assert.equal(new Set(tops).size, 1, JSON.stringify(tops));
+  }
+  for (const card of ARENA) assert.ok(apart(badgeOver(card, true, BADGE.arena), ARENA_CLOCK));
+});
+
+test("a column gives up no more than it must, and all it can when nothing is enough", () => {
+  const heights = [900, 800, 700, 500];
+  const at = (room: number) => leastFit(3, (level) => heights[level] ?? 0, room);
+  assert.deepEqual([at(1000), at(800), at(750), at(100)], [0, 1, 2, 3]);
 });

@@ -1,69 +1,118 @@
-// The overlay's geometry, in design px (the stage is 1920 wide, scaled to the game's client).
+// The overlay's geometry, in design px. What the game itself draws where is measured in
+// crates/testdata/recorded/geometry.md.
 
-import type { DesignPoint, DesignRect, WhySection } from "../lib/types";
-
-export const DESIGN_WIDTH = 1920;
-export const PANEL_WIDTH = 342;
-/** Room kept under the bar so a tall panel stays on screen; a taller one keeps its own height. */
-export const PANEL_ROOM = 411;
-export const BAR_HEIGHT = 24;
-export const DEFAULT_BAR: DesignPoint = { x: 72, y: 306 };
+import type { DesignPoint, DesignRect, GameMode } from "../lib/types";
 
 export interface Stage {
   width: number;
   height: number;
+  /** Window px in a design px. */
+  scale: number;
 }
 
-/** The Build bar's spot, kept on a stage of `height` with the panel's `body` (its rendered
- *  height under the bar) inside; a stage shorter than the panel pins it to the top. */
-export function clampBar(at: DesignPoint, height: number, body = 0): DesignPoint {
-  const room = Math.max(PANEL_ROOM, body);
+/** The window scaled to hold 1920×1080, whatever its shape: `design_scale` in
+ *  crates/core/src/view/mod.rs, which places the cards, is the same rule. */
+export function stageOf(width: number, height: number): Stage {
+  const scale = Math.min(width / 1920, height / 1080);
+  return scale > 0 ? { width: width / scale, height: height / scale, scale } : { width: 1920, height: 1080, scale: 1 };
+}
+
+export const PANEL_WIDTH = 372;
+/** The top left corner of the strip of the fight, which is what the player drags and Rust saves. */
+export const DEFAULT_BAR: DesignPoint = { x: 72, y: 306 };
+/** How far above the strip the panel it opens into starts: there is more of it to show. */
+const RISE = 242;
+/** Kept free at the edges of the stage. */
+const MARGIN = 12;
+/** The side of the game's minimap, in the bottom right corner. The Arena has none. */
+const MINIMAP = 278;
+/** The Arena's list of teams, at the right edge. */
+const TEAMS = 250;
+/** Between the overlay and what it stands beside. */
+const GAP = 20;
+
+/** Where a box of `height` wanted `at` a point goes to stay on the stage; one taller than the
+ *  stage keeps its top. */
+function inside(at: DesignPoint, height: number, stage: Stage): DesignPoint {
   return {
-    x: Math.min(Math.max(at.x, 0), DESIGN_WIDTH - PANEL_WIDTH),
-    y: Math.min(Math.max(at.y, BAR_HEIGHT), Math.max(BAR_HEIGHT, height - room)),
+    x: Math.max(0, Math.min(at.x, stage.width - PANEL_WIDTH)),
+    y: Math.max(MARGIN, Math.min(at.y, stage.height - height - MARGIN)),
   };
 }
 
-/** Keep the build controls outside the offer, without overwriting the saved position. */
-export function besideOffer(at: DesignPoint, cards: readonly DesignRect[], minimized: boolean): DesignPoint {
-  if (!cards.length) return at;
-  const left = Math.min(...cards.map(c => c.left));
-  const right = Math.max(...cards.map(c => c.right));
-  const top = Math.min(...cards.map(c => c.top));
-  const x = at.x >= right ? at.x : Math.min(at.x, Math.max(0, left - PANEL_WIDTH - 10));
-  return { x, y: minimized ? Math.max(34, top - 16) : at.y };
+export const stripAt = (bar: DesignPoint, height: number, stage: Stage) => inside(bar, height, stage);
+export const panelAt = (bar: DesignPoint, height: number, stage: Stage) =>
+  inside({ x: bar.x, y: bar.y - RISE }, height, stage);
+/** The strip's place for a panel dragged `to` a point. */
+export const barUnder = (to: DesignPoint): DesignPoint => ({ x: to.x, y: to.y + RISE });
+/** The most a panel can take of the stage. */
+export const panelRoom = (stage: Stage) => stage.height - 2 * MARGIN;
+
+/** A column of cards, and the height it can take. */
+export interface Column {
+  x: number;
+  y: number;
+  width: number;
+  room: number;
 }
 
-export const LEDGER = { width: 400, pad: 14, title: 34, head: 24, line: 20, margin: 8 } as const;
+/** From `y` down to what the game has at the right. */
+const roomRight = (y: number, stage: Stage, arena: boolean) => stage.height - (arena ? 0 : MINIMAP) - MARGIN - y;
 
-export interface FittedLedger {
-  sections: WhySection[];
-  hidden: number;
-  height: number;
+/** Beside the shop; at the left when the panel was dragged over there. */
+export function besideShop(panel: DesignPoint, stage: Stage, mode: GameMode | null): Column {
+  const arena = mode === "arena";
+  const width = arena ? 360 : 420;
+  const y = 72;
+  const x = stage.width - width - (arena ? TEAMS + 16 : 16);
+  const taken = panel.x + PANEL_WIDTH + MARGIN > x;
+  return { x: taken ? DEFAULT_BAR.x : x, y, width, room: roomRight(y, stage, arena) };
 }
 
-/** The ledger's lines that fit the stage: the last sections (context, then confidence) give way
- *  first, and the "+N more lines" row they leave takes a line's room too. */
-export function fitLedger(all: readonly WhySection[], stageHeight: number): FittedLedger {
-  const sections = all.map((section) => ({ ...section, lines: [...section.lines] }));
-  const room = stageHeight - 2 * LEDGER.margin;
-  let height =
-    2 * LEDGER.pad + LEDGER.title + sections.reduce((sum, s) => sum + LEDGER.head + LEDGER.line * s.lines.length, 0);
-  let hidden = 0;
-  for (const section of [...sections].reverse()) {
-    while (section.lines.length > 0 && height + (hidden > 0 ? LEDGER.line : 0) > room) {
-      section.lines.pop();
-      height -= LEDGER.line;
-      hidden += 1;
-    }
-  }
-  return { sections, hidden, height: height + (hidden > 0 ? LEDGER.line : 0) };
+/** Narrower than this a side of the cards has no room for anything. */
+const LEAST = 300;
+
+/** The columns at the two sides of the cards on offer; `null` where there is no room. */
+export function besideCards(
+  cards: readonly DesignRect[],
+  stage: Stage,
+  mode: GameMode | null,
+): { left: Column | null; right: Column | null } {
+  if (cards.length === 0) return { left: null, right: null };
+  const left = Math.min(...cards.map((card) => card.left)) - GAP;
+  const right = Math.max(...cards.map((card) => card.right)) + GAP;
+  const y = Math.min(...cards.map((card) => card.top));
+  const arena = mode === "arena";
+  const leftWidth = Math.min(arena ? 372 : 340, left - 52);
+  const rightWidth = Math.min(392, stage.width - (arena ? TEAMS : 0) - 16 - right);
+  return {
+    left: leftWidth < LEAST ? null : { x: left - leftWidth, y, width: leftWidth, room: stage.height - y - MARGIN },
+    right: rightWidth < LEAST ? null : { x: right, y, width: rightWidth, room: roomRight(y, stage, arena) },
+  };
 }
 
-/** Beside the panel (right, else left), level with the hovered piece, inside the stage. */
-export function placeLedger(panel: DesignRect, piece: DesignRect, height: number, stage: Stage): DesignPoint {
-  const beside = panel.right + 12;
-  const x = beside + LEDGER.width > stage.width - LEDGER.margin ? panel.left - 12 - LEDGER.width : beside;
-  const top = Math.min(Math.max(LEDGER.margin, piece.top - 20), stage.height - height - LEDGER.margin);
-  return { x: Math.max(LEDGER.margin, x), y: Math.max(0, top) };
+/** How high the badges of an offer are. The Arena's countdown ends 80 px above its cards. */
+export const BADGE = { plain: 76, detailed: 82, arena: 62 };
+
+/** The badge over a card. The best one is wider, its white frame going on around the card. */
+export function badgeOver(card: DesignRect, best: boolean, height: number): DesignRect {
+  const [side, gap, extra] = best ? [5, 4, 8] : [0, 12, 0];
+  const bottom = card.top - gap;
+  return { left: card.left - side, right: card.right + side, top: bottom - height - extra, bottom };
+}
+
+/** Where the game's shop opens: while the mouse is there its descriptions need the room. */
+export function shopArea(stage: Stage): DesignRect {
+  const shift = (stage.width - 1920) / 2;
+  return { left: 490 + shift, top: 165, right: 1290 + shift, bottom: 700 };
+}
+
+export const contains = (rect: DesignRect, at: DesignPoint) =>
+  at.x >= rect.left && at.x <= rect.right && at.y >= rect.top && at.y <= rect.bottom;
+
+/** The first of `levels` that fits, each hiding more than the one before; the last when none does. */
+export function leastFit(levels: number, height: (level: number) => number, room: number): number {
+  let level = 0;
+  while (level < levels && height(level) > room) level += 1;
+  return level;
 }
