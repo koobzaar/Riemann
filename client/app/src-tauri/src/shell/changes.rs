@@ -1,15 +1,14 @@
 //! Settings changes, applied one at a time on their own thread: each is saved, then reaches the
-//! engine, the backend and the pages, in the order the player made them, and no page waits on
+//! engine, the windows and the tray, in the order the player made them, and no page waits on
 //! the disk.
 
 use std::sync::mpsc::Receiver;
 
 use riemann_core::{engine::Command, view::DesignPoint};
-use riemann_sources::registry;
 use tauri::{AppHandle, Manager};
 
-use super::{App, locale_of};
-use crate::settings::Saver;
+use super::{App, controls, locale_of};
+use crate::settings::{Saver, Theme};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
@@ -17,29 +16,24 @@ pub enum Change {
     ToggleOverlay,
     /// A known locale code, or empty to follow Windows.
     Locale(String),
-    /// A checked base address.
-    /// The address and the access key.
-    Backend(String, String),
+    Theme(Theme),
     Bar(DesignPoint),
 }
 
 /// Runs for the life of the app.
 pub fn apply_all(app: &AppHandle, mut saver: Saver, changes: &Receiver<Change>) {
     for change in changes {
-        app.state::<App>().commit(change, &mut saver);
+        app.state::<App>().commit(app, change, &mut saver);
     }
 }
 
 impl App {
-    fn commit(&self, change: Change, saver: &mut Saver) {
+    fn commit(&self, app: &AppHandle, change: Change, saver: &mut Saver) {
         let changed = self.store.change(|settings| match &change {
             Change::Overlay(on) => settings.overlay = *on,
             Change::ToggleOverlay => settings.overlay = !settings.overlay,
             Change::Locale(code) => settings.locale.clone_from(code),
-            Change::Backend(url, key) => {
-                settings.backend.clone_from(url);
-                settings.backend_key.clone_from(key);
-            }
+            Change::Theme(theme) => settings.theme = *theme,
             Change::Bar(at) => settings.bar = Some(*at),
         });
         let Some(settings) = changed else { return };
@@ -54,10 +48,7 @@ impl App {
                 self.tell(Command::Locale(locale));
                 self.tray.relabel(locale);
             }
-            Change::Backend(..) => {
-                self.backend.set(registry::backend(&settings.backend, &settings.backend_key));
-                self.tell(Command::BackendChanged);
-            }
+            Change::Theme(theme) => controls::wear(app, theme),
             Change::Bar(_) => {}
         }
         self.publish();

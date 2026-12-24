@@ -75,6 +75,15 @@ pub enum OfferStatus {
     CheckTitles,
 }
 
+/// Why a title that was read cannot be right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doubt {
+    /// Another card reads the same.
+    Twice,
+    /// The player already holds that augment.
+    Held,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Offered {
     pub titles: Vec<CardTitle>,
@@ -82,6 +91,8 @@ pub struct Offered {
     /// A card is unreadable, and it could be the best.
     pub partial: bool,
     pub status: OfferStatus,
+    /// Cards with a title that cannot be right, by index: the offer has no ranking.
+    pub doubts: Vec<(usize, Doubt)>,
     /// The backend failed: the cards stand without a ranking.
     pub backend: Option<BackendFailure>,
     /// Cards whose title the backend failed to resolve, and how: read, so not read again.
@@ -133,10 +144,32 @@ impl Settled {
         self.cards.iter().filter_map(|(_, title)| title.as_ref()).map(|(id, _)| id.clone()).collect()
     }
 
-    fn offered(self, partial: bool, status: OfferStatus) -> Offered {
+    /// No offer has an augment twice, nor one the player holds.
+    fn doubts(&self, chosen: &[String]) -> Vec<(usize, Doubt)> {
+        let ids = self.ids();
+        let doubt = |id: &String| {
+            if chosen.contains(id) {
+                return Some(Doubt::Held);
+            }
+            (ids.iter().filter(|other| *other == id).count() > 1).then_some(Doubt::Twice)
+        };
+        let titles = self.cards.iter().map(|(_, title)| title.as_ref()).enumerate();
+        titles.filter_map(|(index, title)| Some((index, doubt(&title?.0)?))).collect()
+    }
+
+    fn offered(self, partial: bool, status: OfferStatus, doubts: Vec<(usize, Doubt)>) -> Offered {
         let read = self.cards.iter().map(|(text, title)| text.clone().filter(|_| title.is_none())).collect();
         let titles = self.cards.into_iter().map(|(_, title)| title).collect();
-        Offered { titles, badges: Vec::new(), partial, status, backend: self.failure, failed: self.failed, read }
+        Offered {
+            titles,
+            badges: Vec::new(),
+            partial,
+            status,
+            doubts,
+            backend: self.failure,
+            failed: self.failed,
+            read,
+        }
     }
 }
 
@@ -247,6 +280,11 @@ impl Resolver<'_> {
         // The screen shows the game's language; the player may type in their own.
         let reading = self.work.reading.backend();
         let player = self.work.locale.backend();
+        // Picked from the list of all of them.
+        if typed && self.mapping.augment_names.contains_key(&text) {
+            let name = self.mapping.augment_name(&text, player);
+            return Ok(Some((text, name)));
+        }
         let languages: &[&str] = if typed && player != reading { &[reading, player] } else { &[reading] };
         if let Some(exact) = languages.iter().find_map(|locale| self.mapping.augment_titled(locale, &text)) {
             return Ok(Some(exact));
@@ -284,15 +322,15 @@ pub(super) fn augments(
     let settled = Settled::of(resolver.each(&offer.cards))?;
     current.check()?;
     let ids = settled.ids();
-    let distinct: HashSet<&String> = ids.iter().collect();
-    let valid = ids.len() >= 2 && distinct.len() == ids.len() && !work.chosen.iter().any(|c| distinct.contains(c));
+    let doubts = settled.doubts(&work.chosen);
+    let valid = ids.len() >= 2 && doubts.is_empty();
     let partial = ids.len() < settled.cards.len();
     let status = match (valid, partial) {
         (false, _) => OfferStatus::CheckTitles,
         (true, false) => OfferStatus::Ready,
         (true, true) => OfferStatus::SomeUnreadable,
     };
-    let mut offered = settled.offered(partial, status);
+    let mut offered = settled.offered(partial, status, doubts);
     if !valid || work.chosen.len() >= MAX_AUGMENTS {
         return Ok(offered);
     }
@@ -302,7 +340,8 @@ pub(super) fn augments(
     current.check()?;
     same_snapshot(snapshot, &ranked.snapshot_id)?;
     let returned: HashSet<&String> = ranked.recommendations.iter().map(|r| &r.canonical_id).collect();
-    if !ranked.unresolved_inputs.is_empty() || ranked.recommendations.len() != ids.len() || returned != distinct {
+    let asked: HashSet<&String> = ids.iter().collect();
+    if !ranked.unresolved_inputs.is_empty() || ranked.recommendations.len() != ids.len() || returned != asked {
         return Err(contract("the augment ranking does not cover the offered cards"));
     }
     let positions = positions(&offered.titles);

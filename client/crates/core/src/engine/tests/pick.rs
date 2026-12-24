@@ -23,7 +23,7 @@ fn the_card_pressed_as_the_panel_closes_joins_the_picks() {
     press(&mut h, 1);
     assert!(chosen(&h).is_empty(), "the panel is still up");
     let effects = closes(&mut h);
-    assert_eq!(controls(&effects).expect("updated").chosen, [TITLES[1]]);
+    assert_eq!(controls(&effects).expect("updated").chosen[0].piece.name, TITLES[1]);
     assert_eq!(work(&effects).expect("ranked with it").chosen, ["apex_inventor"]);
 }
 
@@ -93,7 +93,7 @@ fn picks_the_player_typed_stand() {
     press(&mut h, 1);
     let effects = closes(&mut h);
     h.settle(effects);
-    let typed = h.send(Event::Command(Command::Chosen(vec![TITLES[1].into()])));
+    let typed = h.send(add(TITLES[1]));
     h.settle(typed);
     h.grab(seen("05-29"));
     assert_eq!(chosen(&h), ["apex_inventor"]);
@@ -107,8 +107,10 @@ fn a_match_takes_four_picks_and_none_twice() {
         (vec!["Goliath", "Dual Wield", "Donation", "Firefox"], &["goliath", "dual_wield", "donation", "firefox"]),
     ] {
         let mut h = ranked();
-        let effects = h.send(Event::Command(Command::Chosen(typed.into_iter().map(str::to_owned).collect())));
-        h.settle(effects);
+        for text in typed {
+            let effects = h.send(add(text));
+            h.settle(effects);
+        }
         press(&mut h, 1);
         closes(&mut h);
         assert_eq!(chosen(&h), held);

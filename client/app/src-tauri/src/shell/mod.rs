@@ -4,7 +4,9 @@
 mod bridge;
 mod changes;
 mod commands;
+mod controls;
 mod info;
+mod launch;
 mod overlay;
 mod pulse;
 mod tray;
@@ -21,10 +23,10 @@ use std::{
 use riemann_core::{
     engine::{Command, Engine, Event},
     i18n::Locale,
-    source::{Backend, TitleReader},
+    source::TitleReader,
 };
 use riemann_sources::registry;
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{Manager, Url, WebviewUrl, WindowEvent};
 
 pub use self::changes::Change;
 use self::{bridge::Bridge, info::Info, overlay::OverlayWindow};
@@ -32,10 +34,16 @@ use crate::{
     files,
     runtime::{self, Inputs, NoReader, Runtime, Swap},
     settings::{self, Saver, Settings, SettingsError, Store},
+    win,
 };
 
 const OVERLAY: &str = "overlay";
 const CONTROLS: &str = "controls";
+/// A build for players of a hosted backend sets `RIEMANN_DEFAULT_BACKEND` to its address.
+const BACKEND: &str = match option_env!("RIEMANN_DEFAULT_BACKEND") {
+    Some(url) => url,
+    None => "http://127.0.0.1:8000",
+};
 /// Changes the player makes faster than a settings file is written wait here.
 const CHANGE_CAPACITY: usize = 16;
 
@@ -54,7 +62,6 @@ pub struct App {
     system: Locale,
     runtime: Runtime,
     bridge: Arc<Bridge>,
-    backend: Arc<Swap<dyn Backend>>,
     problems: Mutex<Problems>,
     tray: tray::Tray,
     changes: SyncSender<Change>,
@@ -111,16 +118,6 @@ fn locale_of(settings: &Settings, system: Locale) -> Locale {
     if settings.locale.is_empty() { system } else { Locale::get(&settings.locale) }
 }
 
-pub fn show_controls(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(CONTROLS) else { return };
-    for (what, result) in [("show", window.show()), ("unminimize", window.unminimize()), ("focus", window.set_focus())]
-    {
-        if let Err(error) = result {
-            log::warn!("controls {what}: {error}");
-        }
-    }
-}
-
 /// What `settings::open` found, handed to the setup.
 type Opened = (Store, Saver, Option<SettingsError>);
 
@@ -141,28 +138,18 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
     let match_file = files::folder().map(|folder| folder.join("match.json"));
     let engine = Engine::new(locale, game.crit_unit(), settings.overlay)
         .resuming(match_file.as_deref().and_then(runtime::load_match));
-    let backend: Arc<Swap<dyn Backend>> =
-        Arc::new(Swap::new(registry::backend(&settings.backend, &settings.backend_key)));
     let reader: Arc<Swap<dyn TitleReader>> = Arc::new(Swap::new(Arc::new(NoReader("loading".into()))));
     // Embedded pages can invoke a command while WebView2 creates the next window.
     // Start both on a blank page and navigate once every command can see App.
     let blank = WebviewUrl::External(Url::parse("about:blank")?);
     let overlay = Arc::new(OverlayWindow::build(&handle, blank.clone())?);
-    let controls = WebviewWindowBuilder::new(&handle, CONTROLS, blank)
-        .title("Riemann")
-        .inner_size(440.0, 700.0)
-        .min_inner_size(380.0, 480.0)
-        .visible(false)
-        // Hidden, its page would still ask for the focus: a start in the middle of a match took
-        // the player out of the game.
-        .focused(false)
-        .build()?;
+    let controls = controls::build(&handle, blank, settings.theme, launch::opening(win::in_game()))?;
     let bridge = Arc::new(Bridge::new(handle.clone()));
     // The engine names the titles' language on its first step; the reader loads then.
     let inputs = Inputs {
         game,
         frames: registry::frames(),
-        backend: Arc::clone(&backend),
+        backend: registry::backend(BACKEND),
         reader,
         build_reader: registry::reader,
         match_file,
@@ -176,7 +163,6 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
         system,
         runtime,
         bridge: Arc::clone(&bridge),
-        backend,
         problems: Mutex::new(problems),
         tray,
         changes,
@@ -202,14 +188,16 @@ fn setup(app: &mut tauri::App, (store, saver, settings_error): Opened) -> Result
 pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if !crate::win::in_game() {
-                show_controls(app);
+            if !win::in_game() {
+                controls::show(app);
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
             commands::strings,
+            commands::augments,
+            commands::fit,
             commands::send,
             commands::regions,
             commands::drag,

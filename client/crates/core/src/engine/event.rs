@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::{CaptureOrder, Controls, Kept};
 use crate::{
     analysis::{Analysis, AnalysisError, Work},
+    api,
     i18n::Locale,
     source::SourceError,
     view::{DesignPoint, View},
@@ -49,19 +50,16 @@ pub enum Capture {
 pub enum Command {
     /// The player's overlay switch (saved in the settings, which own its value).
     Overlay(bool),
-    /// The backend URL changed: its catalog and rankings belong to another server.
-    BackendChanged,
     TogglePanel,
-    ConfirmMayhem(bool),
-    /// The player typed the title of this card (`OfferedCard::card`).
+    /// The player typed the title of this card (`UnreadCard::card`).
     Correct {
         card: u64,
         text: String,
     },
-    /// The augments already picked, by id or name.
-    Chosen(Vec<String>),
-    /// Weapon of Destiny's item, by id or name; empty for the mode's default.
-    Bind(String),
+    /// An augment the player holds: its id or name, with ` +2` after it for its level in Arena.
+    AddAugment(String),
+    /// The id of an augment the player does not hold.
+    RemoveAugment(String),
     SelectBuild(Vec<String>),
     /// Lets go of the build picked, or takes back the one let go last.
     SwitchBuild,
@@ -79,9 +77,8 @@ pub enum Event {
     /// A grab, with the `CaptureOrder::game` it was ordered in.
     Capture(u64, Capture),
     Analyzed(u64, Result<Box<Analysis>, AnalysisError>),
-    /// The answer to `Effect::CheckHealth(asked)`: the backend's catalog snapshot, `None` when
-    /// it did not answer.
-    Health(u64, Option<String>),
+    /// The answer to `Effect::CheckHealth`; `None` when the backend did not answer.
+    Health(Option<api::Health>),
     Command(Command),
     /// The title reader for the language last asked for is loaded.
     ReaderReady,
@@ -94,11 +91,10 @@ pub enum Effect {
     ForgetCatalog,
     /// Every one is answered with `Event::Analyzed`, stale or not: the engine counts them.
     Analyze(Box<Work>),
-    /// Asks the backend for its snapshot; the number comes back with the answer, so one from a
-    /// backend since replaced is not taken for the new one's.
-    CheckHealth(u64),
+    /// Asks the backend for its snapshot.
+    CheckHealth,
     Render(Box<View>),
-    Controls(Controls),
+    Controls(Box<Controls>),
     Capture(CaptureOrder),
     /// The card titles are in this language: read them with its OCR language.
     Reading(Locale),

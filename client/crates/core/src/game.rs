@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::api::{BasicAttackStats, GameMode, LiveMapping, Player, PlayerStats};
+use crate::api::{BasicAttackStats, GameMode, LiveMapping, Player, PlayerStats, readable_id};
 
 /// `RecommendItemsRequest.enemies` / `.allies` / `EnemyPlayer.item_ids` limits.
 pub const MAX_ENEMIES: usize = 5;
@@ -13,8 +13,6 @@ const ALIAS_PREFIX: &str = "game_character_displayname_";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum MatchError {
-    #[error("ARAM needs confirmation as ARAM: Mayhem")]
-    ConfirmMayhem,
     #[error("unsupported mode or map")]
     UnsupportedMode,
     #[error("match ended")]
@@ -23,18 +21,6 @@ pub enum MatchError {
     Invalid,
     #[error("inventory or champion missing from the synced catalog")]
     CatalogMissing,
-}
-
-impl MatchError {
-    pub fn status_key(self) -> &'static str {
-        match self {
-            Self::ConfirmMayhem => "status.confirm_mayhem",
-            Self::UnsupportedMode => "status.unsupported_mode",
-            Self::Ended => "status.match_ended",
-            Self::Invalid => "status.invalid_match",
-            Self::CatalogMissing => "status.catalog_missing",
-        }
-    }
 }
 
 /// How the source reports `critChance`. The live game's unit is unverified, so live
@@ -58,6 +44,8 @@ pub struct Match {
     pub arena: Option<Box<crate::arena::Request>>,
     /// Champion alias, lowercase (`jinx`).
     pub alias: String,
+    /// The champion's name in the game's language.
+    pub champion: String,
     pub items: Vec<u32>,
     pub crit: Option<f64>,
     /// Game clock in seconds.
@@ -142,9 +130,8 @@ impl Match {
     }
 }
 
-/// Parses one `allgamedata` reading. `confirm_mayhem` turns a plain ARAM into Mayhem (the
-/// API reports some Mayhem queues as `ARAM`).
-pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUnit>) -> Result<Match, MatchError> {
+/// Parses one `allgamedata` reading.
+pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, MatchError> {
     let game = data.get("gameData").ok_or(MatchError::Invalid)?;
     let mode_name = game.get("gameMode").and_then(Value::as_str).ok_or(MatchError::Invalid)?.to_uppercase();
     let map = game.get("mapNumber").and_then(Value::as_f64);
@@ -152,8 +139,6 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
         ("CHERRY", _) => GameMode::Arena,
         (_, None) => return Err(MatchError::Invalid),
         ("KIWI" | "ARAM_MAYHEM", Some(12.0)) => GameMode::AramMayhem,
-        ("ARAM", Some(12.0)) if confirm_mayhem => GameMode::AramMayhem,
-        ("ARAM", Some(12.0)) => return Err(MatchError::ConfirmMayhem),
         _ => return Err(MatchError::UnsupportedMode),
     };
 
@@ -180,6 +165,11 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
     let mut mine = all.iter().enumerate().filter(|(_, p)| identifies(p));
     let (Some((active_index, player)), None) = (mine.next(), mine.next()) else {
         return Err(MatchError::Invalid);
+    };
+
+    let called = |alias: &str| {
+        let name = player.get("championName").and_then(Value::as_str).filter(|name| !name.is_empty());
+        name.map_or_else(|| readable_id(alias), str::to_owned)
     };
 
     let stats = active.get("championStats");
@@ -234,6 +224,7 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
         return Ok(Match {
             mode,
             alias: me.champion.clone(),
+            champion: called(&me.champion),
             items: me.items.clone(),
             crit: Some(arena.stats.crit_chance),
             arena: Some(Box::new(arena)),
@@ -251,6 +242,7 @@ pub fn parse_match(data: &Value, confirm_mayhem: bool, crit_unit: Option<CritUni
     Ok(Match {
         mode,
         arena: None,
+        champion: called(&alias),
         alias,
         items,
         crit,
@@ -331,7 +323,7 @@ mod tests {
 
     #[test]
     fn recorded_mayhem_reading() {
-        let m = parse_match(&kiwi(), false, None).expect("a valid reading");
+        let m = parse_match(&kiwi(), None).expect("a valid reading");
         assert_eq!(m.mode, GameMode::AramMayhem);
         assert_eq!(m.alias, "leesin");
         assert_eq!(m.items, [3177, 1001, 6692, 6610, 3156, 220013]);
@@ -359,11 +351,11 @@ mod tests {
             json!({}),
         ] {
             data["activePlayer"]["championStats"] = stats.clone();
-            assert_eq!(parse_match(&data, false, None).expect("the match is fine").stats, None, "{stats}");
+            assert_eq!(parse_match(&data, None).expect("the match is fine").stats, None, "{stats}");
         }
         // Armor shredded to 0 is a real reading.
         data["activePlayer"]["championStats"] = json!({"armor": 0.0, "magicResist": 30.0, "maxHealth": 2000.0});
-        let stats = parse_match(&data, false, None).expect("valid").stats.expect("a verdict");
+        let stats = parse_match(&data, None).expect("valid").stats.expect("a verdict");
         assert_eq!((stats.armor, stats.magic_resist), (0.0, 30.0));
     }
 
@@ -371,7 +363,7 @@ mod tests {
     fn the_other_team_is_the_enemy_on_either_side() {
         let mut data = kiwi();
         data["activePlayer"]["riotId"] = json!("Player 6#TEST");
-        let m = parse_match(&data, false, None).expect("valid");
+        let m = parse_match(&data, None).expect("valid");
         assert_eq!(m.alias, "caitlyn");
         let enemies = m.enemies.expect("both teams readable");
         assert_eq!(
@@ -384,13 +376,11 @@ mod tests {
     #[test]
     fn mode_gates() {
         let mut data = kiwi();
+        assert_eq!(parse_match(&data, None).map(|m| m.mode), Ok(GameMode::AramMayhem));
         data["gameData"]["gameMode"] = json!("ARAM");
-        assert_eq!(parse_match(&data, false, None), Err(MatchError::ConfirmMayhem));
-        assert_eq!(parse_match(&data, true, None).map(|m| m.mode), Ok(GameMode::AramMayhem));
-        data["gameData"]["mapNumber"] = json!(11);
-        assert_eq!(parse_match(&data, true, None), Err(MatchError::UnsupportedMode));
+        assert_eq!(parse_match(&data, None), Err(MatchError::UnsupportedMode));
         data["gameData"] = json!({"gameMode": "cherry", "mapNumber": 30, "gameTime": 3});
-        assert_eq!(parse_match(&data, false, None).map(|m| m.mode), Ok(GameMode::Arena));
+        assert_eq!(parse_match(&data, None).map(|m| m.mode), Ok(GameMode::Arena));
     }
 
     #[test]
@@ -400,23 +390,23 @@ mod tests {
             d["events"] = json!({"Events": [{"EventName": "GameStart"}, {"EventName": "GameEnd"}]});
             d
         };
-        assert_eq!(parse_match(&ended, false, None), Err(MatchError::Ended));
+        assert_eq!(parse_match(&ended, None), Err(MatchError::Ended));
 
         let mut zero_item = kiwi();
         zero_item["allPlayers"][4]["items"][0]["itemID"] = json!(0);
-        assert_eq!(parse_match(&zero_item, false, None), Err(MatchError::Invalid));
+        assert_eq!(parse_match(&zero_item, None), Err(MatchError::Invalid));
 
         let mut twin = kiwi();
         twin["allPlayers"][0]["riotId"] = json!("Fixture player#TEST");
-        assert_eq!(parse_match(&twin, false, None), Err(MatchError::Invalid), "two players match the identity");
+        assert_eq!(parse_match(&twin, None), Err(MatchError::Invalid), "two players match the identity");
 
         let mut gold = kiwi();
         gold["activePlayer"]["currentGold"] = json!(true);
-        assert_eq!(parse_match(&gold, false, None), Err(MatchError::Invalid));
+        assert_eq!(parse_match(&gold, None), Err(MatchError::Invalid));
 
         let mut clock = kiwi();
         clock["gameData"]["gameTime"] = json!(-1.0);
-        assert_eq!(parse_match(&clock, false, None), Err(MatchError::Invalid));
+        assert_eq!(parse_match(&clock, None), Err(MatchError::Invalid));
     }
 
     #[test]
@@ -433,7 +423,7 @@ mod tests {
         ]);
         data["allPlayers"][8]["rawChampionName"] = json!(null);
         data["allPlayers"][9]["rawChampionName"] = json!("TargetDummy");
-        let m = parse_match(&data, false, None).expect("valid");
+        let m = parse_match(&data, None).expect("valid");
         assert_eq!(m.alias, "leesin");
         let enemies = m.enemies.expect("teams");
         assert_eq!(enemies[0].items, [3008, 2031, 6699, 3031, 2020, 220013]);
@@ -443,7 +433,7 @@ mod tests {
 
         let mut unknown_team = kiwi();
         unknown_team["allPlayers"][7]["team"] = json!("NEUTRAL");
-        let m = parse_match(&unknown_team, false, None).expect("the match itself is fine");
+        let m = parse_match(&unknown_team, None).expect("the match itself is fine");
         assert_eq!((m.enemies, m.allies), (None, None));
     }
 
@@ -451,8 +441,8 @@ mod tests {
     fn crit_units() {
         let mut data = kiwi();
         data["activePlayer"]["championStats"]["critChance"] = json!(25.0);
-        assert_eq!(parse_match(&data, false, Some(CritUnit::Percent)).expect("valid").crit, Some(0.25));
-        assert_eq!(parse_match(&data, false, Some(CritUnit::Fraction)).expect("valid").crit, Some(25.0));
+        assert_eq!(parse_match(&data, Some(CritUnit::Percent)).expect("valid").crit, Some(0.25));
+        assert_eq!(parse_match(&data, Some(CritUnit::Fraction)).expect("valid").crit, Some(25.0));
     }
 
     fn mapping() -> LiveMapping {
@@ -472,7 +462,7 @@ mod tests {
     #[test]
     fn matchup_limits() {
         let stats = PlayerStats { armor: 50.0, magic_resist: 40.0, max_health: 2000.0, basic_attack: None };
-        let mut m = parse_match(&kiwi(), false, None).expect("valid");
+        let mut m = parse_match(&kiwi(), None).expect("valid");
         m.stats = Some(stats);
 
         // Unknown aliases and items travel as unknown; stats stay.
@@ -508,7 +498,7 @@ mod tests {
 
     #[test]
     fn scoring_context_drops_wards_and_refuses_unknown_items() {
-        let mut m = parse_match(&kiwi(), false, None).expect("valid");
+        let mut m = parse_match(&kiwi(), None).expect("valid");
         m.items = vec![1, 3340, 2];
         assert_eq!(m.scoring_context(&mapping()), Ok(("lee_sin".into(), vec!["a".into(), "b".into()])));
         m.items = vec![1, 7];

@@ -4,17 +4,19 @@
 use riemann_vision::{Blocked, Card, MAYHEM, Profile, Rect, Size};
 use serde::Serialize;
 
-use super::{Effect, Engine, GIVE_UP_AFTER, NEWS_S, OFFLINE_AFTER_S, SLOW_AFTER_S};
+use super::{Effect, Engine, GIVE_UP_AFTER, MAX_CHOSEN, NEWS_S, OFFLINE_AFTER_S, SLOW_AFTER_S};
 use crate::{
-    analysis::OfferStatus,
-    api::{AugmentBindings, GameMode},
+    analysis::{Doubt, OfferStatus},
+    api::{GameMode, Unnamed},
+    arena::MAX_AUGMENTS,
     game::{Match, MatchError},
     i18n::Locale,
-    view::{Around, DesignRect, Lead, Silence, View, compose},
+    view::{self, Around, DesignRect, Lead, Piece, Silence, View, compose},
 };
 
-#[derive(Debug, Clone, PartialEq)]
-pub(super) enum Status {
+/// What the engine is at. The log has every change of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
     WaitingMatch,
     LiveUnavailable,
     Match(MatchError),
@@ -22,31 +24,6 @@ pub(super) enum Status {
     BackendUnavailable,
     Offer(OfferStatus),
     Recommendations,
-    NoLegendary(String),
-    NoAugment(String),
-    SharedAugment(String),
-}
-
-impl Status {
-    fn text(&self, locale: Locale) -> String {
-        let key = match self {
-            Self::WaitingMatch => "status.waiting_match",
-            Self::LiveUnavailable => "status.live_unavailable",
-            Self::Match(error) => error.status_key(),
-            Self::Blocked(Blocked::Incomplete) => "status.incomplete_panel",
-            Self::Blocked(Blocked::ItemSelection) => "status.item_selection",
-            Self::Blocked(Blocked::UnsupportedLayout) => "status.unsupported_layout",
-            Self::BackendUnavailable => "status.backend_unavailable",
-            Self::Offer(OfferStatus::Ready) => "status.offer_ready",
-            Self::Offer(OfferStatus::SomeUnreadable) => "status.some_unreadable",
-            Self::Offer(OfferStatus::CheckTitles) => "status.check_titles",
-            Self::Recommendations => "status.recommendations",
-            Self::NoLegendary(text) => return locale.tf("status.no_legendary", &[("text", text)]),
-            Self::NoAugment(text) => return locale.tf("status.no_augment", &[("text", text)]),
-            Self::SharedAugment(text) => return locale.tf("status.shared_augment", &[("text", text)]),
-        };
-        locale.t(key).to_owned()
-    }
 }
 
 /// What the capture thread grabs for: a grab carries the match it was ordered in, so one that
@@ -83,28 +60,63 @@ impl CaptureRate {
     }
 }
 
+/// What the controls window shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Controls {
-    pub status: String,
-    pub mode: Option<GameMode>,
-    pub champion: Option<String>,
-    pub cards: Vec<OfferedCard>,
-    pub chosen: Vec<String>,
-    pub weapon: Option<String>,
     pub overlay: bool,
-    pub confirm_mayhem: bool,
-    pub locale: &'static str,
+    /// The champion played; `None` outside a match.
+    pub champion: Option<Piece>,
+    pub mode: Option<GameMode>,
+    /// `None` while a match goes well: the overlay says the rest.
+    pub message: Option<Message>,
+    /// The cards on offer the player has to name.
+    pub cards: Vec<AskedCard>,
+    pub chosen: Vec<Chosen>,
+    /// The player can hold one more augment.
+    pub room: bool,
+    /// Why what the player typed adds no augment.
+    pub refused: Option<String>,
+    /// The game patch the recommendations come from.
+    pub patch: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Message {
+    pub text: String,
+    /// Something keeps Riemann from working.
+    pub wrong: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct OfferedCard {
+pub struct Chosen {
+    pub piece: Piece,
+    /// 1 to 3 in Arena.
+    pub level: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AskedCard {
     /// The card's identity on screen, as a string: JavaScript numbers cannot hold it.
     #[serde(serialize_with = "as_text")]
     pub card: u64,
-    /// The resolved name; `None` needs a correction.
-    pub name: Option<String>,
-    /// What was read or typed on it when it resolved to nothing.
-    pub read: Option<String>,
+    /// Its place on screen, from 1 on the left.
+    pub position: u8,
+    /// What was read or typed on it.
+    pub text: String,
+    pub why: Asked,
+}
+
+/// Why the player has to name a card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Asked {
+    Unread,
+    /// The player's text for it was looked up, and names nothing.
+    Unknown,
+    /// Another card reads the same.
+    Twice,
+    /// It reads as an augment the player holds.
+    Held,
 }
 
 fn as_text<S: serde::Serializer>(card: &u64, serializer: S) -> Result<S::Ok, S::Error> {
@@ -152,7 +164,7 @@ impl Sent {
             self.view = Some(view);
         }
         if self.controls.as_ref() != Some(&controls) {
-            out.push(Effect::Controls(controls.clone()));
+            out.push(Effect::Controls(Box::new(controls.clone())));
             self.controls = Some(controls);
         }
         if self.capture != Some(capture) {
@@ -219,52 +231,99 @@ impl Engine {
         compose(analysis, &cards, lead, key.around, self.locale)
     }
 
-    pub(super) fn status(&self) -> &Status {
-        self.outage.as_ref().map_or(&self.status, |outage| &outage.status)
+    pub fn status(&self) -> Status {
+        self.outage.as_ref().map_or(self.status, |outage| outage.status)
+    }
+
+    fn message(&self) -> Option<Message> {
+        let (key, wrong) = if self.session.game.is_some() {
+            match self.status() {
+                Status::LiveUnavailable => ("status.live_unavailable", true),
+                Status::BackendUnavailable => ("status.backend_unavailable", true),
+                Status::Blocked(Blocked::UnsupportedLayout) => ("status.unsupported_layout", true),
+                Status::Match(MatchError::CatalogMissing) => ("status.catalog_missing", true),
+                Status::Match(MatchError::Invalid) => ("status.invalid_match", true),
+                Status::WaitingMatch
+                | Status::Match(MatchError::Ended | MatchError::UnsupportedMode)
+                | Status::Blocked(Blocked::Incomplete | Blocked::ItemSelection)
+                | Status::Offer(_)
+                | Status::Recommendations => return None,
+            }
+        } else if self.status() == Status::Match(MatchError::UnsupportedMode) {
+            ("status.unsupported_mode", false)
+        } else if self.reached == Some(false) {
+            ("status.backend_unavailable", true)
+        } else if self.window.is_some() {
+            ("status.loading_match", false)
+        } else {
+            ("status.waiting_match", false)
+        };
+        Some(Message { text: self.locale.t(key).to_owned(), wrong })
     }
 
     fn controls(&self) -> Controls {
         let session = &self.session;
-        let backend = self.locale.backend();
         let catalog = self.catalog.as_deref();
-        let screen = &session.screen;
+        let arena = session.game.as_ref().and_then(|game| game.arena.as_deref());
+        let most = if arena.is_some() { MAX_AUGMENTS } else { MAX_CHOSEN };
+        let level = |id: &String| arena.and_then(|arena| arena.augments.get(id)).copied().unwrap_or(1);
         Controls {
-            status: self.status().text(self.locale),
-            mode: session.game.as_ref().map(|g| g.mode),
-            champion: session.game.as_ref().map(|g| g.alias.clone()),
-            cards: screen
-                .offer
-                .iter()
-                .flat_map(|o| &o.cards)
-                .map(|card| {
-                    let card = card.fingerprint();
-                    OfferedCard {
-                        card,
-                        name: screen.titles.get(&card).map(|(_, name)| name.clone()),
-                        read: screen.read.get(&card).cloned(),
-                    }
-                })
-                .collect(),
-            chosen: session
-                .picks
-                .chosen
-                .iter()
-                .map(|id| {
-                    let name = catalog.map_or_else(|| id.clone(), |c| c.augment_name(id, backend));
-                    let level = session.game.as_ref().and_then(|g| g.arena.as_ref()).and_then(|r| r.augments.get(id));
-                    level.map_or(name.clone(), |l| format!("{name} +{l}"))
-                })
-                .collect(),
-            weapon: match &session.picks.binding {
-                Some(AugmentBindings::Locked { weapon_of_destiny_item_id: id }) => {
-                    Some(catalog.map_or_else(|| id.clone(), |c| c.item_name(id, backend)))
-                }
-                Some(AugmentBindings::Auto | AugmentBindings::SoldOrUnknown) | None => None,
-            },
             overlay: self.overlay,
-            confirm_mayhem: self.confirm_mayhem,
-            locale: self.locale.code(),
+            champion: session.game.as_ref().map(|game| view::champion(game, catalog)),
+            mode: session.game.as_ref().map(|game| game.mode),
+            message: self.message(),
+            cards: self.asked(),
+            chosen: (session.picks.chosen.iter())
+                .map(|id| Chosen { piece: view::augment(id, catalog, self.locale), level: level(id) })
+                .collect(),
+            room: session.game.is_some() && catalog.is_some() && session.picks.chosen.len() < most,
+            refused: session.refused.as_ref().map(|(text, why)| {
+                let key = match why {
+                    Unnamed::Unknown => "status.no_augment",
+                    Unnamed::Shared(_) => "status.shared_augment",
+                };
+                self.locale.tf(key, &[("text", text)])
+            }),
+            patch: catalog.and_then(|catalog| catalog.patch.clone()).or_else(|| self.patch.clone()),
         }
+    }
+
+    /// The cards on screen that will not come out right by themselves.
+    fn asked(&self) -> Vec<AskedCard> {
+        let screen = &self.session.screen;
+        let cards = (1..).zip(screen.fingerprints().into_iter().enumerate());
+        cards
+            .filter_map(|(position, (index, card))| {
+                let why = self.doubt(index, card).or_else(|| self.nameless(card))?;
+                let name = screen.titles.get(&card).map(|(_, name)| name);
+                let text = screen.corrections.get(&card).or(name).or(screen.read.get(&card));
+                Some(AskedCard { card, position, text: text.cloned().unwrap_or_default(), why })
+            })
+            .collect()
+    }
+
+    /// What is wrong with the title read on a card, by the analysis shown.
+    fn doubt(&self, index: usize, card: u64) -> Option<Asked> {
+        let shown = self.session.shown.as_ref().filter(|shown| shown.ranks(index, card))?;
+        let doubts = &shown.analysis.offered.as_ref()?.doubts;
+        doubts.iter().find(|(doubted, _)| *doubted == index).map(|(_, doubt)| match doubt {
+            Doubt::Twice => Asked::Twice,
+            Doubt::Held => Asked::Held,
+        })
+    }
+
+    /// The text typed for the card names nothing, or was refused, or it was read in vain long
+    /// enough.
+    fn nameless(&self, card: u64) -> Option<Asked> {
+        let screen = &self.session.screen;
+        if screen.titles.contains_key(&card) || screen.readings.contains_key(&card) {
+            return None;
+        }
+        if let Some(typed) = screen.corrections.get(&card) {
+            return Some(if screen.read.get(&card) == Some(typed) { Asked::Unknown } else { Asked::Unread });
+        }
+        let given_up = self.session.failures >= GIVE_UP_AFTER && screen.unreadable.contains(&card);
+        (given_up || screen.refused.contains_key(&card)).then_some(Asked::Unread)
     }
 
     fn capture_order(&self) -> CaptureOrder {

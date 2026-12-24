@@ -25,42 +25,26 @@ const REMOTE_TIMEOUT: Duration = Duration::from_secs(6);
 pub(crate) struct HttpBackend {
     agent: Agent,
     base: String,
-    /// A hosted backend's access key, sent with every request.
-    key: Option<String>,
 }
-
-const KEY_HEADER: &str = "X-Riemann-Key";
 
 impl HttpBackend {
     /// `base` like `http://127.0.0.1:8000` (Docker on this machine) or `https://riemann.example`
     /// (hosted; verified against the public web roots).
-    pub(crate) fn new(base: &str, key: &str) -> Self {
+    pub(crate) fn new(base: &str) -> Self {
         let host = Host::of(base);
         let timeout = if host == Host::Remote { REMOTE_TIMEOUT } else { LOCAL_TIMEOUT };
         // Windows tries `localhost` as ::1 first, and a backend listening on 127.0.0.1 only
         // answers that after the whole timeout.
         let family = if host == Host::Localhost { IpFamily::Ipv4Only } else { IpFamily::Any };
-        Self {
-            agent: http::agent(timeout, family, None),
-            base: base.trim().trim_end_matches('/').to_owned(),
-            key: Some(key.trim()).filter(|key| !key.is_empty()).map(str::to_owned),
-        }
+        Self { agent: http::agent(timeout, family, None), base: base.trim().trim_end_matches('/').to_owned() }
     }
 
     fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, SourceError> {
-        let request = self.agent.get(format!("{}{path}", self.base));
-        http::json(match &self.key {
-            Some(key) => request.header(KEY_HEADER, key).call(),
-            None => request.call(),
-        })
+        http::json(self.agent.get(format!("{}{path}", self.base)).call())
     }
 
     fn post<T: DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T, SourceError> {
-        let request = self.agent.post(format!("{}{path}", self.base));
-        http::json(match &self.key {
-            Some(key) => request.header(KEY_HEADER, key).send_json(body),
-            None => request.send_json(body),
-        })
+        http::json(self.agent.post(format!("{}{path}", self.base)).send_json(body))
     }
 }
 
@@ -119,13 +103,7 @@ impl Backend for HttpBackend {
 
 #[cfg(test)]
 mod tests {
-    use super::{Host, HttpBackend};
-
-    #[test]
-    fn a_blank_key_sends_no_header() {
-        assert_eq!(HttpBackend::new("http://127.0.0.1:8000", "  ").key, None);
-        assert_eq!(HttpBackend::new("https://riemann.example", " k1 ").key.as_deref(), Some("k1"));
-    }
+    use super::Host;
 
     #[test]
     fn local_hosts_get_the_short_timeout() {

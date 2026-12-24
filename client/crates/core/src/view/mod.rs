@@ -22,6 +22,7 @@ pub use panel::{
     SaleView, Step, Steps, Strip, Tile, Tiles, Track,
 };
 pub use piece::{Coin, CoinState, Piece, Place, Shape, Slot, Spread};
+pub(crate) use piece::{augment, champion};
 use riemann_vision::{Rect, Size};
 use serde::{Deserialize, Serialize};
 pub use why::{Fact, Versus, WhyCard, WhyRow};

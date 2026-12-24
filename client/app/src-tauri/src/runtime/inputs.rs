@@ -27,11 +27,10 @@ pub fn poll_game(mut source: Box<dyn GameSource>, in_match: &AtomicBool, events:
     }
 }
 
-/// Answers each request with the backend's catalog snapshot (`None`: it did not answer).
-pub fn check_health(backend: &dyn Backend, requests: &Receiver<u64>, events: &SyncSender<Event>) {
-    while let Ok(asked) = requests.recv() {
-        let snapshot = backend.health().ok().and_then(|health| health.snapshot_id);
-        if events.send(Event::Health(asked, snapshot)).is_err() {
+/// Answers each request with what the backend says of its data (`None`: it did not answer).
+pub fn check_health(backend: &dyn Backend, requests: &Receiver<()>, events: &SyncSender<Event>) {
+    while requests.recv().is_ok() {
+        if events.send(Event::Health(backend.health().ok())).is_err() {
             return;
         }
     }

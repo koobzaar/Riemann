@@ -11,7 +11,7 @@
   import { hoverable } from "./regions.svelte";
   import WhyPanel from "./WhyPanel.svelte";
 
-  let { view, stage, hovered, open }: { view: View; stage: Stage; hovered: string | null; open: boolean } = $props();
+  let { view, stage, hovered }: { view: View; stage: Stage; hovered: string | null } = $props();
 
   const sides = $derived(besideCards(view.cards, stage, view.mode));
   const arena = $derived(view.mode === "arena");
@@ -49,14 +49,14 @@
   <aside
     style:transform="translate({at.x}px, {at.y}px)"
     style:width="{at.width}px"
-    {@attach fitted(at.room, view, focus, open, single)}
+    {@attach fitted(at.room, view, focus, single)}
   >
     {#if first}
       {@render message(view.offline)}
       {#if effect}<Guard fresh={view}><EffectCard {effect} /></Guard>{/if}
     {/if}
     {#if single || first === (effect === null)}{@render table()}{/if}
-    {#if first && why}<Guard fresh={view}><WhyPanel {why} {open} /></Guard>{/if}
+    {#if first && why}<Guard fresh={view}><WhyPanel {why} /></Guard>{/if}
     {#if single || !first}{@render held()}{/if}
   </aside>
 {/snippet}

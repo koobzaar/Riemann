@@ -1,16 +1,10 @@
-//! A source the player can replace while the app runs (the backend URL, the OCR language).
+//! A source that is replaced while the app runs: the title reader follows the game's language.
 //! Each call clones the current one out of the lock, so a replacement never waits for a
 //! request in flight and a request never sees half a replacement.
 
 use std::sync::{Arc, PoisonError, RwLock};
 
-use riemann_core::{
-    api::{
-        AugmentsRequest, AugmentsResponse, GameMode, Health, ItemsRequest, ItemsResponse, LiveMapping, ResolveRequest,
-        Resolved,
-    },
-    source::{Backend, SourceError, TitleReader},
-};
+use riemann_core::source::{SourceError, TitleReader};
 use riemann_vision::Gray;
 
 pub struct Swap<T: ?Sized> {
@@ -34,31 +28,6 @@ impl<T: ?Sized> Swap<T> {
 
     pub fn set(&self, next: Arc<T>) {
         *self.current.write().unwrap_or_else(PoisonError::into_inner) = next;
-    }
-}
-
-impl Backend for Swap<dyn Backend> {
-    fn arena(&self, request: &riemann_core::arena::Request) -> Result<riemann_core::arena::Decision, SourceError> {
-        self.get().arena(request)
-    }
-    fn health(&self) -> Result<Health, SourceError> {
-        self.get().health()
-    }
-
-    fn mapping(&self, mode: GameMode) -> Result<LiveMapping, SourceError> {
-        self.get().mapping(mode)
-    }
-
-    fn resolve_augment(&self, request: &ResolveRequest<'_>) -> Result<Resolved, SourceError> {
-        self.get().resolve_augment(request)
-    }
-
-    fn items(&self, request: &ItemsRequest<'_>) -> Result<ItemsResponse, SourceError> {
-        self.get().items(request)
-    }
-
-    fn augments(&self, request: &AugmentsRequest<'_>) -> Result<AugmentsResponse, SourceError> {
-        self.get().augments(request)
     }
 }
 

@@ -1,14 +1,16 @@
-//! The tray icon: Show controls · Show over the game, checked while it is on · Quit. A left
-//! click shows the controls.
+//! The tray icon: Open · Show over the game, checked while it is on · Quit. A left click opens the
+//! controls window; the mouse over it tells what Riemann is doing.
 
-use riemann_core::i18n::Locale;
+use riemann_core::{engine::Controls, i18n::Locale};
 use tauri::{
     AppHandle, Manager, Wry,
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
-use super::{App, Change};
+use super::{App, Change, controls};
+
+const ID: &str = "riemann";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
@@ -59,12 +61,12 @@ pub fn build(app: &AppHandle, locale: Locale, overlay_on: bool) -> tauri::Result
     let overlay = CheckMenuItem::with_id(app, id, label, true, overlay_on, None::<&str>)?;
     let tray = Tray { show: item(Item::Show)?, overlay, quit: item(Item::Quit)? };
     let menu = Menu::with_items(app, &[&tray.show, &tray.overlay, &tray.quit])?;
-    let mut builder = TrayIconBuilder::with_id("riemann")
+    let mut builder = TrayIconBuilder::with_id(ID)
         .tooltip("Riemann")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match Item::of(event.id().as_ref()) {
-            Some(Item::Show) => super::show_controls(app),
+            Some(Item::Show) => controls::show(app),
             Some(Item::Overlay) => {
                 let app = app.state::<App>();
                 if let Err(key) = app.apply(Change::ToggleOverlay) {
@@ -78,7 +80,7 @@ pub fn build(app: &AppHandle, locale: Locale, overlay_on: bool) -> tauri::Result
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                super::show_controls(tray.app_handle());
+                controls::show(tray.app_handle());
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -86,6 +88,32 @@ pub fn build(app: &AppHandle, locale: Locale, overlay_on: bool) -> tauri::Result
     }
     builder.build(app)?;
     Ok(tray)
+}
+
+/// Handed to the main thread: the icon would keep the caller, the engine, waiting for it.
+pub fn tell(app: &AppHandle, text: String) {
+    let Some(icon) = app.tray_by_id(ID) else { return };
+    let told = app.run_on_main_thread(move || {
+        if let Err(error) = icon.set_tooltip(Some(text)) {
+            log::warn!("tray tooltip: {error}");
+        }
+    });
+    if let Err(error) = told {
+        log::warn!("tray tooltip: {error}");
+    }
+}
+
+/// `Riemann is on` and what it is doing.
+pub fn text(locale: Locale, controls: &Controls) -> String {
+    if !controls.overlay {
+        return format!("{}\n{}", locale.t("controls.off"), locale.t("controls.off_hint"));
+    }
+    let doing = match (&controls.message, &controls.champion) {
+        (Some(message), _) => &message.text,
+        (None, Some(champion)) => &champion.name,
+        (None, None) => return locale.t("controls.on").to_owned(),
+    };
+    format!("{}\n{doing}", locale.t("controls.on"))
 }
 
 impl Tray {

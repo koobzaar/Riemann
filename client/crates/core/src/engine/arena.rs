@@ -3,10 +3,9 @@ use super::{Engine, Status, pick::Meaning};
 use crate::{
     analysis::OfferStatus,
     api::LiveMapping,
-    arena::{Kind, MAX_AUGMENTS, ResultData},
+    arena::{Kind, ResultData},
 };
 use riemann_vision::Card;
-use std::collections::BTreeMap;
 
 impl Engine {
     /// What was picked is held from now on.
@@ -77,36 +76,6 @@ impl Engine {
         self.refresh_display(false);
         if paid {
             self.invalidate(false);
-        }
-    }
-
-    pub(super) fn arena_chosen(&mut self, texts: &[String]) {
-        let Some(catalog) = &self.catalog else {
-            return;
-        };
-        let mut levels = BTreeMap::new();
-        for text in texts.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-            let (name, level) = text
-                .rsplit_once(" +")
-                .and_then(|(name, n)| n.parse::<u8>().ok().map(|v| (name, v)))
-                .unwrap_or((text, 1));
-            let Ok(id) = catalog.augment_named(name) else {
-                self.status = Status::NoAugment(text.into());
-                return;
-            };
-            if !(1..=catalog.augment_levels.get(&id).copied().unwrap_or(1)).contains(&level) {
-                self.status = Status::NoAugment(text.into());
-                return;
-            }
-            levels.insert(id, level);
-        }
-        if levels.len() > MAX_AUGMENTS || (levels.contains_key("adapt") && levels.contains_key("escapade")) {
-            return;
-        }
-        if let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) {
-            self.session.picks.chosen = levels.keys().cloned().collect();
-            req.augments = levels;
-            self.invalidate(true);
         }
     }
 }

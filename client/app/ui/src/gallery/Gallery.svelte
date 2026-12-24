@@ -6,22 +6,20 @@
   let language = $state("en_us");
   let name = $state("dead");
   let size = $state("1920x1080");
-  let theme = $state("light");
-  let ledger = $state("open");
+  let theme = $state("dark");
   let room = $state(1200);
 
   const names = $derived(Object.keys(situations.get(language) ?? {}));
   const [width, height] = $derived(size.split("x").map(Number) as [number, number]);
   const scale = $derived(Math.min(1, room / width));
-  const address = $derived(`?${new URLSearchParams({ view: name, lang: language, theme, ledger })}`);
+  const address = $derived(`?${new URLSearchParams({ view: name, lang: language, theme })}`);
 </script>
 
 <header>
   <label>Situation <select bind:value={name}>{#each names as one (one)}<option>{one}</option>{/each}</select></label>
   <label>Language <select bind:value={language}>{#each situations.keys() as one (one)}<option>{one}</option>{/each}</select></label>
   <label>Screen <select bind:value={size}>{#each SIZES as one (one)}<option>{one}</option>{/each}</select></label>
-  <label>Theme <select bind:value={theme}><option>light</option><option>graphite</option></select></label>
-  <label>Reasons <select bind:value={ledger}><option>open</option><option>brief</option></select></label>
+  <label>Theme <select bind:value={theme}><option>dark</option><option>light</option></select></label>
 </header>
 <main bind:clientWidth={room} style:height="{height * scale}px">
   <iframe title={name} src={address} {width} {height} style:transform="scale({scale})"></iframe>

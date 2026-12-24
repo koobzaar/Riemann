@@ -57,7 +57,7 @@ Everything time-based in the engine takes `now` as an argument, so tests drive t
 | Node.js + npm | Node 22.18+ | the UI build, its tests (run as TypeScript) and the Tauri CLI |
 | WebView2 | Evergreen runtime | ships with Windows 11; the installer bootstraps it elsewhere |
 | OCR language pack | one per language you test | see "Windows OCR" below |
-| Backend | a running Riemann backend | the hosted one (address and access key from the maintainer) or one on this machine |
+| Backend | a running Riemann backend | the hosted one or one on this machine |
 
 No other C/C++ toolchain is needed. Installing the build tools takes admin rights; the client's
 installer does not, it is per user.
@@ -72,7 +72,7 @@ Get-WindowsCapability -Online | Where-Object Name -like 'Language.OCR*'
 Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'
 ```
 
-Without it the controls window says which language is missing and the titles fall back to
+Without it the Riemann window says which language is missing and the titles fall back to
 another installed OCR language. The `windows_ocr` tests read the recorded titles in pt-BR and
 fail on a machine without that pack, as the overlay would misread them.
 
@@ -93,26 +93,25 @@ cd app; npx tauri build                                 # release build + NSIS i
 .\scripts\record-api-fixtures.ps1 -Backend <url> -Key <key>  # re-record backend fixtures
 ```
 
-The client's default backend is `http://127.0.0.1:8000`. A build can default to another with
-`RIEMANN_DEFAULT_BACKEND` set at build time; a hosted backend also needs its access key, typed in
-the controls window.
+The client asks the backend at `http://127.0.0.1:8000`, or at the address in
+`RIEMANN_DEFAULT_BACKEND` when it is built. The player has no setting for it.
 
 ## Debugging
 
 - **Logs.** `log::info!`, `warn!` and `error!` go to `%LOCALAPPDATA%\Riemann\riemann.log`, and in
   debug builds to the terminal that runs `npx tauri dev` too. Panics and errors in the pages'
   scripts land there. Never log a key or a player's name; problems the player must see go to the
-  controls window.
+  Riemann window.
 - **Overlay.** `npm run gallery` runs the real overlay page over an outline of the game, with the
   views `crates/core/src/view/tests.rs` draws: pick a situation, a language and a screen size. It is
   the first place to look at a change of layout, and the pictures in the README come from it.
-- **Pages.** In debug builds, right-click Controls and choose Inspect. The in-game overlay blocks the context menu. Every
+- **Pages.** In debug builds, right-click the Riemann window and choose Inspect. The in-game overlay blocks the context menu. Every
   output is also kept for the `snapshot` command, so a reloaded page shows the current state.
 - **Settings** live in `%LOCALAPPDATA%\Riemann\settings.json`. Delete it to start fresh.
 - **Recorded match.** Point the game source at a recorded `allgamedata` document:
   `"game": { "kind": "fixture", "path": "C:\\path\\to\\allgamedata.json" }` in the settings.
   The file is read on every poll, so edit it while the app runs. It replaces only the Live Client:
-  capture and analysis still follow a focused League window, so without one only the controls
+  capture and analysis still follow a focused League window, so without one only the Riemann
   window shows the match. The engine tests drive the whole flow without a game.
 - **Vision.** The recorded frames in `crates/testdata/recorded` are real matches;
   a vision change is checked against all of them by `crates/vision/tests/recorded.rs`.
@@ -214,15 +213,16 @@ game), used to read and resolve card titles. Keep them apart.
 
 ### The UI
 
-Svelte 5 with runes and TypeScript, two pages. The overlay lays out on a design stage of at least
+Svelte 5 with runes and TypeScript, two pages: the overlay (`overlay/`) and the Riemann window
+(`controls/`), which has as few settings as possible. The overlay lays out on a design stage of at least
 1920 × 1080 pixels, scaled to the window (`design_scale` in Rust and `stageOf` in the page are the
 same rule), and keeps clear of what the game draws, measured in
 `crates/testdata/recorded/geometry.md`. A page receives `view`, `controls`, `info`, `ocr`, `cursor` and `pulse` events, and
 calls the commands in `shell/commands.rs`. It holds no game logic and makes no network calls. It must
 answer every `pulse`: a page that goes quiet is loaded again. The overlay is click-through except
 over the regions the page reports, so any new clickable element must be in `regions`
-(`{@attach clickable}`, or `hoverable` for one that only answers the cursor). Its colours are the
-variables of `overlay/stage.css`, in every palette. Nothing in it moves for long: an endless
+(`{@attach clickable}`, or `hoverable` for one that only answers the cursor). The colours of both
+pages are the variables of `lib/theme.css`, in every theme; the dark one is the default. Nothing in it moves for long: an endless
 animation draws the whole window again and again beside the game.
 
 ## Tests

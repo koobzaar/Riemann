@@ -13,14 +13,13 @@ const situations = Object.entries(
   JSON.parse(readFileSync(new URL("./fixtures/situations/en_us.json", import.meta.url), "utf8")) as Record<string, View>,
 );
 
-function draw(view: View, hovered: string | null = null, open = true): string {
+function draw(view: View, hovered: string | null = null): string {
   const props = {
     view,
     stage: stageOf(1920, 1080),
     bar: DEFAULT_BAR,
     hovered,
-    theme: "light" as const,
-    open,
+    theme: "dark" as const,
     onmove: () => {},
     ondrop: () => {},
   };
@@ -58,8 +57,6 @@ test("everything the core says in a situation can be read on the page", () => {
   const left = (view: View, at: string) =>
     // The tones of a badge and of a table's cells.
     /\/tag_tone$|\/values\/\d+\/1$/.test(at) ||
-    // The same total in few rows, for the other setting and for a short screen.
-    at.includes("/brief/") ||
     // The third line of a badge stands in for the columns beside the cards.
     (at.endsWith("/extra") && view.cards.length < 4) ||
     // Four cards leave no room for the columns.
@@ -76,16 +73,6 @@ test("everything the core says in a situation can be read on the page", () => {
       .join("\n");
     for (const [at, text] of texts(view)) {
       if (!left(view, at)) assert.ok(page.includes(text), `${name}${at}: ${text}`);
-    }
-  }
-});
-
-test("few rows of reasons add up to the same total as all of them", () => {
-  for (const [name, view] of situations) {
-    for (const card of view.panel?.why ?? []) {
-      const page = said(draw(view, `item:${card.piece.id}`, false));
-      for (const row of card.brief) assert.ok(page.includes(row.text) && page.includes(row.points), `${name} ${row.text}`);
-      if (card.total) assert.ok(page.includes(card.total.points), `${name} ${card.title}`);
     }
   }
 });

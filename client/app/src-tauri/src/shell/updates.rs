@@ -5,7 +5,7 @@ use std::{io, thread, time::Duration};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
-use super::CONTROLS;
+use super::{CONTROLS, controls, launch};
 use crate::win;
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(30 * 60);
@@ -28,8 +28,9 @@ pub(super) fn start(app: AppHandle) -> io::Result<()> {
     Ok(())
 }
 
+/// Installing ends Riemann for some seconds: not during a game, nor while the player is at its window.
 fn busy(app: &AppHandle) -> bool {
-    win::game_running() || app.get_webview_window(CONTROLS).is_some_and(|window| window.is_visible().unwrap_or(true))
+    win::game_running() || app.get_webview_window(CONTROLS).is_some_and(|window| window.is_focused().unwrap_or(true))
 }
 
 async fn check(app: &AppHandle) -> tauri_plugin_updater::Result<Duration> {
@@ -45,6 +46,8 @@ async fn check(app: &AppHandle) -> tauri_plugin_updater::Result<Duration> {
     if busy(app) {
         return Ok(BUSY_INTERVAL);
     }
-    update.install(bytes)?;
-    Ok(CHECK_INTERVAL)
+    launch::restarting(controls::is_open(app));
+    let installed = update.install(bytes);
+    launch::stayed();
+    installed.map(|()| CHECK_INTERVAL)
 }

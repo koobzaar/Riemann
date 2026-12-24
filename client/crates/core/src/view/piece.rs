@@ -5,7 +5,8 @@ use serde::Serialize;
 
 use crate::{
     analysis::{ItemRow, TEAR_ID, TearState},
-    api::{EntityKind, LiveMapping},
+    api::{EntityKind, LiveMapping, readable_id},
+    game::Match,
     i18n::{Locale, Sign},
     why::{Names, Points},
 };
@@ -138,6 +139,19 @@ impl<'a> Pen<'a> {
             [first @ .., last] => self.l.tf("panel.and", &[("a", &first.join(", ")), ("b", last)]),
         }
     }
+}
+
+/// The champion played, called as the game calls it.
+pub(crate) fn champion(game: &Match, catalog: Option<&LiveMapping>) -> Piece {
+    let id = catalog.and_then(|catalog| catalog.champions.get(&game.alias)).unwrap_or(&game.alias);
+    let icon = catalog.and_then(|catalog| catalog.champion_icons.get(id)).cloned();
+    named(id, game.champion.clone(), icon, Shape::Round)
+}
+
+/// An augment held, which can be from before the catalog came.
+pub(crate) fn augment(id: &str, catalog: Option<&LiveMapping>, locale: Locale) -> Piece {
+    catalog
+        .map_or_else(|| named(id, readable_id(id), None, Shape::Glyph), |catalog| Pen::new(catalog, locale).augment(id))
 }
 
 fn item_shape(id: &str) -> Shape {

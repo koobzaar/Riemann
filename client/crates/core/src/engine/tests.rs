@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::{
     analysis::{AnalysisError, Analyzer, BackendFailure, Catalog, WorkCard},
-    api::{BuildFilter, GameMode, ItemPool, ItemsResponse},
+    api::{BuildFilter, GameMode, Health, ItemPool, ItemsResponse},
     source::SourceError,
     testing::{Reader, Recorded, Rewritten, by_win_rate, fixture},
     view::{Body, DesignRect, PanelView, Place, Slot, View},
@@ -82,6 +82,8 @@ struct Harness {
     analyzer: Analyzer,
     reader: Arc<Reader>,
     now: f64,
+    /// What the controls window shows by now.
+    window: Option<Controls>,
 }
 
 impl Harness {
@@ -103,8 +105,10 @@ impl Harness {
             last_decision: Arc::default(),
             revision: Arc::new(AtomicU64::new(0)),
         };
-        let mut harness = Self { engine: Engine::new(Locale::get("pt_br"), None, true), analyzer, reader, now: 100.0 };
+        let engine = Engine::new(Locale::get("pt_br"), None, true);
+        let mut harness = Self { engine, analyzer, reader, now: 100.0, window: None };
         harness.send(Event::Window(Some(Window { id: 1, focused: true, language: None })));
+        harness.send(Event::Health(synced("recorded")));
         harness
     }
 
@@ -112,6 +116,9 @@ impl Harness {
         let effects = self.engine.handle(event, self.now);
         // What the app does after every event: running work learns it is stale.
         self.analyzer.revision.store(self.engine.revision(), Ordering::Release);
+        if let Some(controls) = controls(&effects) {
+            self.window = Some(controls.clone());
+        }
         effects
     }
 
@@ -188,12 +195,16 @@ fn tags(effects: &[Effect]) -> Vec<(&str, &str)> {
 }
 
 fn controls(effects: &[Effect]) -> Option<&Controls> {
-    effects.iter().find_map(|e| if let Effect::Controls(controls) = e { Some(controls) } else { None })
+    effects.iter().find_map(|e| if let Effect::Controls(controls) = e { Some(&**controls) } else { None })
 }
 
-/// The cards' names in the controls window.
-fn names(effects: &[Effect]) -> Vec<Option<String>> {
-    controls(effects).expect("updated").cards.iter().map(|card| card.name.clone()).collect()
+/// The backend's word on its data.
+fn synced(snapshot: &str) -> Option<Health> {
+    Some(Health { snapshot_id: Some(snapshot.into()), catalog_patch: Some("16.24".into()) })
+}
+
+fn add(text: &str) -> Event {
+    Event::Command(Command::AddAugment(text.into()))
 }
 
 /// The titles the recorded augment ranking answers for.
@@ -203,9 +214,8 @@ const TITLES: [&str; 3] = ["ADAPte-se", "Inventor Apex", "Inteligência Essencia
 fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
     let mut h = Harness::in_match();
     let asked = h.grab(seen("05-29"));
-    let effects = h.complete(&asked);
+    h.complete(&asked);
     assert_eq!(h.reader.reads(), 3);
-    assert_eq!(names(&effects), [None, None, None]);
 
     assert!(work(&h.after(UNREADABLE_RETRY_S / 2.0)).is_none(), "the retry waits for a newer frame");
     let retry = h.after(UNREADABLE_RETRY_S / 2.0);
@@ -225,7 +235,6 @@ fn unreadable_cards_are_read_again_and_corrected_ones_are_ranked() {
     let placed: Vec<(&str, DesignRect)> = view.badges.iter().map(|b| (b.id.as_str(), b.card)).collect();
     let card = |i: usize| DesignRect::of(offer.cards[i].bounds, QHD);
     assert_eq!(placed, [("adapt", card(0)), ("apex_inventor", card(1)), ("big_brain", card(2))]);
-    assert_eq!(names(&effects), TITLES.map(|t| Some(t.to_owned())));
 
     assert!(h.grab(seen("05-29")).is_empty(), "the same screen changes nothing");
     assert!(work(&h.after(1.0)).is_none(), "nothing left to retry");
@@ -371,19 +380,22 @@ fn an_offer_back_on_screen_has_its_badges_at_once() {
 fn a_new_catalog_reanalyzes_and_a_silent_live_client_ends_the_match_after_the_grace() {
     let mut h = Harness::in_match();
     let asked = h.grab(seen("05-29"));
+    h.now += HEALTH_EVERY_S;
+    h.grab(seen("05-29"));
     let effects = h.complete(&asked);
-    assert!(effects.contains(&Effect::CheckHealth(h.engine.backends)), "something is shown");
+    assert!(effects.contains(&Effect::CheckHealth), "something is shown");
     let later = h.after(HEALTH_EVERY_S);
-    assert!(!later.contains(&Effect::CheckHealth(h.engine.backends)), "one check at a time");
+    assert!(!later.contains(&Effect::CheckHealth), "one check at a time");
     h.settle(later);
-    let effects = h.send(Event::Health(h.engine.backends, Some("snap_newer".into())));
+    let effects = h.send(Event::Health(synced("snap_newer")));
+    assert_eq!(controls(&effects).expect("updated").patch.as_deref(), Some("16.24"));
     assert!(work(&effects).is_some(), "a re-synced backend ranks again");
     assert!(rendered(&effects).is_none(), "what is shown stays until then");
 
     h.settle(effects);
     let effects = h.send(Event::Game(Err(SourceError::Timeout)));
     assert!(rendered(&effects).is_none() && rate(&effects).is_none(), "one reading that failed hides nothing");
-    assert_eq!(h.engine.status(), &Status::LiveUnavailable);
+    assert_eq!(h.engine.status(), Status::LiveUnavailable);
     assert!(controls(&h.after(DISCONNECT_GRACE_S - 0.5)).is_none_or(|c| c.mode.is_some()), "the match holds");
     let effects = h.after(0.5);
     assert_eq!(controls(&effects).expect("updated").mode, None, "and ends after the grace");
@@ -397,9 +409,9 @@ fn an_outage_of_the_game_leaves_the_status_as_it_was() {
     let asked = h.grab(shows(Panel::None));
     h.settle(asked);
     h.send(Event::Game(Err(SourceError::Timeout)));
-    assert_eq!(h.engine.status(), &Status::LiveUnavailable);
+    assert_eq!(h.engine.status(), Status::LiveUnavailable);
     h.send(reading(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]));
-    assert_eq!(h.engine.status(), &Status::Recommendations);
+    assert_eq!(h.engine.status(), Status::Recommendations);
 }
 
 #[test]
@@ -412,10 +424,9 @@ fn weapon_of_destiny_binds_to_the_first_legendary_bought() {
     let bought = h.send(reading(&[SHADOWFLAME, NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]));
     h.settle(bought);
 
-    let effects = h.send(Event::Command(Command::Chosen(vec!["weapon_of_destiny".into()])));
+    let effects = h.send(add("weapon_of_destiny"));
     let binding = work(&effects).expect("analyzed").binding.clone();
     assert_eq!(binding, Some(locked("hextech_gunblade".into())));
-    assert!(controls(&effects).expect("updated").weapon.is_some());
 }
 
 #[test]
@@ -449,7 +460,7 @@ fn an_empty_snapshot_from_a_starting_backend_keeps_the_catalog() {
     let mut h = Harness::in_match();
     let asked = h.grab(seen("05-29"));
     h.complete(&asked);
-    let effects = h.send(Event::Health(h.engine.backends, Some(String::new())));
+    let effects = h.send(Event::Health(synced("")));
     assert!(!effects.contains(&Effect::ForgetCatalog) && work(&effects).is_none());
 }
 
@@ -540,47 +551,27 @@ fn neeko_stays_neeko_in_disguise_and_a_rewound_clock_is_a_new_match() {
 }
 
 #[test]
-fn only_a_legendary_binds_and_only_a_known_augment_is_chosen() {
+fn an_augment_is_added_by_id_or_name_and_what_names_none_is_told_and_changes_nothing() {
     let mut h = Harness::in_match();
-    let asked = h.grab(Capture::Seen { client: QHD, panel: Panel::None });
-    h.settle(asked);
+    let asked = h.grab(shows(Panel::None));
+    let effects = h.settle(asked);
+    assert!(controls(&effects).expect("updated").room, "the catalog is here");
 
-    h.send(Event::Command(Command::Bind("Hextech Gunblade".into())));
-    assert_eq!(h.engine.session.picks.binding, Some(locked("hextech_gunblade".into())), "by its name");
-    for refused in ["needlessly_large_rod", "Not an item"] {
-        h.send(Event::Command(Command::Bind(refused.into())));
-        assert!(matches!(&h.engine.status, Status::NoLegendary(text) if text == refused), "{refused}");
-        assert_eq!(
-            h.engine.session.picks.binding,
-            Some(locked("hextech_gunblade".into())),
-            "{refused} keeps the binding"
-        );
+    h.send(add("Goliath"));
+    let refused = |effects: &[Effect]| controls(effects).expect("updated").refused.clone();
+    for text in ["Not an augment", "Ataque Duplo"] {
+        let told = refused(&h.send(add(text))).expect("told");
+        assert!(told.contains(text), "{told}");
+        h.settle(vec![]);
+        assert_eq!(h.engine.session.picks.chosen, ["goliath"], "{text}");
     }
-    h.send(Event::Command(Command::Bind(" ".into())));
-    assert_eq!(h.engine.session.picks.binding, None, "an empty field unbinds");
-
-    h.send(Event::Command(Command::Chosen(vec!["Goliath".into(), "Not an augment".into()])));
-    assert!(matches!(&h.engine.status, Status::NoAugment(text) if text == "Not an augment"));
-    assert!(h.engine.session.picks.chosen.is_empty(), "nothing is chosen from a list with an unknown name");
-
-    let choose = |h: &mut Harness, texts: &[&str]| {
-        h.send(Event::Command(Command::Chosen(texts.iter().map(|t| (*t).to_owned()).collect())));
-    };
-    // Double Strike and Dual Wield are both "Ataque Duplo".
-    choose(&mut h, &["Ataque Duplo"]);
-    assert!(matches!(&h.engine.status, Status::SharedAugment(text) if text == "Ataque Duplo"));
-    assert!(h.engine.session.picks.chosen.is_empty());
-    choose(&mut h, &["Dual Wield"]);
-    choose(&mut h, &["Ataque Duplo", "Goliath"]);
-    assert_eq!(h.engine.session.picks.chosen, ["dual_wield", "goliath"], "the shared name shown keeps the pick made");
-
-    let picked = h.send(Event::Command(Command::Chosen(vec!["Double Strike".into(), "Dual Wield".into()])));
-    let shown = controls(&picked).expect("shown").chosen.clone();
-    assert_eq!(shown, ["Ataque Duplo", "Ataque Duplo"]);
-    choose(&mut h, &["Ataque Duplo", "Ataque Duplo"]);
-    assert_eq!(h.engine.session.picks.chosen, ["double_strike", "dual_wield"], "both picks survive their round trip");
-    choose(&mut h, &["Ataque Duplo", "Double Strike"]);
-    assert_eq!(h.engine.session.picks.chosen, ["dual_wield", "double_strike"], "a name typed out claims its own pick");
+    let effects = h.send(add("dual_wield"));
+    assert_eq!(refused(&effects), None);
+    h.send(add("Dual Wield"));
+    let effects = h.send(Event::Command(Command::RemoveAugment("goliath".into())));
+    let shown = &controls(&effects).expect("updated").chosen;
+    assert_eq!(shown.iter().map(|one| one.piece.name.as_str()).collect::<Vec<_>>(), ["Ataque Duplo"]);
+    assert_eq!(work(&effects).map(|work| &work.chosen[..]), None, "two analyses are on their way");
 }
 
 #[test]
@@ -611,13 +602,13 @@ fn a_lost_focus_hides_everything_and_the_titles_hold_until_it_returns() {
     let first = h.correct(TITLES);
     h.settle(first);
     let reads = h.reader.reads();
-    h.send(Event::Health(h.engine.backends, None));
+    h.send(Event::Health(None));
 
     let away = h.send(Event::Window(Some(Window { id: 1, focused: false, language: None })));
     assert_eq!(rendered(&away), Some(&View::default()));
     assert!(rate(&away) == Some(CaptureRate::Off));
     let later = h.after(HEALTH_EVERY_S);
-    assert!(!later.contains(&Effect::CheckHealth(h.engine.backends)), "nothing is shown");
+    assert!(!later.contains(&Effect::CheckHealth), "nothing is shown");
     h.send(Event::Window(Some(Window { id: 1, focused: true, language: None })));
     let back = h.grab(seen("05-29"));
     let cards = &work(&back).expect("analyzed again").offer.as_ref().expect("the same cards").cards;
@@ -808,9 +799,8 @@ fn backend_failed(h: &mut Harness, failure: BackendFailure) -> Vec<Effect> {
 #[test]
 fn an_offer_the_backend_failed_on_is_asked_again_only_when_it_may_answer() {
     let mut h = Harness::in_match();
-    let effects = backend_failed(&mut h, BackendFailure::Retry);
+    backend_failed(&mut h, BackendFailure::Retry);
     assert_eq!(h.engine.status, Status::BackendUnavailable);
-    assert_eq!(names(&effects).iter().flatten().count(), 2);
     assert!(work(&h.after(RETRY_S / 2.0)).is_none(), "the failed card is not an unreadable one");
     assert!(work(&h.after(RETRY_S / 2.0)).is_some());
 
@@ -861,7 +851,7 @@ fn a_broken_answer_is_asked_for_again_later_than_one_that_did_not_come() {
         let asked = h.grab(seen("05-29"));
         let revision = work(&asked).expect("an analysis").revision;
         h.send(Event::Analyzed(revision, Err(AnalysisError::Source(error))));
-        assert_eq!(h.engine.status(), &Status::BackendUnavailable);
+        assert_eq!(h.engine.status(), Status::BackendUnavailable);
         assert!(work(&h.after(wait - 0.1)).is_none(), "{wait}");
         assert!(work(&h.after(0.1)).is_some(), "{wait}");
     }
@@ -946,7 +936,7 @@ fn a_resynced_backend_drops_the_catalog_once_while_the_new_one_is_on_its_way() {
     let mut h = Harness::in_match();
     let asked = h.grab(seen("05-29"));
     h.complete(&asked);
-    let health = |h: &mut Harness, snapshot: &str| h.send(Event::Health(h.engine.backends, Some(snapshot.into())));
+    let health = |h: &mut Harness, snapshot: &str| h.send(Event::Health(synced(snapshot)));
     let effects = health(&mut h, "snap_newer");
     let revision = work(&effects).expect("ranked again").revision;
     assert!(effects.contains(&Effect::ForgetCatalog));
@@ -983,34 +973,61 @@ fn a_reconnect_past_the_grace_keeps_the_picks_and_a_new_match_starts_over() {
     assert!(work(&h.grab(seen("05-29"))).is_some());
 }
 
-#[test]
-fn a_confirmation_of_aram_ends_with_the_match_it_was_given_for() {
-    let aram = |clock: f64| {
-        let Event::Game(Ok(mut data)) = moment(clock, false) else { unreachable!("a reading") };
-        data["gameData"]["gameMode"] = json!("ARAM");
-        Event::Game(Ok(data))
-    };
-    let mut h = Harness::in_match();
-    h.send(Event::Command(Command::ConfirmMayhem(true)));
-    h.send(aram(5000.0));
-    assert!(h.engine.session.game.is_some(), "confirmed");
-    h.send(Event::Game(Err(SourceError::Timeout)));
-    h.now += DISCONNECT_GRACE_S + 0.1;
-    h.send(aram(5011.0));
-    assert!(h.engine.session.game.is_none(), "a reconnect past the grace asks again");
-    assert_eq!(h.engine.status(), &Status::Match(crate::game::MatchError::ConfirmMayhem));
+/// The cards the controls window asks for: their places, the text in each field, and why.
+fn asked(h: &Harness) -> Vec<(u8, &str, Asked)> {
+    let cards = &h.window.as_ref().expect("told").cards;
+    cards.iter().map(|card| (card.position, card.text.as_str(), card.why)).collect()
 }
 
 #[test]
-fn a_title_that_resolves_to_nothing_stays_in_its_field() {
+fn a_card_read_in_vain_is_asked_of_the_player_until_a_title_is_found_for_it() {
+    let mut h = Harness::with(Arc::new(Recorded::default()));
+    h.analyzer.reader = Arc::new(Reader { text: "Nada disso".into(), ..Reader::default() });
+    h.send(reading(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]));
+    let mut effects = h.grab(seen("05-29"));
+    for failed in 1..=GIVE_UP_AFTER {
+        h.complete(&effects);
+        let cards = if failed < GIVE_UP_AFTER { 0..0 } else { 1..4 };
+        assert!(asked(&h).into_iter().eq(cards.map(|at| (at, "Nada disso", Asked::Unread))), "after {failed}");
+        h.now += 4.0;
+        effects = h.grab(seen("05-29"));
+    }
+    h.settle(effects);
+
+    let card = h.card(1);
+    let typed = h.send(Event::Command(Command::Correct { card, text: "Tampouco".into() }));
+    assert_eq!(asked(&h)[1], (2, "Tampouco", Asked::Unread), "being looked up");
+    h.settle(typed);
+    assert_eq!(asked(&h)[1], (2, "Tampouco", Asked::Unknown), "a name that finds nothing can be typed again");
+    let typed = h.send(Event::Command(Command::Correct { card, text: TITLES[1].into() }));
+    h.settle(typed);
+    assert_eq!(asked(&h), [(1, "Nada disso", Asked::Unread), (3, "Nada disso", Asked::Unread)]);
+}
+
+#[test]
+fn titles_that_cannot_be_right_are_asked_of_the_player_over_the_cards_and_in_the_window() {
+    let l = Locale::get("pt_br");
     let mut h = Harness::in_match();
-    let asked = h.grab(seen("05-29"));
-    h.complete(&asked);
-    let card = h.card(0);
-    let typed = h.send(Event::Command(Command::Correct { card, text: "Nada disso".into() }));
+    let first = h.grab(seen("05-29"));
+    h.complete(&first);
+    let typed = h.correct([TITLES[0], TITLES[0], TITLES[2]]);
     let effects = h.settle(typed);
-    let first = &controls(&effects).expect("updated").cards[0];
-    assert_eq!((first.name.as_deref(), first.read.as_deref()), (None, Some("Nada disso")));
+    assert_eq!(asked(&h), [(1, TITLES[0], Asked::Twice), (2, TITLES[0], Asked::Twice)]);
+    let twice = ("", l.t("offer.twice"));
+    assert_eq!(tags(&effects), [twice, twice], "nothing is ranked");
+
+    let card = h.card(1);
+    let typed = h.send(Event::Command(Command::Correct { card, text: TITLES[1].into() }));
+    h.settle(typed);
+    assert_eq!(asked(&h), []);
+
+    let held = h.send(add(TITLES[2]));
+    let effects = h.settle(held);
+    assert_eq!(asked(&h), [(3, TITLES[2], Asked::Held)]);
+    assert!(tags(&effects).contains(&("", l.t("offer.held"))));
+    let removed = h.send(Event::Command(Command::RemoveAugment("big_brain".into())));
+    h.settle(removed);
+    assert_eq!(asked(&h), []);
 }
 
 #[test]
@@ -1021,21 +1038,52 @@ fn a_new_catalog_resolves_the_titles_again() {
     let first = h.correct(TITLES);
     h.settle(first);
     assert_eq!(h.engine.session.screen.titles.len(), 3);
-    let effects = h.send(Event::Health(h.engine.backends, Some("snap_newer".into())));
+    let effects = h.send(Event::Health(synced("snap_newer")));
     let cards = &work(&effects).expect("ranked again").offer.as_ref().expect("cards").cards;
     assert!(cards.iter().all(|c| matches!(c, WorkCard::Corrected(_))), "an id may have moved");
 }
 
+/// What the controls window says, and whether something is wrong.
+fn message(effects: &[Effect]) -> Option<(&str, bool)> {
+    controls(effects).expect("updated").message.as_ref().map(|message| (message.text.as_str(), message.wrong))
+}
+
 #[test]
-fn a_health_answer_from_the_backend_replaced_is_not_read() {
-    let mut h = Harness::in_match();
-    let asked = h.grab(seen("05-29"));
-    h.complete(&asked);
-    let old = h.engine.backends;
-    let changed = h.send(Event::Command(Command::BackendChanged));
-    h.settle(changed);
-    let late = h.send(Event::Health(old, Some("snap_other".into())));
-    assert!(!late.contains(&Effect::ForgetCatalog) && work(&late).is_none(), "asked of the old backend");
-    let current = h.send(Event::Health(h.engine.backends, Some("snap_other".into())));
-    assert!(current.contains(&Effect::ForgetCatalog));
+fn outside_a_match_the_window_tells_what_is_waited_for_and_a_game_not_running_is_no_fault() {
+    let mut h = Harness::with(Arc::new(Recorded::default()));
+    let l = Locale::get("pt_br");
+    let effects = h.send(Event::Window(None));
+    assert_eq!(message(&effects), Some((l.t("status.waiting_match"), false)));
+    let effects = h.send(Event::Game(Err(SourceError::Unavailable("no game".into()))));
+    assert!(controls(&effects).is_none(), "the game is not running");
+    assert!(controls(&h.after(DISCONNECT_GRACE_S * 2.0)).is_none());
+
+    let loading = h.send(Event::Window(Some(Window { id: 2, focused: true, language: None })));
+    assert_eq!(message(&loading), Some((l.t("status.loading_match"), false)));
+    let mut other = recorded(&[]);
+    other["gameData"]["gameMode"] = json!("CLASSIC");
+    let effects = h.send(Event::Game(Ok(other)));
+    assert_eq!(message(&effects), Some((l.t("status.unsupported_mode"), false)));
+
+    let mut data = recorded(&[NEEDLESSLY_LARGE_ROD]);
+    data["allPlayers"][PLAYER]["championName"] = json!("Lee Sin");
+    let effects = h.send(Event::Game(Ok(data)));
+    assert_eq!(message(&effects), None, "the overlay says the rest");
+    assert_eq!(controls(&effects).expect("updated").champion.as_ref().map(|c| c.name.as_str()), Some("Lee Sin"));
+    let effects = h.send(Event::Game(Err(SourceError::Timeout)));
+    assert_eq!(message(&effects), Some((l.t("status.live_unavailable"), true)), "in a match it is one");
+}
+
+#[test]
+fn a_backend_that_does_not_answer_is_told_before_the_match_and_asked_until_it_does() {
+    let mut engine = Engine::new(Locale::get("pt_br"), None, true);
+    let effects = engine.handle(Event::Tick, 0.0);
+    assert!(effects.contains(&Effect::CheckHealth), "at launch");
+    let effects = engine.handle(Event::Health(None), 2.0);
+    assert_eq!(message(&effects), Some((Locale::get("pt_br").t("status.backend_unavailable"), true)));
+    assert!(!engine.handle(Event::Tick, HEALTH_EVERY_S - 0.1).contains(&Effect::CheckHealth));
+    assert!(engine.handle(Event::Tick, HEALTH_EVERY_S).contains(&Effect::CheckHealth));
+    let effects = engine.handle(Event::Health(synced("snap")), HEALTH_EVERY_S + 1.0);
+    assert_eq!(message(&effects), Some((Locale::get("pt_br").t("status.waiting_match"), false)));
+    assert!(!engine.handle(Event::Tick, 10.0 * HEALTH_EVERY_S).contains(&Effect::CheckHealth), "it answers");
 }

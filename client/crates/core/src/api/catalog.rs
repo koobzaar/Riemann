@@ -1,6 +1,9 @@
 //! The live-mapping catalog: Live Client numbers and aliases to canonical ids, names, icons.
 
-use std::{collections::HashMap, sync::OnceLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::OnceLock,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +31,9 @@ impl ItemClass {
 #[derive(Debug, Clone, Deserialize)]
 pub struct LiveMapping {
     pub snapshot_id: String,
+    /// The game patch it was built from. An older backend says it only in `/health`.
+    #[serde(default, deserialize_with = "lenient")]
+    pub patch: Option<String>,
     /// Live Client champion alias (lowercase) to canonical champion id.
     pub champions: HashMap<String, String>,
     #[serde(default)]
@@ -93,15 +99,18 @@ impl LiveMapping {
         Some((id.clone(), self.augment_name(id, locale)))
     }
 
-    /// A Legendary typed by the player: its id, or a name in any language that is its alone.
-    pub fn legendary_named(&self, text: &str) -> Option<String> {
-        let text = text.trim();
-        let legendaries: Vec<&str> = named(&self.item_names, text).filter(|id| self.is_legendary(id)).collect();
-        match legendaries[..] {
-            [id] => Some(id.to_owned()),
-            [] => self.is_legendary(text).then(|| text.to_owned()),
-            _ => None,
-        }
+    /// Every augment as `(id, name)`, by name, for the player to pick from. Two of one name also
+    /// say their English one.
+    pub fn augment_choices(&self, locale: &str) -> Vec<(String, String)> {
+        let mut choices: Vec<(String, String)> =
+            self.augment_names.keys().map(|id| (self.augment_name(id, locale), id.clone())).collect();
+        choices.sort();
+        let twins: HashSet<String> =
+            choices.windows(2).filter(|pair| pair[0].0 == pair[1].0).map(|pair| pair[0].0.clone()).collect();
+        let told = |name: String, id: &str| {
+            if twins.contains(&name) { format!("{name} ({})", self.augment_name(id, "en_us")) } else { name }
+        };
+        choices.into_iter().map(|(name, id)| (id.clone(), told(name, &id))).collect()
     }
 
     /// An augment typed by the player: its id, or its name in any language.
@@ -165,13 +174,14 @@ mod tests {
     use crate::testing::fixture;
 
     #[test]
-    fn a_legendary_is_named_in_any_language_and_a_snapshot_without_classes_names_none() {
-        let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
-        for named in ["hextech_gunblade", "Hextech Gunblade", "Pistola Laminar Hextec"] {
-            assert_eq!(mapping.legendary_named(named).as_deref(), Some("hextech_gunblade"), "{named}");
-        }
-        assert_eq!(mapping.legendary_named("needlessly_large_rod"), None, "a component");
-        mapping.item_classes.clear();
-        assert_eq!(mapping.legendary_named("hextech_gunblade"), None, "an older snapshot cannot tell");
+    fn two_augments_of_one_name_can_be_told_apart_in_the_list() {
+        let mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
+        let choices = mapping.augment_choices("pt_br");
+        let of = |id: &str| choices.iter().find(|(known, _)| known == id).map(|(_, name)| name.as_str());
+        assert_eq!(of("dual_wield"), Some("Ataque Duplo (Dual Wield)"));
+        assert_eq!(of("double_strike"), Some("Ataque Duplo (Double Strike)"));
+        assert_eq!(of("goliath"), Some("Golias"));
+        let names: HashSet<&str> = choices.iter().map(|(_, name)| name.as_str()).collect();
+        assert_eq!(names.len(), mapping.augment_names.len(), "no two alike");
     }
 }

@@ -3,7 +3,7 @@
   import Piece from "./Piece.svelte";
   import Scale from "./Scale.svelte";
 
-  let { why, open }: { why: WhyCard; /** Every source of the number, or only the largest. */ open: boolean } = $props();
+  let { why }: { why: WhyCard } = $props();
   const damage = $derived(why.columns[1] !== "");
   const share = (value: number) => `${value * 100}%`;
 </script>
@@ -30,11 +30,11 @@
     <div class="line heads muted">
       <span class="alone"></span><span class="bar"></span><span>{why.columns[0]}</span>{#if damage}<span>{why.columns[1]}</span>{/if}
     </div>
-    {#if open && why.rows.length > why.brief.length}
+    {#if why.brief.length > 0}
       <div class="in-full">{#each why.rows as row, index (index)}{@render line(row, false)}{/each}</div>
       <div class="in-few">{#each why.brief as row, index (index)}{@render line(row, false)}{/each}</div>
     {:else}
-      {#each open ? why.rows : why.brief as row, index (index)}{@render line(row, false)}{/each}
+      {#each why.rows as row, index (index)}{@render line(row, false)}{/each}
     {/if}
     {@render line(why.total, true)}
   {/if}

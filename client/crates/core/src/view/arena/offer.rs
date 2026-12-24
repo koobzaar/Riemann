@@ -4,7 +4,7 @@ use super::{
     super::{
         DesignRect,
         gold::whole,
-        offer::{BadgeView, Notice, OfferView, Rank, Table, TableRow, unread},
+        offer::{BadgeView, Notice, OfferView, Rank, Table, TableRow, asked},
     },
     Arena,
 };
@@ -65,7 +65,7 @@ impl Arena<'_> {
             .collect();
         if self.around.given_up {
             let missed = (0..cards.len()).filter(|index| decision.unread(*index));
-            badges.extend(missed.filter_map(|index| Some(unread(at(index)?, self.pen))));
+            badges.extend(missed.filter_map(|index| Some(asked(at(index)?, "offer.unread", self.pen))));
         }
         badges.sort_by(|a, b| a.card.left.total_cmp(&b.card.left));
         badges

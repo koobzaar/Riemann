@@ -18,6 +18,7 @@ fn ryze(items: Vec<u32>) -> Match {
         mode: GameMode::AramMayhem,
         arena: None,
         alias: "ryze".into(),
+        champion: "Ryze".into(),
         items,
         crit: None,
         clock: 900.0,

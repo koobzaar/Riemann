@@ -226,7 +226,7 @@ export interface WhyCard {
   /** The heads of the two number columns; the second is empty without damage. */
   columns: [string, string];
   rows: WhyRow[];
-  /** The same total in few rows. */
+  /** The same total in few rows; empty when `rows` are few. */
   brief: WhyRow[];
   total: WhyRow | null;
   versus: Versus | null;
@@ -319,34 +319,45 @@ export interface View {
 export type GameMode = "aram_mayhem" | "arena";
 
 export interface Controls {
-  status: string;
-  mode: GameMode | null;
-  champion: string | null;
-  cards: OfferedCard[];
-  chosen: string[];
-  weapon: string | null;
   overlay: boolean;
-  confirm_mayhem: boolean;
-  locale: string;
+  /** `null` outside a match. */
+  champion: Piece | null;
+  mode: GameMode | null;
+  /** `null` while a match goes well. `wrong`: something keeps Riemann from working. */
+  message: { text: string; wrong: boolean } | null;
+  cards: AskedCard[];
+  /** The augments the player holds; `level` is 1 to 3 in Arena. */
+  chosen: { piece: Piece; level: number }[];
+  /** The player can hold one more. */
+  room: boolean;
+  /** Why what the player typed adds none. */
+  refused: string | null;
+  /** The game patch the recommendations come from. */
+  patch: string | null;
 }
 
-export interface OfferedCard {
+/** A card on offer that the player has to name. */
+export interface AskedCard {
   /** The card's identity on screen; a new card has a new one. */
   card: string;
-  /** `null` needs a correction. */
-  name: string | null;
-  /** What was read or typed on it when it resolved to nothing. */
-  read: string | null;
+  /** From 1 on the left. */
+  position: number;
+  /** What was read or typed on it. */
+  text: string;
+  /** `unknown`: the player's text for it names nothing. `twice`: another card reads the same.
+   *  `held`: it reads as an augment the player has. */
+  why: "unread" | "unknown" | "twice" | "held";
 }
+
+export type Theme = "dark" | "light";
 
 export interface Info {
   version: string;
-  backend: string;
-  backend_key: string;
   locale: string;
   /** The player left the language to Windows. */
   auto_locale: boolean;
   locales: { code: string; name: string }[];
+  theme: Theme;
   bar: DesignPoint | null;
   problems: string[];
 }
@@ -367,13 +378,13 @@ export interface Snapshot {
 export type UiCommand =
   | { kind: "overlay"; on: boolean }
   | { kind: "toggle_panel" }
-  | { kind: "confirm_mayhem"; on: boolean }
   | { kind: "correct"; card: string; text: string }
-  | { kind: "chosen"; texts: string[] }
-  | { kind: "bind"; text: string }
+  | { kind: "add_augment"; text: string }
+  | { kind: "remove_augment"; id: string }
   | { kind: "select_build"; ids: string[] }
   | { kind: "switch_build" }
   | { kind: "want"; item: string | null }
   | { kind: "locale"; code: string }
-  | { kind: "backend"; url: string; key: string }
-  | { kind: "bar"; x: number; y: number };
+  | { kind: "theme"; theme: Theme }
+  | { kind: "bar"; x: number; y: number }
+  | { kind: "quit" };

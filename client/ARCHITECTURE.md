@@ -56,7 +56,7 @@ channel. One engine thread owns all state.
 | `capture` | off, 4 Hz, 8 Hz while a panel is up | grabs the probe band, then the card area once the band shows a panel; discards a grab when the window moved, lost focus or was covered |
 | `engine` | per event, 10 Hz tick | `Engine::handle(Event, now) -> Vec<Effect>`, a pure reducer |
 | `analysis-0`, `analysis-1` | per `Work` | resolve titles and ask the backend for rankings |
-| `health` | every 30 s while something is shown | the backend's catalog snapshot |
+| `health` | every 30 s while something is shown, and from the start until the first answer | the backend's catalog snapshot |
 | `ocr-load` | at start, when the titles' language changes, every 30 s after a failure | builds and warms the OCR reader for it |
 | `settings` | per change | saves the settings file, then tells the engine and the pages |
 | `match` | per change | saves what was picked in the match |
@@ -130,7 +130,7 @@ A badge goes when its card does, and not because one frame could not be read:
 The card pressed last is the pick once the panel closes. A press is dropped when a frame with
 every card readable shows it older than 2 s, or another card in its place. In Mayhem an augment
 that is on offer again was not picked, and comes off the list. In Arena the scoreboard decides.
-What the player types in Controls stands in both.
+What the player adds or removes in the Riemann window stands in both.
 
 A Core build is followed until all of it is owned or the player lets go of it. The backend only
 follows a build that has every Legendary owned, in three items at most, so a purchase from outside
@@ -149,7 +149,7 @@ window, or a long outage. The engine's time is the time of day for this, read on
 and then only counted up.
 
 The catalog (`/v1/catalog/live-mapping`, ~120 KB) is cached per game mode and dropped when
-`/health` reports another snapshot, a ranking names one, or the backend address changes.
+`/health` reports another snapshot or a ranking names one.
 Analyses that miss it at once each download it (the one begun last is kept), and a new match
 of the other mode downloads that mode's catalog, so a snapshot is usually downloaded once per
 mode but can be downloaded more.
@@ -165,10 +165,13 @@ mode but can be downloaded more.
   window again resets the exclusion; it shows nothing by rendering an empty view. It stays one
   pixel wide until the page calls `overlay_ready`, and every page load shrinks it again: a page that
   fails to load (a browser error page) never covers the game.
-- **Controls.** A normal window opened from the tray: match status, the offered titles, each in
-  a field to correct (empty when the OCR could not read it), chosen augments (filled in by the
-  picks above), Weapon of Destiny, the overlay switch, the language
-  and the backend address. Closing it hides it.
+- **Controls.** The Riemann window. It opens when the player starts Riemann, so that they see it
+  is on, and says what it is waiting for; closing it leaves Riemann in the tray, whose tooltip says
+  the same. In a match it has the augments held (filled in by the picks above), and a field for
+  each card the engine asks the player to name: unread, read as another one, or as an augment
+  held (`Controls::cards`). The rest is the switch of the overlay, the language and the theme.
+  It is as tall as its page (`fit`). It never opens over a game, and after an update or a fault
+  it comes back as it was, without the focus (`shell/launch.rs`).
 - **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a design stage of
   at least 1920 × 1080 pixels scaled to the window, so an ultrawide screen gets a wider stage and a
   4:3 one a taller stage; the engine sends card bounds already in design pixels. A column that
@@ -190,8 +193,8 @@ mode but can be downloaded more.
 | the overlay page stops answering | loaded again after 12 s of silence, up to twice, then the app starts again |
 | a page's script fails | the error goes to the log |
 
-All of it is written to `%LOCALAPPDATA%\Riemann\riemann.log`, with every change of the status
-shown in Controls. A full log (512 KB) is set aside as `riemann.old.log`.
+All of it is written to `%LOCALAPPDATA%\Riemann\riemann.log`, with every change of the engine's
+status. A full log (512 KB) is set aside as `riemann.old.log`.
 
 ## Two languages
 

@@ -6,11 +6,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use riemann_core::{engine::Controls, view::View};
+use riemann_core::{engine::Controls, i18n::Locale, view::View};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::{CONTROLS, OVERLAY, info::Info};
+use super::{CONTROLS, OVERLAY, controls, info::Info, launch, tray};
 use crate::runtime::{Ocr, Outputs};
 
 /// A fault this soon after the start would most likely follow every start.
@@ -29,12 +29,14 @@ pub struct Snapshot {
 pub struct Bridge {
     app: AppHandle,
     latest: Mutex<Snapshot>,
+    /// What the tray icon says.
+    told: Mutex<String>,
     started: Instant,
 }
 
 impl Bridge {
     pub fn new(app: AppHandle) -> Self {
-        Self { app, latest: Mutex::default(), started: Instant::now() }
+        Self { app, latest: Mutex::default(), told: Mutex::default(), started: Instant::now() }
     }
 
     pub fn settled(&self) -> bool {
@@ -47,6 +49,7 @@ impl Bridge {
         log::error!("{fault}: {}", if again { "starting again" } else { "too soon after the start to try again" });
         log::logger().flush();
         if again {
+            launch::restarting(controls::is_open(&self.app));
             self.app.request_restart();
         } else {
             self.app.exit(1);
@@ -57,11 +60,24 @@ impl Bridge {
         self.latest.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Both pages read the app's state (locale, Build bar spot, backend).
+    /// Both pages read the app's state (locale, theme, Build bar spot).
     pub fn set_info(&self, info: Info) {
         let info = self.keep(info, |latest| &mut latest.info);
         self.emit(OVERLAY, "info", &info);
         self.emit(CONTROLS, "info", &info);
+        self.tell_tray();
+    }
+
+    /// The tray icon says what the window does, for a player who closed it.
+    fn tell_tray(&self) {
+        let latest = self.snapshot();
+        let (Some(info), Some(controls)) = (latest.info, latest.controls) else { return };
+        let text = tray::text(Locale::get(info.locale), &controls);
+        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        if *told != text {
+            told.clone_from(&text);
+            tray::tell(&self.app, text);
+        }
     }
 
     /// Stores `value` as the latest of its kind; the lock is released before any emit.
@@ -88,6 +104,7 @@ impl Outputs for Arc<Bridge> {
     fn controls(&self, controls: Controls) {
         let controls = self.keep(controls, |latest| &mut latest.controls);
         self.emit(CONTROLS, "controls", &controls);
+        self.tell_tray();
     }
 
     fn ocr(&self, ocr: Ocr) {

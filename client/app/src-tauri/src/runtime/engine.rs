@@ -28,7 +28,7 @@ pub struct Wiring<O> {
     pub languages: Arc<Slot<Locale>>,
     pub catalog: Arc<Catalog>,
     pub revision: Arc<AtomicU64>,
-    pub health: SyncSender<u64>,
+    pub health: SyncSender<()>,
     pub capture: Arc<CaptureControl>,
     pub matches: Arc<Slot<Box<Kept>>>,
     pub shared: Arc<Shared>,
@@ -40,7 +40,7 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
     // Windows sets its clock.
     let began = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     let start = Instant::now();
-    let mut status = String::new();
+    let mut status = engine.status();
     // Answers the engine owes itself (work replaced before it started), handled first.
     let mut pending = VecDeque::new();
     loop {
@@ -54,6 +54,10 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
         };
         let effects = engine.handle(event, (began + start.elapsed()).as_secs_f64());
         wiring.revision.store(engine.revision(), Ordering::Release);
+        if engine.status() != status {
+            status = engine.status();
+            log::info!("{status:?}");
+        }
         for effect in effects {
             match effect {
                 Effect::ForgetCatalog => wiring.catalog.forget(),
@@ -62,7 +66,7 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
                         pending.push_back(analysis::stale(&replaced));
                     }
                 }
-                Effect::CheckHealth(asked) => match wiring.health.try_send(asked) {
+                Effect::CheckHealth => match wiring.health.try_send(()) {
                     // The engine asks again once the check queued is answered.
                     Ok(()) | Err(TrySendError::Full(_)) => {}
                     Err(TrySendError::Disconnected(_)) => return,
@@ -74,11 +78,7 @@ pub fn run<O: Outputs>(mut engine: Engine, wiring: Wiring<O>) {
                 }
                 Effect::Controls(controls) => {
                     wiring.shared.in_match.store(controls.mode.is_some(), Ordering::Release);
-                    if controls.status != status {
-                        log::info!("{}", controls.status);
-                        status.clone_from(&controls.status);
-                    }
-                    wiring.outputs.controls(controls);
+                    wiring.outputs.controls(*controls);
                 }
                 Effect::Capture(order) => wiring.capture.set(order),
                 Effect::Keep(kept) => {

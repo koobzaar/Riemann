@@ -48,7 +48,7 @@ pub struct WhyCard {
     /// The heads of the two number columns.
     pub columns: (String, String),
     pub rows: Vec<WhyRow>,
-    /// The same total in few rows.
+    /// The same total in few rows, for a column short of room; empty when `rows` are few.
     pub brief: Vec<WhyRow>,
     pub total: Option<WhyRow>,
     pub versus: Option<Versus>,
@@ -102,6 +102,8 @@ impl WhyCard {
             (drawn, total)
         };
         let (rows, bar) = draw(&account.rows, false);
+        let short = account.brief();
+        let brief = if short.len() < rows.len() { draw(&short, true).0 } else { Vec::new() };
         let any = rows.iter().any(|row| !row.damage.is_empty());
         let damage = account.damage.filter(|damage| any || *damage != 0);
         Self {
@@ -119,7 +121,7 @@ impl WhyCard {
                 bar,
             }),
             rows,
-            brief: draw(&account.brief(), true).0,
+            brief,
             ..Self::plain(piece, pen)
         }
     }

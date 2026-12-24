@@ -112,6 +112,7 @@ impl Moment {
                 mode: GameMode::AramMayhem,
                 arena: None,
                 alias: self.champion.into(),
+                champion: self.champion.into(),
                 items: self.bag.iter().map(|id| number(id)).collect(),
                 crit: None,
                 clock: 700.0,

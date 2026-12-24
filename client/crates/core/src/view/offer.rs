@@ -11,7 +11,7 @@ use super::{
     why::{self, WhyCard, percent},
 };
 use crate::{
-    analysis::{Badge, Items, Offered},
+    analysis::{Badge, Doubt, Items, Offered},
     why::Tone,
 };
 
@@ -70,16 +70,16 @@ pub struct OfferView {
     pub held: Option<Held>,
 }
 
-/// The badge of a card nobody could read.
-pub(super) fn unread(card: DesignRect, pen: Pen<'_>) -> BadgeView {
+/// The badge of a card the player has to name.
+pub(super) fn asked(card: DesignRect, why: &str, pen: Pen<'_>) -> BadgeView {
     BadgeView {
         card,
         id: String::new(),
         best: false,
-        tag: pen.l.t("offer.unread").to_owned(),
+        tag: pen.l.t(why).to_owned(),
         tag_tone: Tone::Plain,
         piece: None,
-        line: pen.l.t("offer.unread_text").to_owned(),
+        line: pen.l.t("offer.name_it").to_owned(),
         extra: String::new(),
         value: String::new(),
         tone: Tone::Muted,
@@ -154,8 +154,15 @@ pub(super) fn offer(
     // A first reading often fails while the card is still moving: not worth a word yet.
     if around.given_up {
         let untitled = offered.titles.iter().enumerate().filter(|(_, title)| title.is_none());
-        badges.extend(untitled.filter_map(|(position, _)| Some(unread(at(position)?, pen))));
+        badges.extend(untitled.filter_map(|(position, _)| Some(asked(at(position)?, "offer.unread", pen))));
     }
+    badges.extend(offered.doubts.iter().filter_map(|(position, doubt)| {
+        let why = match doubt {
+            Doubt::Twice => "offer.twice",
+            Doubt::Held => "offer.held",
+        };
+        Some(asked(at(*position)?, why, pen))
+    }));
     badges.sort_by(|a, b| a.card.left.total_cmp(&b.card.left));
     if there.is_empty() {
         return (badges, None);

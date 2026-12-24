@@ -16,13 +16,12 @@ const WEAPON_OF_DESTINY: &str = "weapon_of_destiny";
 
 impl Engine {
     pub(super) fn on_game(&mut self, read: Result<Value, SourceError>, now: f64) {
-        // An outage that outlasted the grace since the last tick ends the match before the
-        // reading is parsed, so the old match's confirmation of ARAM cannot carry over.
+        // An outage may have outlasted the grace since the last tick.
         if read.is_ok() && self.outage.take_if(|outage| now - outage.since >= DISCONNECT_GRACE_S).is_some() {
             self.apply_match(None, now);
         }
         let parsed = match read {
-            Ok(data) => parse_match(&data, self.confirm_mayhem, self.crit_unit).map_err(Some),
+            Ok(data) => parse_match(&data, self.crit_unit).map_err(Some),
             Err(_) => Err(None),
         };
         match parsed {
@@ -70,6 +69,7 @@ impl Engine {
         }
         if let Some(previous) = previous.as_ref().filter(|p| p.alias == NEEKO) {
             game.alias.clone_from(&previous.alias);
+            game.champion.clone_from(&previous.champion);
         }
         self.see_legendaries(&game);
         let bound = self.bind_first_legendary_in(&game);

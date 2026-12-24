@@ -1,4 +1,3 @@
-import "./controls.css";
 import { mount } from "svelte";
 import Controls from "./Controls.svelte";
 import { reportErrors } from "./lib/bridge";

@@ -95,6 +95,10 @@ impl Analyzer {
             current.check()?;
             let title = match card {
                 WorkCard::Read(card) => return Ok(card.clone()),
+                // Picked from the list of all augments: the evaluator knows their names only.
+                WorkCard::Corrected(id) if mapping.augment_names.contains_key(id) => {
+                    return Ok(Card { title: mapping.augment_name(id, reading), ..Card::default() });
+                }
                 WorkCard::Corrected(text) | WorkCard::Refused(text) | WorkCard::Known(_, text) => {
                     return Ok(Card { title: text.clone(), ..Card::default() });
                 }

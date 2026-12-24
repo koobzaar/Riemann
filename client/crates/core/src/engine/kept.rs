@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Effect, Engine, FirstLegendary, game::NEEKO};
 use crate::{
-    api::{AugmentBindings, GameMode},
+    api::{AugmentBindings, GameMode, readable_id},
     arena::History,
     game::Match,
 };
@@ -80,7 +80,10 @@ impl Engine {
         let Some(kept) = self.kept.as_ref().filter(|kept| kept.is_of(game, self.session.began)) else {
             return;
         };
-        game.alias.clone_from(&kept.champion);
+        if game.alias != kept.champion {
+            game.champion = readable_id(&kept.champion);
+            game.alias.clone_from(&kept.champion);
+        }
         self.session.picks.clone_from(&kept.picks);
         if let (Some(arena), Some(now)) = (&kept.arena, game.arena.as_deref_mut()) {
             now.augments.clone_from(&arena.augments);

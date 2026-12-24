@@ -21,7 +21,7 @@ fn data(count: usize) -> Value {
 }
 
 fn parsed(v: &Value) -> Request {
-    *parse_match(v, false, None).expect("match").arena.expect("Arena")
+    *parse_match(v, None).expect("match").arena.expect("Arena")
 }
 
 #[test]

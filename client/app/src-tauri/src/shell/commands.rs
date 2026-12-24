@@ -8,10 +8,10 @@ use riemann_core::{
     view::{DesignPoint, DesignRect},
 };
 use serde::Deserialize;
-use tauri::State;
+use tauri::{AppHandle, State, WebviewWindow};
 
-use super::{App, Change, bridge::Snapshot};
-use crate::settings::backend_url;
+use super::{App, Change, bridge::Snapshot, controls};
+use crate::settings::Theme;
 
 /// A script error with its stack, cut there.
 const MAX_MESSAGE: usize = 1000;
@@ -28,6 +28,22 @@ pub fn strings(app: State<'_, App>) -> HashMap<&'static str, &'static str> {
     app.locale().strings()
 }
 
+/// Every augment of the match being played, as `(id, name)`, for the player to pick from.
+#[tauri::command]
+pub fn augments(app: State<'_, App>) -> Vec<(String, String)> {
+    let mode = app.bridge.snapshot().controls.and_then(|controls| controls.mode);
+    let catalog = mode.and_then(|mode| app.runtime.catalog.cached(mode));
+    catalog.map(|catalog| catalog.augment_choices(app.locale().backend())).unwrap_or_default()
+}
+
+/// How tall the controls page is, in physical pixels.
+#[tauri::command]
+pub fn fit(window: WebviewWindow, height: f64) {
+    if window.label() == super::CONTROLS {
+        controls::report("fit", controls::fit(&window, height));
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum UiCommand {
@@ -35,19 +51,17 @@ pub enum UiCommand {
         on: bool,
     },
     TogglePanel,
-    ConfirmMayhem {
-        on: bool,
-    },
-    /// The player's reading of the title of a card, named as `OfferedCard::card` gives it.
+    /// The player's reading of the title of a card, named as `AskedCard::card` gives it.
     Correct {
         card: String,
         text: String,
     },
-    Chosen {
-        texts: Vec<String>,
-    },
-    Bind {
+    /// An id, or what the player typed.
+    AddAugment {
         text: String,
+    },
+    RemoveAugment {
+        id: String,
     },
     SelectBuild {
         ids: Vec<String>,
@@ -60,30 +74,28 @@ pub enum UiCommand {
     Locale {
         code: String,
     },
-    Backend {
-        url: String,
-        #[serde(default)]
-        key: String,
+    Theme {
+        theme: Theme,
     },
     /// The Build bar's new spot, in design px.
     Bar {
         x: f64,
         y: f64,
     },
+    Quit,
 }
 
 /// Never waits: the engine and the settings worker take it from a queue.
 #[tauri::command]
-pub fn send(app: State<'_, App>, command: UiCommand) -> Result<(), &'static str> {
+pub fn send(handle: AppHandle, app: State<'_, App>, command: UiCommand) -> Result<(), &'static str> {
     match command {
         UiCommand::Overlay { on } => app.apply(Change::Overlay(on)),
         UiCommand::TogglePanel => app.send(Command::TogglePanel),
-        UiCommand::ConfirmMayhem { on } => app.send(Command::ConfirmMayhem(on)),
         UiCommand::Correct { card, text } => {
             app.send(Command::Correct { card: card.parse().map_err(|_| "error.card")?, text })
         }
-        UiCommand::Chosen { texts } => app.send(Command::Chosen(texts)),
-        UiCommand::Bind { text } => app.send(Command::Bind(text)),
+        UiCommand::AddAugment { text } => app.send(Command::AddAugment(text)),
+        UiCommand::RemoveAugment { id } => app.send(Command::RemoveAugment(id)),
         UiCommand::SelectBuild { ids } => app.send(Command::SelectBuild(ids)),
         UiCommand::SwitchBuild => app.send(Command::SwitchBuild),
         UiCommand::Want { item } => app.send(Command::Want(item)),
@@ -91,10 +103,12 @@ pub fn send(app: State<'_, App>, command: UiCommand) -> Result<(), &'static str>
             app.apply(Change::Locale(code))
         }
         UiCommand::Locale { .. } => Err("error.locale"),
-        UiCommand::Backend { url, key } => {
-            app.apply(Change::Backend(backend_url(&url).ok_or("error.backend_url")?, key.trim().to_owned()))
-        }
+        UiCommand::Theme { theme } => app.apply(Change::Theme(theme)),
         UiCommand::Bar { x, y } => app.apply(Change::Bar(DesignPoint { x, y }.on_stage().ok_or("error.bar")?)),
+        UiCommand::Quit => {
+            handle.exit(0);
+            Ok(())
+        }
     }
 }
 
@@ -111,7 +125,7 @@ pub fn regions(app: State<'_, App>, clicks: Vec<DesignRect>, hovers: Vec<DesignR
 /// The overlay page loaded and runs: only now may the window cover the game. A page that
 /// failed to load never calls this, so its error stays a pixel wide.
 #[tauri::command]
-pub fn overlay_ready(app: State<'_, App>, window: tauri::WebviewWindow) {
+pub fn overlay_ready(app: State<'_, App>, window: WebviewWindow) {
     if window.label() == super::OVERLAY {
         app.overlay.loaded();
     }
@@ -119,7 +133,7 @@ pub fn overlay_ready(app: State<'_, App>, window: tauri::WebviewWindow) {
 
 /// The overlay page's answer to a `pulse`.
 #[tauri::command]
-pub fn overlay_alive(app: State<'_, App>, window: tauri::WebviewWindow) {
+pub fn overlay_alive(app: State<'_, App>, window: WebviewWindow) {
     if window.label() == super::OVERLAY {
         app.overlay.alive();
     }
@@ -127,7 +141,7 @@ pub fn overlay_alive(app: State<'_, App>, window: tauri::WebviewWindow) {
 
 /// What failed in a page's script, for the log.
 #[tauri::command]
-pub fn page_error(window: tauri::WebviewWindow, message: String) {
+pub fn page_error(window: WebviewWindow, message: String) {
     log::warn!("{} page: {}", window.label(), message.chars().take(MAX_MESSAGE).collect::<String>());
 }
 

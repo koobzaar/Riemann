@@ -24,11 +24,10 @@ export function play(target: HTMLElement, query: URLSearchParams) {
   let over: DesignRect | null = null;
   let info: Info = {
     version: "0.0.0",
-    backend: "",
-    backend_key: "",
     locale,
     auto_locale: false,
     locales: [],
+    theme: query.get("theme") === "light" ? "light" : "dark",
     bar: null,
     problems: [],
   };

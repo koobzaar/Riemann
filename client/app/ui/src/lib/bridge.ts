@@ -19,6 +19,10 @@ export interface Events {
 
 export const snapshot = () => invoke<Snapshot>("snapshot");
 export const strings = () => invoke<Strings>("strings");
+/** Every augment of the match being played, as id and name. */
+export const augments = () => invoke<[string, string][]>("augments");
+/** How tall the controls page is, in physical pixels. */
+export const fit = (height: number) => invoke("fit", { height });
 
 /** Resolves to the locale key of the refusal, or null when Rust took the command. */
 export async function send(command: UiCommand): Promise<string | null> {

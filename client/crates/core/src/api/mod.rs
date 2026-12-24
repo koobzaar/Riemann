@@ -36,7 +36,7 @@ impl GameMode {
 /// Display names per backend locale code (`en_us`, `pt_br`).
 pub type LocalizedNames = HashMap<String, HashMap<String, String>>;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Health {
     pub snapshot_id: Option<String>,
     /// The game patch the snapshot was built from.

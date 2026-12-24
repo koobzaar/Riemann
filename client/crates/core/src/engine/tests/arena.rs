@@ -178,7 +178,8 @@ fn only_a_confirmed_card_consumes_a_slot_and_manual_corrections_keep_the_level()
     let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
     h.settle(effects);
     assert_eq!(h.engine.session.picks.chosen, ["adapt"]);
-    let effects = h.send(Event::Command(Command::Chosen(vec!["Matriosca +2".into()])));
+    h.send(Event::Command(Command::RemoveAugment("adapt".into())));
+    let effects = h.send(add("Matriosca +2"));
     let req = work(&effects).and_then(|w| w.game.arena.as_ref()).expect("corrected Arena request");
     assert_eq!(req.augments["nesting_doll"], 2);
     assert!(!req.augments.contains_key("adapt"));
@@ -521,9 +522,10 @@ fn reads(h: &mut Harness, texts: &[&'static str]) {
 fn the_scoreboard_replaces_the_followed_augments_and_tells_the_opponents() {
     let (backend, mut h) = ranked();
     // Nesting Doll was swapped away since; the anvil settles an icon that three augments share.
-    let picks = vec!["Bigorna de Aposta".to_owned(), "Matriosca +2".to_owned()];
-    let effects = h.send(Event::Command(Command::Chosen(picks)));
-    h.settle(effects);
+    for pick in ["Bigorna de Aposta", "Matriosca +2"] {
+        let effects = h.send(add(pick));
+        h.settle(effects);
+    }
     reads(&mut h, &["Xin Zhao", "Porradeiro", "Kai'Sa"]);
     let effects = h.grab(scoreboard(true));
     let view = rendered(&effects).expect("redrawn");
@@ -610,7 +612,7 @@ fn the_scoreboard_decides_over_a_press_and_is_read_again_when_reopened() {
     let effects = h.grab(gone());
     h.settle(effects);
     assert_eq!(h.engine.session.picks.chosen, held, "the press is not counted on top");
-    let effects = h.send(Event::Command(Command::Chosen(vec!["Matriosca".into()])));
+    let effects = h.send(add("Matriosca"));
     h.settle(effects);
     reads(&mut h, &["Xin Zhao", "Porradeiro", "Kai'Sa"]);
     let effects = h.grab(scoreboard(true));

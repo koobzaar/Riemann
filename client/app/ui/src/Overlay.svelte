@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync, onMount } from "svelte";
+  import "./lib/theme.css";
   import "./overlay/stage.css";
   import { alive as answer, on, ready, send, snapshot, type Cursor } from "./lib/bridge";
   import type { DesignPoint, Info, View } from "./lib/types";
@@ -101,7 +102,15 @@
 
 <div bind:this={root}>
   {#if view}
-    <Stage {view} {stage} bar={shown} {hovered} theme="light" open onmove={move} ondrop={drop} />
+    <Stage
+      {view}
+      {stage}
+      bar={shown}
+      {hovered}
+      theme={info?.theme ?? "dark"}
+      onmove={move}
+      ondrop={drop}
+    />
   {/if}
 </div>
 

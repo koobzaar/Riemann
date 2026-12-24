@@ -16,7 +16,6 @@
     mode,
     focus,
     faded,
-    open,
   }: {
     panel: PanelView;
     /** Where the panel is. */
@@ -26,7 +25,6 @@
     focus: string | null;
     /** The mouse is over the shop, whose descriptions open here. */
     faded: boolean;
-    open: boolean;
   } = $props();
 
   const column = $derived(besideShop(at, stage, mode));
@@ -45,9 +43,9 @@
   class:faded
   style:transform="translate({column.x}px, {column.y}px)"
   style:width="{column.width}px"
-  {@attach fitted(column.room, why, panel.against, open)}
+  {@attach fitted(column.room, why, panel.against)}
 >
-  {#if why}<Guard fresh={panel}><WhyPanel {why} {open} /></Guard>{/if}
+  {#if why}<Guard fresh={panel}><WhyPanel {why} /></Guard>{/if}
   {#if panel.against}<Guard fresh={panel}><AgainstCard against={panel.against} alone={why === null} /></Guard>{/if}
 </aside>
 

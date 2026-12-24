@@ -20,7 +20,7 @@ use std::sync::{
 pub use arena::LastDecision;
 pub use catalog::Catalog;
 pub use items::{BuildOption, Items, LastItems, MAX_ITEMS, Matchup, TearOffer};
-pub use offer::{BackendFailure, Badge, CardTitle, OfferStatus, Offered, Pivot, Trio};
+pub use offer::{BackendFailure, Badge, CardTitle, Doubt, OfferStatus, Offered, Pivot, Trio};
 pub use rows::{ItemRow, TEAR_ID, TearState};
 pub(crate) use rows::{grown_from, stacking};
 pub use sales::Sale;

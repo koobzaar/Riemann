@@ -25,8 +25,8 @@ pub fn game(input: &GameInput) -> Result<Box<dyn GameSource>, SourceError> {
     })
 }
 
-pub fn backend(url: &str, key: &str) -> Arc<dyn Backend> {
-    Arc::new(HttpBackend::new(url, key))
+pub fn backend(url: &str) -> Arc<dyn Backend> {
+    Arc::new(HttpBackend::new(url))
 }
 
 #[cfg(windows)]

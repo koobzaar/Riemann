@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DesignPoint, View } from "../lib/types";
+  import type { DesignPoint, Theme, View } from "../lib/types";
   import { SHOP, under } from "./focus";
   import Guard from "./Guard.svelte";
   import { barUnder, panelAt, panelRoom, stripAt, type Stage } from "./layout";
@@ -15,7 +15,6 @@
     bar,
     hovered,
     theme,
-    open,
     onmove,
     ondrop,
   }: {
@@ -25,9 +24,7 @@
     bar: DesignPoint;
     /** The key of the region under the cursor. */
     hovered: string | null;
-    theme: "light" | "graphite";
-    /** Every source of a number in its card, not only the largest. */
-    open: boolean;
+    theme: Theme;
     onmove: (bar: DesignPoint) => void;
     ondrop: (keep: boolean) => void;
   } = $props();
@@ -44,7 +41,7 @@
 
 <div class="stage" data-theme={theme} style:width="{stage.width}px" style:height="{stage.height}px" style:transform="scale({stage.scale})">
   {#if view.cards.length > 0}
-    <OfferSides {view} {stage} hovered={under(hovered, "pick")} {open} />
+    <OfferSides {view} {stage} hovered={under(hovered, "pick")} />
   {:else if strip}
     <Guard fresh={view}>
       <Strip {strip} offline={view.offline} {at} scale={stage.scale} onmove={moveStrip} {ondrop} bind:height />
@@ -64,7 +61,7 @@
       />
     </Guard>
     <Guard fresh={view}>
-      <ShopSide {panel} {at} {stage} mode={view.mode} {focus} faded={hovered === SHOP} {open} />
+      <ShopSide {panel} {at} {stage} mode={view.mode} {focus} faded={hovered === SHOP} />
     </Guard>
   {:else if view.offline}
     <div class="alone" style:transform="translate({at.x}px, {at.y}px)"><Quiet offline={view.offline} /></div>

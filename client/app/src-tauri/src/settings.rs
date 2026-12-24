@@ -13,38 +13,34 @@ use serde::{Deserialize, Serialize};
 
 use crate::files;
 
-/// A build for players of a hosted backend sets `RIEMANN_DEFAULT_BACKEND` to its address.
-pub const DEFAULT_BACKEND: &str = match option_env!("RIEMANN_DEFAULT_BACKEND") {
-    Some(url) => url,
-    None => "http://127.0.0.1:8000",
-};
 /// A settings file is a few hundred bytes; anything past this is not one.
 const MAX_BYTES: u64 = 64 * 1024;
+
+/// The colours of the overlay and of the controls window. A name this version does not know, from a newer one, is the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    Light,
+    #[default]
+    #[serde(other)]
+    Dark,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub backend: String,
-    /// Sent as `X-Riemann-Key` to a hosted backend; empty for one on this machine.
-    pub backend_key: String,
     /// A locale code (`pt_br`); empty follows the Windows display language.
     pub locale: String,
     pub game: GameInput,
     pub overlay: bool,
+    pub theme: Theme,
     /// Where the player dragged the Build bar; `None` keeps the default spot.
     pub bar: Option<DesignPoint>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            backend: DEFAULT_BACKEND.into(),
-            backend_key: String::new(),
-            locale: String::new(),
-            game: GameInput::Live,
-            overlay: true,
-            bar: None,
-        }
+        Self { locale: String::new(), game: GameInput::Live, overlay: true, theme: Theme::default(), bar: None }
     }
 }
 
@@ -52,38 +48,8 @@ impl Settings {
     /// Values a hand-edited or damaged file can hold that the app cannot use go back to their
     /// defaults.
     fn usable(self) -> Self {
-        Self {
-            backend: backend_url(&self.backend).unwrap_or_else(|| DEFAULT_BACKEND.into()),
-            bar: self.bar.and_then(DesignPoint::on_stage),
-            ..self
-        }
+        Self { bar: self.bar.and_then(DesignPoint::on_stage), ..self }
     }
-}
-
-/// An `http`/`https` base address the client can append its paths to, without the trailing
-/// slash; `None` for anything else.
-pub fn backend_url(raw: &str) -> Option<String> {
-    let (scheme, rest) = raw.trim().trim_end_matches('/').split_once("://")?;
-    let scheme = ["http", "https"].into_iter().find(|known| scheme.eq_ignore_ascii_case(known))?;
-    let authority = rest.split('/').next().unwrap_or_default();
-    let breaks_paths = |c: char| c.is_whitespace() || matches!(c, '?' | '#' | '@' | '\\');
-    (valid_authority(authority) && !rest.contains(breaks_paths)).then(|| format!("{scheme}://{rest}"))
-}
-
-/// `host[:port]`: a DNS name or IPv4 address, or a bracketed IPv6 one, and a nonzero port.
-fn valid_authority(authority: &str) -> bool {
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) if !port.contains(']') => (host, Some(port)),
-        _ => (authority, None),
-    };
-    let port_ok = port.is_none_or(|port| port.parse::<u16>().is_ok_and(|port| port != 0));
-    let host_ok = match host.strip_prefix('[').and_then(|v6| v6.strip_suffix(']')) {
-        Some(v6) => v6.parse::<std::net::Ipv6Addr>().is_ok(),
-        None => host
-            .split('.')
-            .all(|label| !label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')),
-    };
-    port_ok && host_ok
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -211,13 +177,12 @@ mod tests {
         assert!(store.change(|s| s.bar = Some(DesignPoint { x: 40.0, y: 300.0 })).is_none(), "nothing new");
         assert_eq!(at(scratch.file()).0.get().bar, Some(DesignPoint { x: 40.0, y: 300.0 }));
 
-        // A file from a version that knew only some fields.
-        fs::write(scratch.file(), r#"{ "backend": "https://riemann.example/", "overlay": false }"#).expect("written");
+        // A file from an older version: a setting since gone, and none of the newer ones.
+        fs::write(scratch.file(), r#"{ "backend": "http://127.0.0.1:8000", "overlay": false }"#).expect("written");
         let (store, _, error) = at(scratch.file());
         assert!(error.is_none());
         let settings = store.get();
-        assert_eq!((settings.backend.as_str(), settings.overlay), ("https://riemann.example", false));
-        assert_eq!(settings.game, GameInput::Live);
+        assert_eq!((settings.overlay, settings.game), (false, GameInput::Live));
     }
 
     #[test]
@@ -237,36 +202,12 @@ mod tests {
     fn unusable_values_in_the_file_fall_back_to_their_defaults() {
         let scratch = Scratch::new("unusable");
         fs::create_dir_all(&scratch.0).expect("folder");
-        fs::write(scratch.file(), r#"{ "backend": "ftp://x", "bar": { "x": -5.0, "y": 1e308 } }"#).expect("written");
-        let settings = at(scratch.file()).0.get();
-        assert_eq!(settings.backend, DEFAULT_BACKEND);
+        let file = r#"{ "theme": "neon", "bar": { "x": -5.0, "y": 1e308 } }"#;
+        fs::write(scratch.file(), file).expect("written");
+        let (store, _, error) = at(scratch.file());
+        assert!(error.is_none());
+        let settings = store.get();
+        assert_eq!(settings.theme, Theme::Dark);
         assert_eq!(settings.bar, Some(DesignPoint { x: 0.0, y: 1e308 }), "the page knows where its stage ends");
-    }
-
-    #[test]
-    fn a_backend_address_is_a_base_the_paths_append_to() {
-        assert_eq!(backend_url(" HTTP://127.0.0.1:8000/ ").as_deref(), Some("http://127.0.0.1:8000"));
-        assert_eq!(backend_url("https://riemann.example/api").as_deref(), Some("https://riemann.example/api"));
-        assert_eq!(backend_url("http://[::1]:8000").as_deref(), Some("http://[::1]:8000"));
-        assert_eq!(backend_url("http://localhost").as_deref(), Some("http://localhost"));
-        let broken = [
-            "http:// /bad",
-            "http://host?q=1",
-            "http://user@host",
-            "http://",
-            "ftp://host",
-            "host:8000",
-            "http://:8000",
-            "http://host:",
-            "http://host:0",
-            "http://host:70000",
-            "http://a..b",
-            "http://[::1",
-            "http://[nope]:80",
-            "http://host:80:80",
-        ];
-        for broken in broken {
-            assert_eq!(backend_url(broken), None, "{broken}");
-        }
     }
 }

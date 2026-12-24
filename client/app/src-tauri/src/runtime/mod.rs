@@ -118,7 +118,7 @@ impl Shared {
 pub struct Inputs {
     pub game: Box<dyn GameSource>,
     pub frames: Box<dyn FrameSource>,
-    pub backend: Arc<Swap<dyn Backend>>,
+    pub backend: Arc<dyn Backend>,
     pub reader: Arc<Swap<dyn TitleReader>>,
     pub build_reader: BuildReader,
     /// Where the match being played is saved.
@@ -130,6 +130,7 @@ pub struct Inputs {
 pub struct Runtime {
     pub events: SyncSender<Event>,
     pub shared: Arc<Shared>,
+    pub catalog: Arc<Catalog>,
 }
 
 /// Starts a thread that the app cannot do without.
@@ -152,7 +153,7 @@ pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc
     let matches = Arc::new(slot::Slot::default());
     let capture = Arc::new(capture_thread::CaptureControl::default());
     let analyzer = Analyzer {
-        backend: Arc::clone(&inputs.backend) as Arc<dyn Backend>,
+        backend: Arc::clone(&inputs.backend),
         reader: Arc::clone(&inputs.reader) as Arc<dyn TitleReader>,
         catalog: Arc::new(Catalog::default()),
         last_items: Arc::default(),
@@ -172,6 +173,7 @@ pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc
         shared: Arc::clone(&shared),
         outputs: outputs.clone(),
     };
+    let catalog = Arc::clone(&analyzer.catalog);
     spawn("engine", &outputs, move || engine::run(engine, wiring))?;
     for n in 0..WORKERS {
         let (slot, analyzer, events) = (Arc::clone(&slot), analyzer.clone(), events.clone());
@@ -196,5 +198,5 @@ pub fn start(engine: Engine, inputs: Inputs, outputs: impl Outputs, overlay: Arc
     }
     let (tracker_shared, tracker_events) = (Arc::clone(&shared), events.clone());
     spawn("tracker", &outputs, move || tracker::track(&tracker_shared, overlay.as_ref(), &tracker_events))?;
-    Ok(Runtime { events, shared })
+    Ok(Runtime { events, shared, catalog })
 }

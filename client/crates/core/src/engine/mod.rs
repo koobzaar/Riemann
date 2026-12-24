@@ -22,17 +22,16 @@ use serde::{Deserialize, Serialize};
 pub use self::{
     event::{Capture, Command, Effect, Event, Window},
     kept::Kept,
-    output::{CaptureOrder, CaptureRate, Controls, OfferedCard},
+    output::{Asked, AskedCard, CaptureOrder, CaptureRate, Chosen, Controls, Message, Status},
 };
 use self::{
     kept::Picks,
-    output::Status,
     pick::Press,
     shown::{Closed, Course, Shown},
 };
 use crate::{
     analysis::{Analysis, BackendFailure, Items, Work, WorkOffer},
-    api::{AugmentBindings, LiveMapping},
+    api::{AugmentBindings, Health, LiveMapping, Unnamed},
     game::{CritUnit, Match},
     i18n::Locale,
     rules::DisplayState,
@@ -61,7 +60,7 @@ const INCOMPLETE_GRACE_S: f64 = 2.0;
 /// A failed grab keeps what is shown while the last good frame is this recent.
 const SAMPLE_MAX_AGE_S: f64 = 0.75;
 /// While something is shown, the backend is asked this often whether its catalog changed. Every
-/// analysis notices it too.
+/// analysis notices it too. Before a match it is asked until it answers once.
 const HEALTH_EVERY_S: f64 = 30.0;
 /// The strip tells of a build that changed by itself for this long.
 const NEWS_S: f64 = 15.0;
@@ -124,6 +123,8 @@ struct Session {
     minimized: bool,
     display: DisplayState,
     screen: Screen,
+    /// What the player last typed for an augment, when it named none.
+    refused: Option<(String, Unnamed)>,
     submitted: Option<u64>,
     retry_at: Option<f64>,
     /// Readings in a row that left a card of this offer without a title.
@@ -144,11 +145,12 @@ struct Outage {
 pub struct Engine {
     locale: Locale,
     crit_unit: Option<CritUnit>,
-    confirm_mayhem: bool,
     overlay: bool,
     window: Option<Window>,
     outage: Option<Outage>,
     kept: Option<Kept>,
+    /// Whether the backend answers, as far as is known outside a match.
+    reached: Option<bool>,
     /// When the first analysis that the backend failed to answer was asked for.
     silent_since: Option<f64>,
     /// When the backend last answered in this match.
@@ -162,14 +164,14 @@ pub struct Engine {
     in_flight: Vec<(u64, f64)>,
     forget_catalog: bool,
     health: (bool, f64),
+    /// The game patch of the backend's data, as it last said.
+    patch: Option<String>,
     status: Status,
     session: Session,
     /// Counts changes to `session.shown`, across matches: part of the view's key.
     shown_changes: u64,
     /// Counts the matches: a grab ordered in an earlier one is not read.
     matches: u64,
-    /// Counts backend changes: a health answer from an earlier backend is not read.
-    backends: u64,
     sent: output::Sent,
 }
 
@@ -180,11 +182,11 @@ impl Engine {
         Self {
             locale,
             crit_unit,
-            confirm_mayhem: false,
             overlay,
             window: None,
             outage: None,
             kept: None,
+            reached: None,
             silent_since: None,
             answered_at: None,
             catalog: None,
@@ -193,11 +195,11 @@ impl Engine {
             in_flight: Vec::with_capacity(MAX_IN_FLIGHT),
             forget_catalog: false,
             health: (false, f64::NEG_INFINITY),
+            patch: None,
             status: Status::WaitingMatch,
             session: Session::default(),
             shown_changes: 0,
             matches: 0,
-            backends: 0,
             sent: output::Sent::default(),
         }
     }
@@ -214,7 +216,7 @@ impl Engine {
             Event::Game(read) => self.on_game(read, now),
             Event::Capture(game, capture) => self.on_capture(game, capture, now),
             Event::Analyzed(revision, result) => self.on_analyzed(revision, result, now),
-            Event::Health(asked, snapshot) => self.on_health(asked, snapshot),
+            Event::Health(health) => self.on_health(health),
             Event::Command(command) => self.on_command(command),
             Event::ReaderReady => self.on_reader_ready(),
             Event::Tick => {}
@@ -265,9 +267,11 @@ impl Engine {
         self.matches += 1;
         self.catalog = None;
         self.awaited = None;
+        self.patch = None;
         self.shown_changes += 1;
-        self.confirm_mayhem = false;
-        self.silent_since = None;
+        if self.silent_since.take().is_some() {
+            self.reached = None;
+        }
         self.answered_at = None;
         self.invalidate(true);
     }
@@ -293,18 +297,21 @@ impl Engine {
     /// A backend that answers with another snapshot than the catalog in use re-synced.
     /// What is shown keeps its catalog until the new one arrives: the comparison is with the
     /// catalog in use, else the one on its way.
-    fn on_health(&mut self, asked: u64, snapshot: Option<String>) {
+    fn on_health(&mut self, health: Option<Health>) {
         self.health.0 = false;
-        if asked != self.backends || self.session.game.as_ref().is_some_and(|g| g.arena.is_some()) {
+        self.reached = Some(health.is_some());
+        if self.session.game.as_ref().is_some_and(|g| g.arena.is_some()) {
             return;
         }
-        let Some(answered) = snapshot.filter(|s| !s.is_empty()) else { return };
+        let Some(health) = health else { return };
+        self.patch = health.catalog_patch;
+        let Some(answered) = health.snapshot_id.filter(|s| !s.is_empty()) else { return };
         let in_use = self.catalog.as_ref().map(|c| c.snapshot_id.as_str()).or(self.awaited.as_deref());
         match in_use {
             Some(in_use) if in_use != answered => self.drop_catalog(),
             Some(_) => return,
-            // Dropped already (another backend, a snapshot that changed mid-analysis): the
-            // analysis queued then brings it.
+            // None yet, or dropped already (a snapshot that changed mid-analysis): the next
+            // analysis brings it.
             None => {}
         }
         self.awaited = Some(answered);
@@ -349,6 +356,7 @@ impl Engine {
             }
         };
         let silent_since = self.silent_since.take();
+        self.reached = Some(true);
         let first_catalog = self.catalog.is_none();
         self.catalog = Some(Arc::clone(&analysis.catalog));
         self.awaited = None;
@@ -437,9 +445,10 @@ impl Engine {
         let session = &self.session;
         let mayhem_shown =
             session.screen.client.is_some() && session.shown.as_ref().is_some_and(|s| s.analysis.arena.is_none());
-        if mayhem_shown && !pending && now - last >= HEALTH_EVERY_S {
+        let unheard = session.game.is_none() && self.reached != Some(true);
+        if (mayhem_shown || unheard) && !pending && now - last >= HEALTH_EVERY_S {
             self.health = (true, now);
-            effects.push(Effect::CheckHealth(self.backends));
+            effects.push(Effect::CheckHealth);
         }
         if std::mem::take(&mut self.forget_catalog) {
             effects.push(Effect::ForgetCatalog);

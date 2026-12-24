@@ -101,6 +101,7 @@ mod tests {
             mode: GameMode::AramMayhem,
             arena: None,
             alias: "jinx".into(),
+            champion: "Jinx".into(),
             items: vec![1055],
             crit: None,
             clock,

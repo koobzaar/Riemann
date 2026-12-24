@@ -24,7 +24,7 @@ fn picked(clock: f64) -> (Harness, Kept) {
     h.send(holding(&[NEEDLESSLY_LARGE_ROD], clock, true));
     let asked = h.grab(shows(Panel::None));
     h.settle(asked);
-    let chosen = h.send(Event::Command(Command::Chosen(vec!["Goliath".into()])));
+    let chosen = h.send(add("Goliath"));
     h.settle(chosen);
     let build = vec!["rod_of_ages".into(), "archangel_s_staff".into(), "actualizer".into()];
     h.send(Event::Command(Command::SelectBuild(build)));
