@@ -1,6 +1,19 @@
 //! Responses, keeping only the fields the client reads.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+
+/// For a field the client can do without: one it cannot read counts as absent, so a change in it
+/// never costs the whole answer.
+pub(crate) fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(T::deserialize(value).unwrap_or_default())
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Resolved {
@@ -103,14 +116,27 @@ pub struct Score {
 
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct ItemMetrics {
+    #[serde(default, deserialize_with = "lenient")]
+    pub base_cooldown_s: Option<f64>,
     #[serde(default)]
     pub effective_cooldown_s: Option<f64>,
     #[serde(default)]
     pub usable_crit_added: f64,
     #[serde(default)]
     pub wasted_crit_added: f64,
+    /// What crit chance above 100% turns into: `adaptive_force`, `bonus_ad_per_crit`, ...
+    #[serde(default, deserialize_with = "lenient")]
+    pub converted_overflow_stats: BTreeMap<String, f64>,
     #[serde(default)]
     pub weapon_of_destiny_bound_item: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+pub struct AugmentMetrics {
+    #[serde(default, deserialize_with = "lenient")]
+    pub usable_crit_added: f64,
+    #[serde(default, deserialize_with = "lenient")]
+    pub converted_overflow_stats: BTreeMap<String, f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -155,6 +181,9 @@ pub struct CoreBuildOption {
     pub item_ids: Vec<String>,
     #[serde(default)]
     pub starter_item_ids: Vec<String>,
+    /// Zero for a build Riemann put together and nobody was seen playing.
+    #[serde(default, deserialize_with = "lenient")]
+    pub games: u32,
     #[serde(default)]
     pub fits_chosen_augments: bool,
     #[serde(default)]
@@ -208,9 +237,24 @@ pub enum Defense {
     Health,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DamageType {
+    Physical,
+    Magic,
+    Mixed,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct DefenseEnemy {
+    #[serde(default, deserialize_with = "lenient")]
+    pub champion_id: String,
     pub display_name: String,
+    #[serde(default, deserialize_with = "lenient")]
+    pub damage_type: DamageType,
     #[serde(default)]
     pub armor_pen_pct: f64,
     #[serde(default)]
@@ -224,7 +268,7 @@ pub struct DefenseEnemy {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct DefenseMatchup {
     /// `None` for a verdict this client does not know: no line is highlighted.
-    #[serde(deserialize_with = "known_defense")]
+    #[serde(deserialize_with = "lenient")]
     pub verdict: Option<Defense>,
     pub value_health: f64,
     pub value_armor: f64,
@@ -234,11 +278,6 @@ pub struct DefenseMatchup {
     pub effective_mr: f64,
     #[serde(default)]
     pub enemies: Vec<DefenseEnemy>,
-}
-
-fn known_defense<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Defense>, D::Error> {
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(Defense::deserialize(value).ok())
 }
 
 impl DefenseMatchup {
@@ -255,6 +294,8 @@ impl DefenseMatchup {
 #[serde(rename_all = "snake_case")]
 pub enum SwapTrigger {
     AntiSynergy,
+    FreeSlot,
+    EarlySpike,
     FullBuildUpgrade,
     #[serde(other)]
     ContextShift,
@@ -268,6 +309,9 @@ pub struct SellSuggestion {
     pub buy_display_name: String,
     pub trigger: SwapTrigger,
     pub reason_message: String,
+    /// What the sold item is worth where it is, in the same logits as the bought one's score.
+    #[serde(default, deserialize_with = "lenient")]
+    pub current_item_score: Option<f64>,
     pub score_gain: f64,
     pub net_gold_cost: u32,
     #[serde(default)]
@@ -313,6 +357,8 @@ pub struct ItemsResponse {
 pub struct ItemPivot {
     pub item_id: String,
     pub display_name: String,
+    #[serde(default, deserialize_with = "lenient")]
+    pub composite_score: Option<f64>,
     #[serde(default)]
     pub reason_codes: Vec<String>,
 }
@@ -320,10 +366,14 @@ pub struct ItemPivot {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct TrioMatch {
     pub partner_augment_ids: Vec<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    pub missing_augment_ids: Vec<String>,
     #[serde(default)]
     pub completed: bool,
     pub games: u32,
     pub win_rate: f64,
+    #[serde(default, deserialize_with = "lenient")]
+    pub shrunk_excess_logit: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -332,6 +382,8 @@ pub struct AugmentRecommendation {
     pub display_name: String,
     #[serde(flatten)]
     pub score: Score,
+    #[serde(default, deserialize_with = "lenient")]
+    pub physical_metrics: AugmentMetrics,
     #[serde(default)]
     pub top_item_pivots: Vec<ItemPivot>,
     #[serde(default)]

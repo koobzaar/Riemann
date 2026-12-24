@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::api::lenient;
 pub(crate) use live::parse;
 pub(crate) use names::without_heading;
 pub(crate) use tracking::Tracker;
@@ -204,6 +205,14 @@ pub struct Threat {
     pub weights: BTreeMap<String, f64>,
     pub physical: f64,
     pub magic: f64,
+    #[serde(default, rename = "true", deserialize_with = "lenient")]
+    pub true_damage: f64,
+    /// How much the likely opponents heal, from 0 to 1.
+    #[serde(default, deserialize_with = "lenient")]
+    pub sustain: f64,
+    /// The share of the likely opponents who hold an item that cuts healing.
+    #[serde(default, deserialize_with = "lenient")]
+    pub anti_heal: f64,
     pub lethality: f64,
     pub magic_pen_flat: f64,
     pub armor_pen_pct: f64,

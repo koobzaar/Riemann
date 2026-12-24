@@ -6,12 +6,15 @@
 mod catalog;
 mod requests;
 mod responses;
+#[cfg(test)]
+mod tests;
 mod titles;
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+pub(crate) use self::responses::lenient;
 pub use self::{catalog::*, requests::*, responses::*};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -36,4 +39,7 @@ pub type LocalizedNames = HashMap<String, HashMap<String, String>>;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Health {
     pub snapshot_id: Option<String>,
+    /// The game patch the snapshot was built from.
+    #[serde(default, deserialize_with = "lenient")]
+    pub catalog_patch: Option<String>,
 }

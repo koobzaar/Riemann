@@ -153,7 +153,7 @@ impl Backend for Rewritten {
     }
     fn health(&self) -> Result<Health, SourceError> {
         if self.synced.load(Ordering::SeqCst) {
-            return Ok(Health { snapshot_id: Some("snap_newer".into()) });
+            return Ok(Health { snapshot_id: Some("snap_newer".into()), ..self.recorded.health()? });
         }
         self.recorded.health()
     }

@@ -4,7 +4,7 @@ use std::{collections::HashMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-use super::{LocalizedNames, titles::TitleIndex};
+use super::{LocalizedNames, lenient, titles::TitleIndex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -44,6 +44,12 @@ pub struct LiveMapping {
     pub champion_icons: HashMap<String, String>,
     #[serde(default)]
     pub item_classes: HashMap<String, ItemClass>,
+    /// The whole price of an item, components included. Empty from a backend that does not send it.
+    #[serde(default, deserialize_with = "lenient")]
+    pub item_prices: HashMap<String, u32>,
+    /// The items an item is built from, one level down and with repetition.
+    #[serde(default, deserialize_with = "lenient")]
+    pub item_components: HashMap<String, Vec<String>>,
     #[serde(default)]
     pub item_names: LocalizedNames,
     #[serde(default)]
