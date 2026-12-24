@@ -165,6 +165,7 @@
   "arena.interval": "95% range: {low} to {high} pp vs. the most picked",
   "arena.estimate_line": "Estimate for this match: {value}",
   "arena.margin": "{value} ahead of {name}",
+  "arena.reroll_others": "Reroll the other two first, if you still can: {gain} pp more on average.",
   "arena.reroll_rank": "Best, but reroll",
   "arena.next_label": "Next opponent · {weight}% weight",
   "arena.ranking": "Order: {names}",

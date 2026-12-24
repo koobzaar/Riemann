@@ -165,6 +165,7 @@
   "arena.interval": "Faixa de 95%: {low} a {high} pp vs. as mais escolhidas",
   "arena.estimate_line": "Estimativa para esta partida: {value}",
   "arena.margin": "{value} à frente de {name}",
+  "arena.reroll_others": "Role as outras duas antes, se ainda puder: {gain} pp a mais em média.",
   "arena.reroll_rank": "Melhor, mas role novamente",
   "arena.next_label": "Próximo oponente · {weight}% do peso",
   "arena.ranking": "Ordem: {names}",

@@ -224,12 +224,18 @@ You can check the same calculation in the [recorded Arena offer](client/crates/c
 
 The [Arena view](client/crates/core/src/view/arena.rs) shows the historical rate separately. Its approximate 95% interval describes the observed difference from the peer average, using a half-width of $196\sqrt{p(1-p)/n}$ pp. Gamba Anvil's observed difference is +0.215 pp with a half-width of about 3.19 pp. On Arena cards, a popular trap needs at least 1,000 games and an observed difference of −2 pp or worse.
 
-With a reroll available and three scored augments, Riemann compares the best current score to the expected best of three fresh cards. Sort the remaining eligible scores from lowest to highest, $v_1\leq\cdots\leq v_N$, excluding the visible cards. For $N\geq3$ the reroll threshold is
+Every card has a reroll of its own. With three scored augments $T_1\geq T_2\geq T_3$, rerolling the best one leaves a fresh card beside the second best. Take the remaining eligible scores from lowest to highest, $v_1\leq\cdots\leq v_N$, excluding the visible cards. Riemann suggests that reroll when $T_1$ is below
 
 ```math
-\mathbb{E}[\max]=\sum_{i=3}^{N}v_i\,\frac{\binom{i-1}{2}}{\binom{N}{3}}.
+\mathbb{E}[\max(v,T_2)]=\frac{1}{N}\sum_{i=1}^{N}\max(v_i,T_2).
 ```
 
-Each set of three is equally likely in this model. For card $i$ to be the highest, the other two must come from the $i-1$ cards below it. In the recording, **Nesting Doll scores 2.227**, above the **1.1333** threshold, so Riemann keeps the offer.
+The other two cards can be rerolled before the best one is picked, at no risk. For $N\geq2$ that adds
+
+```math
+\sum_{i=2}^{N}\max(v_i,T_1)\,\frac{i-1}{\binom{N}{2}}-T_1
+```
+
+on average. Each pair of fresh cards is equally likely in this model, and card $i$ is the higher of a pair with each of the $i-1$ cards below it. The overlay mentions it from 1 pp on.
 
 Without Arena calibration, the overlay labels the score as power and the backend uses a fixed reroll threshold of 2 power points.

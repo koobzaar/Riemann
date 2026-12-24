@@ -205,7 +205,7 @@ impl Tracker {
 }
 
 fn hold(req: &mut Request, id: String, level: u8) -> bool {
-    let room = req.augments.len() < super::PICKS || req.augments.contains_key(&id);
+    let room = req.augments.len() < super::picks(req.round) || req.augments.contains_key(&id);
     if room {
         req.augments.insert(id, level);
     }

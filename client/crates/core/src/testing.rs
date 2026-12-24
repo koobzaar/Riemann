@@ -38,6 +38,8 @@ pub struct Recorded {
     pub resolve_calls: AtomicUsize,
     /// Answers item requests for another catalog snapshot (a backend re-sync mid-analysis).
     pub resynced: bool,
+    /// What an Arena offer says about rerolling the cards that lose.
+    pub reroll_others: Option<f64>,
 }
 
 impl Recorded {
@@ -67,6 +69,7 @@ impl Backend for Recorded {
             Some(_) => "arena_offer",
             None => "arena_preparation",
         });
+        decision.reroll_others = self.reroll_others;
         decision.unreadable = (0..cards.len()).filter(|index| cards[*index].title == "?").collect();
         decision.ranked.retain(|choice| choice.index.is_none_or(|index| !decision.unreadable.contains(&index)));
         Ok(decision)

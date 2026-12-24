@@ -86,13 +86,13 @@ Teams that survive longer get to buy more items, so a late purchase can look esp
 
 ### Is a reroll worth it?
 
-Riemann compares the best augment on screen with the **expected best of three fresh cards**. Imagine only four cards remain, with scores of 0, 1, 2 and 3 points. Each draw leaves one card out. Three of the four possible draws include the 3. The fourth still gives you a 2.
+Each card has its own reroll. Riemann compares the best augment on screen with what you would have after rerolling it: **a fresh card or the second best on screen, whichever is better**. Imagine the second best is worth 1 point and four cards remain, with scores of 0, 1, 2 and 3 points.
 
 ```math
-\text{Expected best}=\frac{3+3+3+2}{4}=2.75\ \text{pp}
+\text{After the reroll}=\frac{1+1+2+3}{4}=1.75\ \text{pp}
 ```
 
-With a best card worth 2 points, Riemann would suggest rerolling. With 3, it would keep the offer. [See the calculation for a full pool](MATH.md#offers-and-rerolls).
+With a best card worth 1.5 points, Riemann would suggest rerolling it. With 2, it would keep it. You can reroll the other two cards without losing the best one, so Riemann reminds you to do that first when it adds at least 1 point on average. [See the calculation for a full pool](MATH.md#offers-and-rerolls).
 
 ## Quick start
 

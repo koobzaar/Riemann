@@ -181,6 +181,23 @@ fn only_a_confirmed_card_consumes_a_slot_and_manual_corrections_keep_the_level()
     assert!(h.engine.session.picks.chosen.is_empty());
 }
 
+#[test]
+fn the_weaker_cards_are_worth_a_reroll_first_only_from_one_point_on() {
+    let notice = |gain| {
+        let backend = Arc::new(Recorded { reroll_others: Some(gain), ..Recorded::default() });
+        let mut h = harness(&backend, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
+        let effects = h.grab(modal());
+        let result = h.settle(effects);
+        let panel = rendered(&result).and_then(|view| view.panel.as_ref()).expect("Arena panel");
+        let Some(Body::Arena(body)) = &panel.body else {
+            panic!("Arena body");
+        };
+        body.notice.clone()
+    };
+    assert_eq!(notice(0.9), None);
+    assert!(notice(1.4).is_some_and(|text| text.contains("1,4 pp") && text.contains("outras duas")));
+}
+
 /// The recorded modal after `edit` touched its pixels, under the same standings.
 fn edited(edit: impl Fn(&mut riemann_testdata::Image)) -> Capture {
     let mut image = recorded_frame("arena_prismatic_anvil.png");

@@ -124,3 +124,19 @@ fn sticky_history_outlives_sales_and_never_confuses_a_gold_delta_with_a_confirme
     assert!(after.next_team.is_none());
     assert_eq!(after.phase, Phase::Unknown);
 }
+
+#[test]
+fn round_8_brings_a_fifth_augment() {
+    let mut tracker = Tracker::default();
+    let mut request = parsed(&data(8));
+    for id in ["deft", "goliath", "recursion", "stats"] {
+        request.augments.insert(id.into(), 1);
+    }
+    request.round = 7;
+    assert!(!tracker.picked_unranked(&mut request, "tap_dancer".into(), 3));
+    assert!(tracker.picked_unranked(&mut request, "deft".into(), 3), "a level needs no slot");
+    request.round = 8;
+    assert!(tracker.picked_unranked(&mut request, "tap_dancer".into(), 3));
+    assert!(!tracker.picked_unranked(&mut request, "juiced".into(), 3), "five is the most");
+    assert_eq!((request.augments.len(), request.augments["deft"]), (5, 2));
+}

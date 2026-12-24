@@ -21,6 +21,8 @@ use crate::{
 
 /// Below this gap between the two best estimates (top-4 points) the first place is a tie.
 const TIE_POINTS: f64 = 0.5;
+/// Rerolling the cards that lose is worth a line from this gain on.
+const REROLL_POINTS: f64 = 1.0;
 /// A card picked this often that trails its peers this much is a popular trap.
 const TRAP_GAMES: u32 = 1000;
 const TRAP_POINTS: f64 = -2.0;
@@ -511,7 +513,8 @@ fn body(cx: &Context<'_>, data: &ResultData) -> ArenaBody {
         let names: Vec<_> = d.ranked.iter().map(|c| cx.name(d.kind, c)).collect();
         Some(l.tf("arena.ranking", &[("names", &names.join(" › "))]))
     } else {
-        None
+        let gain = d.reroll_others.filter(|gain| offer && *gain >= REROLL_POINTS && d.unreadable.is_empty());
+        gain.map(|gain| l.tf("arena.reroll_others", &[("gain", &l.number(gain, 1, Sign::Negative))]))
     };
     let owned: Vec<&String> =
         me.map(|p| p.items.iter().filter_map(|rid| cx.catalog.items.get(rid)).collect()).unwrap_or_default();

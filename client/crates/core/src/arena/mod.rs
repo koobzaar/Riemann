@@ -20,8 +20,12 @@ pub use tracking::{Input, ResultData};
 
 /// The slots the scoreboard draws for each player.
 pub const MAX_AUGMENTS: usize = 6;
-/// The augments a player picks: with these, an offer only levels them up.
-const PICKS: usize = 4;
+
+/// The augments a player can hold: with these, an offer only levels them up. Round 8 brings a fifth.
+const fn picks(round: u32) -> usize {
+    if round >= 8 { 5 } else { 4 }
+}
+
 const MAX_SEEN_ITEMS: usize = 256;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,9 +232,12 @@ pub struct Decision {
     #[serde(default)]
     pub unreadable: Vec<usize>,
     pub reroll: bool,
-    /// Expected best of three fresh cards of the offered rarity, in `score` units.
+    /// What a reroll of the best card alone leaves on average, in `score` units.
     #[serde(default)]
     pub reroll_bar: Option<f64>,
+    /// What rerolling the other two cards first adds to the best one, on average.
+    #[serde(default)]
+    pub reroll_others: Option<f64>,
     pub shop: Vec<Choice>,
     pub swap: Option<Choice>,
     #[serde(default)]
