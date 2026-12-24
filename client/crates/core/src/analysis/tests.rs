@@ -176,6 +176,20 @@ fn an_augment_the_backend_refuses_keeps_its_text_and_the_others_rank() {
 }
 
 #[test]
+fn an_offer_is_ranked_against_the_enemies_of_the_match() {
+    let backend = Arc::new(Recorded::default());
+    let mut game = ryze(vec![6657]);
+    game.enemies = Some(vec![crate::game::Other { alias: "jinx".into(), items: vec![6657] }]);
+    let mut w = work(game);
+    let cards = vec![known("adapt", "ADAPte-se"), typed("Inventor Apex"), known("big_brain", "Inteligência Essencial")];
+    w.offer = Some(WorkOffer { cards });
+    analyzer(Arc::clone(&backend)).run(&w).expect("recorded");
+    let offers = backend.offers.lock().expect("unpoisoned");
+    assert_eq!(offers[0]["enemies"], serde_json::json!([{ "champion_id": "jinx", "item_ids": ["rod_of_ages"] }]));
+    assert!(offers[0].get("current_gold").is_none());
+}
+
+#[test]
 fn the_same_title_twice_is_not_ranked() {
     let backend = Arc::new(Recorded::default());
     let mut w = work(ryze(vec![6657]));

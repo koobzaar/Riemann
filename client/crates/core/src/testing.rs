@@ -34,6 +34,7 @@ pub fn past_core(request: &ItemsRequest<'_>) -> bool {
 #[derive(Default)]
 pub struct Recorded {
     pub items: Mutex<Vec<Value>>,
+    pub offers: Mutex<Vec<Value>>,
     pub mapping_calls: AtomicUsize,
     pub resolve_calls: AtomicUsize,
     /// Answers item requests for another catalog snapshot (a backend re-sync mid-analysis).
@@ -111,7 +112,8 @@ impl Backend for Recorded {
         Ok(response)
     }
 
-    fn augments(&self, _: &AugmentsRequest<'_>) -> Result<AugmentsResponse, SourceError> {
+    fn augments(&self, request: &AugmentsRequest<'_>) -> Result<AugmentsResponse, SourceError> {
+        self.offers.lock().expect("unpoisoned").push(serde_json::to_value(request).expect("serializable"));
         Ok(fixture("augments"))
     }
 }

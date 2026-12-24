@@ -216,8 +216,13 @@ impl Analyzer {
         let reader = self.reader.as_ref();
         let wants_items = work.display != DisplayState::Hidden;
         let item_context = wants_items.then(|| items::item_context(work, &context, mapping));
-        let rank_offer =
-            || work.offer.as_ref().map(|offer| offer::augments(offer, work, &context, &rows, backend, reader, current));
+        // The items named beside each card answer the enemies, as the shop will. Gold is not part of them.
+        let offer_context = Context { current_gold: None, ..items::item_context(work, &context, mapping) };
+        let rank_offer = || {
+            work.offer
+                .as_ref()
+                .map(|offer| offer::augments(offer, work, &offer_context, &rows, backend, reader, current))
+        };
         let build_panel = || {
             item_context
                 .as_ref()
