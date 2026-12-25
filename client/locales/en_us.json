@@ -393,6 +393,7 @@
   "controls.ocr_failed": "Card titles cannot be read ({wanted}): {error}",
   "status.waiting_match": "Waiting for a match of ARAM: Mayhem or Arena",
   "status.loading_match": "The match is loading",
+  "status.port_taken": "Another program is using port 2999, which League needs to share the match. It is often a proxy or VPN: change its port or close it.",
   "status.unsupported_mode": "No advice for this mode: only ARAM: Mayhem and Arena",
   "status.backend_unavailable": "Riemann's server does not answer. Trying again.",
   "status.live_unavailable": "The match does not answer. Trying again.",

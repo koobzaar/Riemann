@@ -8,6 +8,15 @@ fn press(h: &mut Harness, position: usize) {
     h.send(Event::Press(DesignPoint { x: (card.left + card.right) / 2.0, y: (card.top + card.bottom) / 2.0 }));
 }
 
+/// The middle of a card, or a spot between the cards and the Build panel.
+fn point(h: &mut Harness, position: Option<usize>) {
+    let offer = h.engine.session.screen.offer.as_ref().expect("an offer");
+    let card = position.map(|position| DesignRect::of(offer.cards[position].bounds, QHD));
+    let middle =
+        |card: DesignRect| DesignPoint { x: (card.left + card.right) / 2.0, y: (card.top + card.bottom) / 2.0 };
+    h.send(Event::Point(Some(card.map_or(DesignPoint { x: 960.0, y: 800.0 }, middle))));
+}
+
 fn closes(h: &mut Harness) -> Vec<Effect> {
     h.now += 0.5;
     h.grab(shows(Panel::None))
@@ -40,6 +49,31 @@ fn a_press_that_leaves_the_cards_up_or_misses_them_picks_nothing() {
     h.send(Event::Press(DesignPoint { x: 960.0, y: 800.0 }));
     closes(&mut h);
     assert!(chosen(&h).is_empty(), "a reroll button");
+}
+
+#[test]
+fn where_the_game_hides_the_clicks_the_card_under_the_cursor_as_the_panel_closes_is_picked() {
+    let mut h = ranked();
+    point(&mut h, Some(0));
+    point(&mut h, Some(1));
+    h.now += 30.0;
+    h.grab(seen("05-29"));
+    point(&mut h, None);
+    closes(&mut h);
+    assert_eq!(chosen(&h), ["apex_inventor"], "the cursor left it just now, after a long look");
+
+    let mut h = ranked();
+    point(&mut h, Some(1));
+    point(&mut h, None);
+    h.now += 1.0;
+    closes(&mut h);
+    assert!(chosen(&h).is_empty(), "it was only passed over");
+
+    let mut h = ranked();
+    point(&mut h, Some(1));
+    h.send(Event::Point(None));
+    closes(&mut h);
+    assert!(chosen(&h).is_empty(), "the game shows the clicks after all, and there was none");
 }
 
 /// The game sweeps a light over the card picked while the others fade.

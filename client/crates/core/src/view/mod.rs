@@ -159,7 +159,7 @@ pub fn compose(
         ..View::default()
     };
     let Some(analysis) = analysis else { return view };
-    let pen = Pen::new(&analysis.catalog, locale);
+    let pen = Pen::new(&analysis.catalog, locale).calling(&analysis.champions);
     let badged: Vec<Option<DesignRect>> = cards.iter().map(|(card, ranked)| ranked.then_some(*card)).collect();
     if let Some(result) = &analysis.arena {
         arena::compose(result, &badged, around, pen, &mut view);

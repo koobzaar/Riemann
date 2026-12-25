@@ -73,7 +73,7 @@ fn error(error: ureq::Error) -> SourceError {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -83,7 +83,7 @@ mod tests {
     use super::*;
 
     /// Answers one request on a free loopback port with `answer`; the port.
-    fn serve_once(answer: &'static str) -> u16 {
+    pub(crate) fn serve_once(answer: &'static str) -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
         let port = listener.local_addr().expect("bound").port();
         thread::spawn(move || {

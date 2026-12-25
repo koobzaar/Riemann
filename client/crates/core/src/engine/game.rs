@@ -20,6 +20,7 @@ impl Engine {
         if read.is_ok() && self.outage.take_if(|outage| now - outage.since >= DISCONNECT_GRACE_S).is_some() {
             self.apply_match(None, now);
         }
+        self.port_taken = matches!(read, Err(SourceError::Invalid(_)));
         let parsed = match read {
             Ok(data) => parse_match(&data, self.crit_unit).map_err(Some),
             Err(_) => Err(None),

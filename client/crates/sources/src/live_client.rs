@@ -1,7 +1,7 @@
 //! The running match from League's Live Client Data API (`https://127.0.0.1:2999`), trusting
 //! only Riot's root certificate, which ships inside the binary so nothing needs installing.
 
-use std::time::Duration;
+use std::{io, time::Duration};
 
 use riemann_core::source::{GameSource, SourceError};
 use ureq::{
@@ -32,14 +32,24 @@ impl LiveClient {
         let tls = TlsConfig::builder().root_certs(RootCerts::new_with_certs(&[certificate])).build();
         Ok(Self { agent: http::agent(TIMEOUT, IpFamily::Any, Some(tls)) })
     }
+
+    fn get(&self, url: &str) -> Result<serde_json::Value, SourceError> {
+        match self.agent.get(url).call() {
+            // What has the port does not speak TLS, or not with Riot's certificate.
+            Err(ureq::Error::Io(e)) if e.kind() == io::ErrorKind::InvalidData => {
+                Err(SourceError::Invalid(format!("not the game: {e}")))
+            }
+            sent => http::json(sent),
+        }
+    }
 }
 
 impl GameSource for LiveClient {
     fn read(&mut self) -> Result<serde_json::Value, SourceError> {
-        let mut game: serde_json::Value = http::json(self.agent.get(URL).call())?;
+        let mut game: serde_json::Value = self.get(URL)?;
         if game["gameData"]["gameMode"] == "CHERRY"
             && !game["events"]["Events"].is_array()
-            && let Ok(events) = http::json::<serde_json::Value>(self.agent.get(EVENTS).call())
+            && let Ok(events) = self.get(EVENTS)
             && events["Events"].is_array()
         {
             game["events"] = events;
@@ -55,5 +65,13 @@ mod tests {
     #[test]
     fn the_embedded_riot_certificate_parses() {
         assert!(LiveClient::new().is_ok());
+    }
+
+    #[test]
+    fn a_program_that_took_the_port_of_the_game_is_not_a_game_still_loading() {
+        let port = http::tests::serve_once("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
+        let client = LiveClient::new().expect("the certificate parses");
+        let read = client.get(&format!("https://127.0.0.1:{port}/"));
+        assert!(matches!(read, Err(SourceError::Invalid(_))), "{read:?}");
     }
 }

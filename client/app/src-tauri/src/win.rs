@@ -39,20 +39,28 @@ pub fn game_running() -> bool {
     })
 }
 
-/// The game's executable when `window` belongs to the game. Asked once per window that comes
-/// to the foreground, never per tick.
-pub fn game_exe(window: &HWND) -> Option<PathBuf> {
-    // Protected and exited processes refuse to be opened: they are not the game.
-    let path = HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, process_id(window))
+/// Whether `window` belongs to the game. Asked once per window that comes to the foreground, never
+/// per tick. The list of processes names even one that refuses to be opened, as the game's can
+/// under an anti-cheat.
+pub fn is_game(window: &HWND) -> bool {
+    let id = process_id(window);
+    w::HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).is_ok_and(|mut processes| {
+        let mut processes = processes.iter_processes().map_while(Result::ok);
+        processes.any(|process| process.th32ProcessID == id && process.szExeFile().eq_ignore_ascii_case(GAME_EXE))
+    })
+}
+
+/// The executable of the window's process; `None` when Windows does not say.
+pub fn exe(window: &HWND) -> Option<PathBuf> {
+    HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, process_id(window))
         .and_then(|process| process.QueryFullProcessImageName(co::PROCESS_NAME::WIN32))
-        .ok()?;
-    let is_game = path.rsplit('\\').next().is_some_and(|name| name.eq_ignore_ascii_case(GAME_EXE));
-    is_game.then(|| PathBuf::from(path))
+        .ok()
+        .map(PathBuf::from)
 }
 
 /// The player is in the game: a window opened now would take them out of it.
 pub fn in_game() -> bool {
-    foreground().is_some_and(|window| game_exe(&window).is_some())
+    foreground().is_some_and(|window| is_game(&window))
 }
 
 /// The client area in screen pixels; `None` once the window is gone.
@@ -111,6 +119,11 @@ pub fn unobscured(game: &HWND, area: Rect, overlay: WindowId) -> bool {
 
 pub fn cursor() -> Option<(i32, i32)> {
     w::GetCursorPos().ok().map(|point| (point.x, point.y))
+}
+
+/// Whether Windows tells of any mouse button: under some anti-cheats it never does in the game.
+pub fn any_button_down() -> bool {
+    [co::VK::LBUTTON, co::VK::RBUTTON].into_iter().any(w::GetAsyncKeyState)
 }
 
 /// The primary button, which is the right one when the player swapped them in Windows.

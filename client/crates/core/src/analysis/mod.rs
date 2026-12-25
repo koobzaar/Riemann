@@ -12,9 +12,12 @@ mod sales;
 mod scored;
 mod shop;
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 pub use arena::LastDecision;
@@ -97,6 +100,8 @@ pub struct Analysis {
     pub catalog: Arc<crate::api::LiveMapping>,
     /// The language its texts were written in: the view writes the rest in the same one.
     pub locale: Locale,
+    /// What the game calls the champions of the match, by id, when it speaks that language.
+    pub champions: BTreeMap<String, String>,
     pub offered: Option<Offered>,
     pub items: Option<Items>,
     /// The augments the player held.
@@ -268,11 +273,17 @@ impl Analyzer {
             arena: None,
             catalog: Arc::clone(mapping),
             locale: work.locale,
+            champions: champions(work, mapping),
             offered,
             items,
             chosen: work.chosen.clone(),
         })
     }
+}
+
+fn champions(work: &Work, mapping: &crate::api::LiveMapping) -> BTreeMap<String, String> {
+    let names = work.game.called.iter().filter(|_| work.reading == work.locale);
+    names.map(|(alias, name)| (mapping.champions.get(alias).unwrap_or(alias).clone(), name.clone())).collect()
 }
 
 /// The request fields every recommendation shares.

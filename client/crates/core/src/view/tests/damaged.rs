@@ -89,6 +89,7 @@ fn mayhem(seed: u64, locale: Locale) -> Option<View> {
         game: Match {
             mode: GameMode::AramMayhem,
             arena: None,
+            called: std::collections::BTreeMap::new(),
             alias: "ryze".into(),
             champion: "Ryze".into(),
             items: bag.to_vec(),

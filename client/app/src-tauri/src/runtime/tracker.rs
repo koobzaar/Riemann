@@ -46,6 +46,9 @@ struct Tracker {
     /// The hover region under the cursor.
     hovered: Option<DesignRect>,
     pressed: bool,
+    /// Windows told of a mouse button in this game, so it will tell of the pick.
+    clicks: bool,
+    pointed: Option<DesignPoint>,
 }
 
 /// Runs until the engine is gone.
@@ -66,8 +69,8 @@ pub fn track(shared: &Shared, overlay: &dyn Overlay, events: &SyncSender<Event>)
             .filter(|_| window.is_some_and(|w| w.focused))
             .and_then(|game| win::client_rect(&game.window).filter(|r| r.width() > 0 && r.height() > 0));
         tracker.cover(overlay, client);
-        if let Some(point) = tracker.point(shared, overlay, client)
-            && events.send(Event::Press(point)).is_err()
+        if let Some(event) = tracker.point(shared, overlay, client)
+            && events.send(event).is_err()
         {
             return;
         }
@@ -106,10 +109,12 @@ impl Tracker {
             let known = self.game.as_ref().map(|game| (WindowId::of(&game.window), game.pid));
             if known != seen
                 && let Some((_, pid)) = seen
-                && let Some(exe) = win::game_exe(&window)
+                && win::is_game(&window)
             {
                 self.games += 1;
-                self.game = Some(Game { window, pid, id: self.games, language: language(&exe) });
+                self.clicks = false;
+                let language = win::exe(&window).and_then(|exe| language(&exe));
+                self.game = Some(Game { window, pid, id: self.games, language });
             }
         }
         let id = self.game.as_ref().map_or(0, |game| WindowId::of(&game.window).0);
@@ -123,7 +128,8 @@ impl Tracker {
 
     /// Takes the mouse only over a clickable region (or while the panel is dragged), and tells the
     /// page of the hover region under the cursor, so hovering never takes input from the game.
-    fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) -> Option<DesignPoint> {
+    fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) -> Option<Event> {
+        self.clicks = self.clicks || client.is_some() && win::any_button_down();
         let shown = shared.shown.load(Ordering::Acquire);
         let offer = shared.offer.load(Ordering::Acquire);
         let at = client.filter(|_| shown || offer).and_then(|client| {
@@ -150,7 +156,13 @@ impl Tracker {
         let pressed = at.is_some() && !interactive && offer && win::primary_button_down();
         let rising = pressed && !self.pressed;
         self.pressed = pressed;
-        at.filter(|_| rising)
+        if rising {
+            return at.map(Event::Press);
+        }
+        let pointed = at.filter(|_| offer && !self.clicks);
+        let moved = pointed != self.pointed;
+        self.pointed = pointed;
+        moved.then_some(Event::Point(pointed))
     }
 
     /// The page hears of the cursor only when it goes over another region: each message wakes the

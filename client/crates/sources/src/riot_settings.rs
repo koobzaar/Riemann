@@ -1,6 +1,7 @@
 //! The language League shows its texts in, from the Riot client's settings next to the game:
 //! `<install>/Game/League of Legends.exe` reads `<install>/Config/LeagueClientSettings.yaml`,
-//! whose `globals.locale` is the game language (`pt_BR`).
+//! whose `globals.locale` is the game language (`pt_BR`). Tencent's install keeps the client, and
+//! its settings, in `<install>/LeagueClient`.
 
 use std::{
     fs::File,
@@ -18,8 +19,17 @@ const MAX_BYTES: u64 = 1 << 20;
 pub fn game_language(game_exe: &Path) -> Result<Option<String>, SourceError> {
     let install = game_exe.parent().and_then(Path::parent).filter(|install| !install.as_os_str().is_empty());
     let Some(install) = install else { return Ok(None) };
-    let path = install.join("Config").join("LeagueClientSettings.yaml");
-    let file = match File::open(&path) {
+    for client in [install.to_owned(), install.join("LeagueClient")] {
+        let language = settings_language(&client.join("Config").join("LeagueClientSettings.yaml"))?;
+        if language.is_some() {
+            return Ok(language);
+        }
+    }
+    Ok(None)
+}
+
+fn settings_language(path: &Path) -> Result<Option<String>, SourceError> {
+    let file = match File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(SourceError::Unavailable(format!("{}: {error}", path.display()))),
@@ -101,5 +111,17 @@ mod tests {
             None
         );
         assert_eq!(globals_locale("globals:\n  locale: \"<script>\"\n"), None, "not a language tag");
+    }
+
+    #[test]
+    fn a_tencent_install_keeps_its_settings_in_the_client_folder() {
+        let install = std::env::temp_dir().join(format!("riemann-tencent-{}", std::process::id()));
+        let config = install.join("LeagueClient").join("Config");
+        std::fs::create_dir_all(&config).expect("a temporary folder");
+        std::fs::write(config.join("LeagueClientSettings.yaml"), "install:\n    globals:\n        locale: \"zh_CN\"\n")
+            .expect("a temporary file");
+        let language = game_language(&install.join("Game").join("League of Legends.exe"));
+        std::fs::remove_dir_all(&install).expect("the folder made above");
+        assert_eq!(language.expect("readable").as_deref(), Some("zh_CN"));
     }
 }

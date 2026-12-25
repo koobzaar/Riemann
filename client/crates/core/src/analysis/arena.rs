@@ -76,6 +76,7 @@ impl Analyzer {
             revision: work.revision,
             catalog: Arc::clone(mapping),
             locale: work.locale,
+            champions: super::champions(work, mapping),
             arena: Some(Box::new(ResultData { request, decision, knowledge })),
             offered: None,
             items: None,

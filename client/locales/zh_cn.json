@@ -393,6 +393,7 @@
   "controls.ocr_failed": "无法识别卡牌名称（{wanted}）：{error}",
   "status.waiting_match": "正在等待海克斯大乱斗或斗魂竞技场的对局",
   "status.loading_match": "对局正在加载",
+  "status.port_taken": "其他程序占用了 2999 端口，而英雄联盟要通过它提供对局信息。通常是代理或 VPN：请更换它的端口或将其关闭。",
   "status.unsupported_mode": "此模式没有推荐：仅支持海克斯大乱斗和斗魂竞技场",
   "status.backend_unavailable": "Riemann 服务器没有响应。正在重试。",
   "status.live_unavailable": "对局没有响应。正在重试。",

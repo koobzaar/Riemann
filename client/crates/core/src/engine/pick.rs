@@ -11,7 +11,23 @@ use crate::{
 /// A press on a card that leaves every card in place this long picked nothing.
 const PICK_S: f64 = 2.0;
 
-/// The player's last press on an offered card.
+/// How long before the panel closed the cursor may have left the card picked: a grab takes a
+/// moment to see it closed.
+const LEFT_S: f64 = 1.0;
+
+/// How the player showed the card.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Sign {
+    Pressed {
+        at: f64,
+    },
+    /// The cursor is over it, or was until `left`. Only from a game that hides the mouse buttons.
+    Pointed {
+        left: Option<f64>,
+    },
+}
+
+/// The offered card the player last pressed.
 #[derive(Debug)]
 pub(super) struct Press {
     index: usize,
@@ -19,7 +35,18 @@ pub(super) struct Press {
     card: u64,
     /// What it is, as soon as that is known.
     meaning: Option<Meaning>,
-    at: f64,
+    sign: Sign,
+}
+
+impl Press {
+    /// Whether the panel still up at `now` means it picked nothing.
+    fn refused(&self, now: f64) -> bool {
+        matches!(self.sign, Sign::Pressed { at } if now - at > PICK_S) || self.passed_over(now)
+    }
+
+    fn passed_over(&self, now: f64) -> bool {
+        matches!(self.sign, Sign::Pointed { left: Some(left) } if now - left > LEFT_S)
+    }
 }
 
 #[derive(Debug)]
@@ -47,7 +74,7 @@ impl Session {
     pub(super) fn follow_press(&mut self, complete: Option<&Offer>, now: f64) {
         if let Some(offer) = complete {
             let there = |press: &Press| offer.cards.get(press.index).is_some_and(|c| c.fingerprint() == press.card);
-            self.press.take_if(|press| now - press.at > PICK_S || !there(press));
+            self.press.take_if(|press| press.refused(now) || !there(press));
         }
         let unknown = self.press.as_ref().filter(|press| press.meaning.is_none());
         let meaning = unknown.and_then(|press| self.meaning(press.index, press.card));
@@ -80,24 +107,42 @@ impl Session {
 
 impl Engine {
     pub(super) fn on_press(&mut self, point: DesignPoint, now: f64) {
-        if !self.focused() || self.session.screen.board {
-            return;
+        if let Some(press) = self.press_at(point, Sign::Pressed { at: now }) {
+            self.session.press = Some(press);
         }
+    }
+
+    pub(super) fn on_point(&mut self, point: Option<DesignPoint>, now: f64) {
+        let Some(point) = point else {
+            self.session.press.take_if(|press| matches!(press.sign, Sign::Pointed { .. }));
+            return;
+        };
+        let over = self.press_at(point, Sign::Pointed { left: None });
+        let press = &mut self.session.press;
+        if over.is_some() {
+            *press = over;
+        } else if let Some(Press { sign: Sign::Pointed { left }, .. }) = press {
+            left.get_or_insert(now);
+        }
+    }
+
+    /// The card under `point`.
+    fn press_at(&self, point: DesignPoint, sign: Sign) -> Option<Press> {
         let screen = &self.session.screen;
-        let (Some(offer), Some(client)) = (&screen.offer, screen.client) else {
-            return;
-        };
-        let Some(index) = offer.cards.iter().position(|c| DesignRect::of(c.bounds, client).contains(point)) else {
-            return;
-        };
+        if !self.focused() || screen.board {
+            return None;
+        }
+        let (offer, client) = (screen.offer.as_ref()?, screen.client?);
+        let index = offer.cards.iter().position(|c| DesignRect::of(c.bounds, client).contains(point))?;
         let card = offer.cards[index].fingerprint();
-        let meaning = self.session.meaning(index, card);
-        self.session.press = Some(Press { index, card, meaning, at: now });
+        Some(Press { index, card, meaning: self.session.meaning(index, card), sign })
     }
 
     /// The panel closed: the card pressed last was picked. A reroll or a hover is not a pick.
-    pub(super) fn picked(&mut self) {
-        let Some(meaning) = self.session.press.take().and_then(|press| press.meaning) else {
+    pub(super) fn picked(&mut self, now: f64) {
+        let Some(meaning) =
+            self.session.press.take().filter(|press| !press.passed_over(now)).and_then(|press| press.meaning)
+        else {
             return;
         };
         if self.session.game.as_ref().is_some_and(|game| game.arena.is_some()) {

@@ -428,6 +428,7 @@ impl Moment {
             revision: 1,
             catalog: ARENA.clone(),
             locale,
+            champions: std::collections::BTreeMap::new(),
             arena: Some(Box::new(ResultData { request: self.request(locale), decision, knowledge })),
             offered: None,
             items: None,

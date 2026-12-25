@@ -393,6 +393,7 @@
   "controls.ocr_failed": "Não é possível ler os títulos das cartas ({wanted}): {error}",
   "status.waiting_match": "Esperando uma partida de ARAM: Caos ou Arena",
   "status.loading_match": "Partida carregando",
+  "status.port_taken": "Outro programa está usando a porta 2999, por onde o League informa a partida. Costuma ser um proxy ou VPN: troque a porta dele ou feche.",
   "status.unsupported_mode": "Este modo não tem dicas: só ARAM: Caos e Arena",
   "status.backend_unavailable": "O servidor do Riemann não responde. Tentando de novo.",
   "status.live_unavailable": "A partida não responde. Tentando de novo.",

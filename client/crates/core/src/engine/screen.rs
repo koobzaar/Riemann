@@ -106,7 +106,7 @@ impl Engine {
         }
         self.read_again(changed, now);
         if closed {
-            self.picked();
+            self.picked(now);
         }
         self.visible(client);
         self.refresh_display(true);

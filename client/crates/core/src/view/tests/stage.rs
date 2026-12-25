@@ -111,6 +111,7 @@ impl Moment {
             game: Match {
                 mode: GameMode::AramMayhem,
                 arena: None,
+                called: std::collections::BTreeMap::new(),
                 alias: self.champion.into(),
                 champion: self.champion.into(),
                 items: self.bag.iter().map(|id| number(id)).collect(),

@@ -1,5 +1,7 @@
 //! The live match as the Riot Live Client Data API reports it (`/liveclientdata/allgamedata`).
 
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 
 use crate::api::{BasicAttackStats, GameMode, LiveMapping, Player, PlayerStats, readable_id};
@@ -46,6 +48,8 @@ pub struct Match {
     pub alias: String,
     /// The champion's name in the game's language.
     pub champion: String,
+    /// What the game calls each champion in the match, by alias.
+    pub called: BTreeMap<String, String>,
     pub items: Vec<u32>,
     pub crit: Option<f64>,
     /// Game clock in seconds.
@@ -167,10 +171,8 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
         return Err(MatchError::Invalid);
     };
 
-    let called = |alias: &str| {
-        let name = player.get("championName").and_then(Value::as_str).filter(|name| !name.is_empty());
-        name.map_or_else(|| readable_id(alias), str::to_owned)
-    };
+    let names: BTreeMap<String, String> = all.iter().filter_map(champion_name).collect();
+    let called = |alias: &str| names.get(alias).cloned().unwrap_or_else(|| readable_id(alias));
 
     let stats = active.get("championStats");
     let stat =
@@ -225,6 +227,7 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
             mode,
             alias: me.champion.clone(),
             champion: called(&me.champion),
+            called: names,
             items: me.items.clone(),
             crit: Some(arena.stats.crit_chance),
             arena: Some(Box::new(arena)),
@@ -243,6 +246,7 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
         mode,
         arena: None,
         champion: called(&alias),
+        called: names,
         alias,
         items,
         crit,
@@ -253,6 +257,13 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
         allies: side(all, team, |same_team, other| same_team && !identifies(other)),
         stats,
     })
+}
+
+/// A champion's alias and its name in the game's language.
+fn champion_name(player: &Value) -> Option<(String, String)> {
+    let text = |field: &str| player.get(field).and_then(Value::as_str);
+    let name = text("championName").filter(|name| !name.is_empty() && name.len() <= 80)?;
+    Some((text("rawChampionName").and_then(alias_of)?, name.to_owned()))
 }
 
 pub(crate) fn alias_of(raw: &str) -> Option<String> {

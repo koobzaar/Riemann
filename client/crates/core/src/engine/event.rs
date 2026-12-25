@@ -72,6 +72,9 @@ pub enum Command {
 pub enum Event {
     /// The primary button went down over the game while cards were on offer.
     Press(DesignPoint),
+    /// The cursor moved while cards were on offer, in a game that hides the mouse buttons. `None`
+    /// once a button or the end of the offer makes it say nothing.
+    Point(Option<DesignPoint>),
     Window(Option<Window>),
     Game(Result<Value, SourceError>),
     /// A grab, with the `CaptureOrder::game` it was ordered in.

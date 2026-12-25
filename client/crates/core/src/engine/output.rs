@@ -253,6 +253,8 @@ impl Engine {
             ("status.unsupported_mode", false)
         } else if self.reached == Some(false) {
             ("status.backend_unavailable", true)
+        } else if self.window.is_some() && self.port_taken {
+            ("status.port_taken", true)
         } else if self.window.is_some() {
             ("status.loading_match", false)
         } else {

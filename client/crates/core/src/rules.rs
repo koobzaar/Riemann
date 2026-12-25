@@ -100,6 +100,7 @@ mod tests {
         Match {
             mode: GameMode::AramMayhem,
             arena: None,
+            called: std::collections::BTreeMap::new(),
             alias: "jinx".into(),
             champion: "Jinx".into(),
             items: vec![1055],

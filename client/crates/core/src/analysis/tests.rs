@@ -17,6 +17,7 @@ fn ryze(items: Vec<u32>) -> Match {
     Match {
         mode: GameMode::AramMayhem,
         arena: None,
+        called: std::collections::BTreeMap::new(),
         alias: "ryze".into(),
         champion: "Ryze".into(),
         items,

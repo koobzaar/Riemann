@@ -1,6 +1,8 @@
 //! The small drawings every part of the overlay shares: an item, augment or champion with its icon,
 //! a slot of the build, and a number on a scale.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use crate::{
@@ -81,11 +83,17 @@ impl Slot {
 pub(super) struct Pen<'a> {
     pub names: Names<'a>,
     pub l: Locale,
+    /// What the game calls the champions of the match, by id.
+    called: Option<&'a BTreeMap<String, String>>,
 }
 
 impl<'a> Pen<'a> {
     pub fn new(mapping: &'a LiveMapping, locale: Locale) -> Self {
-        Self { names: Names { mapping, locale }, l: locale }
+        Self { names: Names { mapping, locale }, l: locale, called: None }
+    }
+
+    pub fn calling(self, called: &'a BTreeMap<String, String>) -> Self {
+        Self { called: Some(called), ..self }
     }
 
     pub fn piece(self, id: &str, kind: EntityKind) -> Piece {
@@ -101,10 +109,11 @@ impl<'a> Pen<'a> {
         self.piece(id, EntityKind::Augment)
     }
 
-    /// `name`: what to call a champion the catalog does not name.
+    /// The catalog names champions in English only. `name`: what to call one it does not name.
     pub fn champion(self, id: &str, name: &str) -> Piece {
         let mapping = self.names.mapping;
-        let name = mapping.champion_names.get(id).cloned().unwrap_or_else(|| name.to_owned());
+        let told = self.called.and_then(|called| called.get(id)).or_else(|| mapping.champion_names.get(id));
+        let name = told.cloned().unwrap_or_else(|| name.to_owned());
         named(id, name, mapping.champion_icons.get(id).cloned(), Shape::Round)
     }
 

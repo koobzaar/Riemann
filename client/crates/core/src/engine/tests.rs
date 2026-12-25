@@ -1061,6 +1061,8 @@ fn outside_a_match_the_window_tells_what_is_waited_for_and_a_game_not_running_is
 
     let loading = h.send(Event::Window(Some(Window { id: 2, focused: true, language: None })));
     assert_eq!(message(&loading), Some((l.t("status.loading_match"), false)));
+    let taken = h.send(Event::Game(Err(SourceError::Invalid("not the game".into()))));
+    assert_eq!(message(&taken), Some((l.t("status.port_taken"), true)), "it would load forever");
     let mut other = recorded(&[]);
     other["gameData"]["gameMode"] = json!("CLASSIC");
     let effects = h.send(Event::Game(Ok(other)));

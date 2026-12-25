@@ -148,6 +148,8 @@ pub struct Engine {
     overlay: bool,
     window: Option<Window>,
     outage: Option<Outage>,
+    /// Something that is not the game answers where the game would.
+    port_taken: bool,
     kept: Option<Kept>,
     /// Whether the backend answers, as far as is known outside a match.
     reached: Option<bool>,
@@ -185,6 +187,7 @@ impl Engine {
             overlay,
             window: None,
             outage: None,
+            port_taken: false,
             kept: None,
             reached: None,
             silent_since: None,
@@ -212,6 +215,7 @@ impl Engine {
     pub fn handle(&mut self, event: Event, now: f64) -> Vec<Effect> {
         match event {
             Event::Press(point) => self.on_press(point, now),
+            Event::Point(point) => self.on_point(point, now),
             Event::Window(window) => self.on_window(window),
             Event::Game(read) => self.on_game(read, now),
             Event::Capture(game, capture) => self.on_capture(game, capture, now),
