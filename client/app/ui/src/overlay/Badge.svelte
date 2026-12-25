@@ -116,6 +116,8 @@
   .two {
     display: -webkit-box;
     overflow: hidden;
+    margin-bottom: -2px;
+    padding-bottom: 2px;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;

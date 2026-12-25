@@ -36,7 +36,8 @@
   text-align: right;
 }
 .fit {
-  overflow: hidden;
+  /* Only the sides: a short line would lose the tail of a "g". */
+  overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
