@@ -82,7 +82,7 @@ p(\delta\mid\text{games})\propto\pi(\delta)\prod_j L_j(\delta)^{0.70^j}
 
 The posterior mean of $\delta$ gives $A$. The 5th and 95th percentiles give the 90% interval. With few games, the prior carries more weight. When the entire offer lacks usable games, the win-rate ranking falls back to the champion's available standings.
 
-**Items.** The model first estimates how the item performs on other champions in the same role. The champion's own games move that estimate toward the raw log-odds difference $r$. A slot-specific estimate repeats this step using the champion's all-slot estimate as its starting point $m$.
+**Items.** The model starts from what the item should add on this champion: its computed benefit over the champion's average purchase, plus a little for items players buy often. It corrects that with how the item does on other champions in the same role, compared with what was expected of it there. An item bought in fewer than 3% of the champion's games is not expected to beat the average purchase. The champion's own games then move this starting point $m$ toward the raw log-odds difference $r$. A slot-specific estimate repeats the step, starting from the champion's all-slot estimate.
 
 ```math
 A=m+w(r-m),\qquad w=\frac{s^2}{s^2 F(q)+v}
@@ -110,7 +110,7 @@ Riemann learns weights $\theta$ for each role from historical win counts using l
 M=\theta^\top\bigl(\Delta h_c(B)-\overline{\Delta h}_c\bigr)+R_c
 ```
 
-For an augment, the reference averages its gain across the champion's core builds, weighted by games. For an item, it averages the loss from removing it from core builds that contain it. With no suitable build, the reference uses the champion alone.
+The reference averages the gain of the augment or item across the champion's eight most played core builds, weighted by games. In a build that already has the item, it is what the item adds to the rest of the build. Only a champion without a core build is measured alone.
 
 The subtraction prevents the model from crediting the same typical benefit twice. Additional rules cover effects such as wasted crit chance, item timing and ally or enemy matchups. When a positive pair bonus overlaps a computed interaction, only the excess is added. An empirical trio can add a bonus when you complete it, after accounting for positive pair synergy.
 
