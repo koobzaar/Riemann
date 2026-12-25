@@ -11,7 +11,7 @@
   英雄联盟的 Windows 实时覆盖层</p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe"><b>⬇ 下载 Windows 版 (v0.3.0)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><b>⬇ 下载 Windows 版 (v0.3.1)</b></a>
     ·
     <a href="#快速开始">快速开始</a>
     ·
@@ -103,7 +103,7 @@ Riemann 让每个选择都从 50% 起算，方便放在同一把尺子上比较�
 
 需要 **Windows 10 或 11**，英雄联盟设为**无边框**模式，分辨率 **1920×1080** 或 **2560×1440**。
 
-1. [下载 Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe) 并运行安装程序。它只为当前用户安装。安装程序没有 Windows 发布者证书，所以 Windows 可能会弹出 SmartScreen 警告。
+1. [下载 Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe) 并运行安装程序。它只为当前用户安装。安装程序没有 Windows 发布者证书，所以 Windows 可能会弹出 SmartScreen 警告。
 2. 打开 Riemann。窗口会告诉你覆盖层是否已开启；关闭窗口后，它仍留在系统托盘中。语言、主题和覆盖层的大小也在这里设置。
 3. 进入**海克斯大乱斗**或**斗魂竞技场**。对局加载后，覆盖层就会出现。
 
@@ -163,7 +163,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.3.0_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.1_x64-setup.exe
 ```
 
 </details>
