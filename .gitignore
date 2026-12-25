@@ -10,8 +10,8 @@ __pycache__/
 *.sqlite3
 .explore/
 .headless/
-dist/
-build/
+/dist/
+/build/
 *.egg-info/
 
 # Local Riot Live Client CA (runtime file)
