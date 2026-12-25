@@ -56,6 +56,8 @@ Riemann starts every pick at 50% so you can compare them on the same scale. An a
 
 The panel opens by itself when you die and folds into a small strip when you're back in the fight. The ring around the next item fills with your gold and turns green when you can buy it.
 
+Drag the tab to move the panel, pull its corner to make it bigger or smaller, and open **Details** when you want the reasons. Riemann remembers how you left it.
+
 - **The build follows the match.** When an augment makes another item better, Riemann swaps it and says why. **Undo** brings the old one back. Having more or less gold never changes the plan.
 - **Close calls look close.** The bars show how far each estimate could be off. A 64% chance of beating The Collector is a slight edge, and under 60% Riemann calls it a tie.
 - **Defense is measured against this team.** After the enemy's penetration, 78 armor is worth 61 here, and it still protects 1.6 times as much per gold as health.
@@ -74,6 +76,13 @@ The panel opens by itself when you die and folds into a small strip when you're 
 In Arena, the number is what a pick adds to your chance of a **top-four finish**. Riemann ranks augments, legendary and prismatic items and stat anvils, and gives extra weight to the team you face next.
 
 Teams that survive longer buy more items, so late purchases look stronger than they are. Riemann shows an item's record and estimates separately what it gains you if you buy it **now**.
+
+<p align="center">
+  <img src="assets/overlay/stats.png" alt="Three stat shards. Attack speed is the best option, from 1.10 to 1.34 for 17% more damage. Health adds 14%. Critical strike adds nothing because the chance is already at 100%." width="860" />
+  <br /><sub>A stat anvil: what each shard changes on your champion right now.</sub>
+</p>
+
+**Stat anvils** show what the stat does to your champion with the items and augments you have: here attack speed goes from 1.10 to 1.34, which is 17% more damage. When a stat is already at its limit, the badge says so.
 
 Press <kbd>Tab</kbd> to update the augments and levels visible on the scoreboard.
 
@@ -95,7 +104,7 @@ With a best card worth 1.5 points, Riemann would suggest rerolling it. With 2, i
 You need **Windows 10 or 11** and League in **Borderless** mode at **1920×1080** or **2560×1440**.
 
 1. [Download Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning because the installer has no Windows publisher certificate.
-2. Open Riemann. Its window tells you whether the overlay is on, and it stays in the system tray after you close it. Language and light or dark theme are there too.
+2. Open Riemann. Its window tells you whether the overlay is on, and it stays in the system tray after you close it. Language, theme and the size of the overlay are there too.
 3. Queue for **ARAM: Mayhem** or **Arena**. The overlay appears when the match loads.
 
 Riemann speaks **English**, **Portuguese** and **Simplified Chinese**. It checks GitHub for updates on startup and every 30 minutes, verifies their signature and installs them while League is closed. If your version is older than v0.2.1, install the current one once.

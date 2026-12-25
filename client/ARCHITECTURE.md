@@ -99,7 +99,7 @@ One thing at a time, for the moment the player is in:
 | Moment | On screen |
 | --- | --- |
 | cards on offer | a badge over each card, the best one framed; at their sides what it changes in the build, its reasons and the comparison of all of them |
-| dead, in the shop, or an Arena preparation | the Build panel, with the reasons of its item and the enemy team at the other side of the shop |
+| dead, in the shop, or an Arena preparation | the Build panel; the reasons of its item and the enemy team are in a second block, "Details", at the other side of the shop, folded until the player opens it |
 | the start of a Mayhem match | the panel with the builds to choose from |
 | fighting | a strip with the next item and whether the gold is enough |
 
@@ -107,6 +107,10 @@ Every number is an account (`why::account`): one row for each cause, in points o
 damage, that adds up to the total as it is shown. Causes too small to name are one row, "Everything
 else", so the sum is always whole. A sale, a choice of the player and a build that changed by itself
 say so in words.
+
+A stat shard of the Arena has no results of its own to show. Its badge says what the stat goes from and to
+on this champion, and what that is worth in damage or in health, whichever is more (`view/arena/shard.rs`).
+Two shards within a tenth of each other are a tie.
 
 Under the cursor an item or a card shows its own reasons; a click on another item makes it the next
 one, until it is bought or the player goes back to the suggestion. Gold alone never changes what is
@@ -165,11 +169,18 @@ mode but can be downloaded more.
   window again resets the exclusion; it shows nothing by rendering an empty view. It stays one
   pixel wide until the page calls `overlay_ready`, and every page load shrinks it again: a page that
   fails to load (a browser error page) never covers the game.
+- **Where the blocks stand.** The build and its details can be dragged by any point and resized by a
+  corner (`overlay/grab.ts`, `overlay/layout.ts`). Both share one size, and both places are kept in
+  design pixels in the settings (`settings::Layout`), brought back inside a window of another shape. While
+  a press lasts the page asks for the mouse (`drag`) and the tracker keeps it there, wherever the cursor
+  goes. An anti-cheat can hide the button from Windows, so the page's word is enough to begin; a release
+  that Windows did see ends the drag even if the page missed it. Text is as large as in other programs:
+  a sharper screen shows more of the game, not larger words.
 - **Controls.** The Riemann window. It opens when the player starts Riemann, so that they see it
   is on, and says what it is waiting for; closing it leaves Riemann in the tray, whose tooltip says
   the same. In a match it has the augments held (filled in by the picks above), and a field for
   each card the engine asks the player to name: unread, read as another one, or as an augment
-  held (`Controls::cards`). The rest is the switch of the overlay, the language and the theme.
+  held (`Controls::cards`). The rest is the switch of the overlay, its size, the language and the theme.
   It is as tall as its page (`fit`). It never opens over a game, and after an update or a fault
   it comes back as it was, without the focus (`shell/launch.rs`).
 - **Pages.** Svelte 5 + TypeScript, one page per window. The overlay lays out on a design stage of
