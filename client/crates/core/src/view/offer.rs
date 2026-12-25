@@ -33,6 +33,8 @@ pub struct BadgeView {
     /// What the table beside the cards says of it, for an offer that leaves no room for one.
     pub extra: String,
     pub value: String,
+    /// What the value counts, where it is not what the badges always show.
+    pub unit: String,
     pub tone: Tone,
 }
 
@@ -82,6 +84,7 @@ pub(super) fn asked(card: DesignRect, why: &str, pen: Pen<'_>) -> BadgeView {
         line: pen.l.t("offer.name_it").to_owned(),
         extra: String::new(),
         value: String::new(),
+        unit: String::new(),
         tone: Tone::Muted,
     }
 }
@@ -234,6 +237,7 @@ impl Ranked<'_> {
             line,
             extra: self.detail(badge),
             value: scored.map(|scored| scored.gain.text(l)).unwrap_or_default(),
+            unit: String::new(),
             tone: scored.map_or(Tone::Zero, |scored| scored.gain.tone()),
         }
     }

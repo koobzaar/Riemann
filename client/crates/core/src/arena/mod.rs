@@ -142,6 +142,15 @@ pub enum Action {
     Swap,
 }
 
+/// A number of the player's screen before and after a choice. The game counts nothing of it above the limit.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Change {
+    pub stat: String,
+    pub before: f64,
+    pub after: f64,
+    pub limit: Option<f64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Choice {
     pub id: String,
@@ -155,6 +164,11 @@ pub struct Choice {
     pub ehp_pct: f64,
     pub damage_pct: f64,
     pub stats: BTreeMap<String, f64>,
+    /// What a stat shard changes, and the gold that one brings until the match ends.
+    #[serde(default)]
+    pub changes: Vec<Change>,
+    #[serde(default)]
+    pub gold: Option<f64>,
     pub bonus: Option<f64>,
     pub cost: u32,
     pub sell: Option<String>,
@@ -246,6 +260,9 @@ pub struct Decision {
     /// What rerolling the other two cards first adds to the best one, on average.
     #[serde(default)]
     pub reroll_others: Option<f64>,
+    /// The shards of stats from best to worst, when anvils are what is left to buy.
+    #[serde(default)]
+    pub shards: Vec<Choice>,
     pub shop: Vec<Choice>,
     pub swap: Option<Choice>,
     #[serde(default)]

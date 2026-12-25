@@ -7,6 +7,7 @@ use super::{
         offer::{BadgeView, Notice, OfferView, Rank, Table, TableRow, asked},
     },
     Arena,
+    shard::Figure,
 };
 use crate::{
     arena::{Action, Choice, Kind},
@@ -16,6 +17,8 @@ use crate::{
 
 /// Below this gap between the two best estimates the first place is a tie.
 const TIE_POINTS: f64 = 0.5;
+/// A shard is worth much less than a point: two are a tie when the second gives this much of the first.
+const TIE_SHARE: f64 = 0.9;
 /// Rerolling the cards that lose is worth a line from this gain on.
 const REROLL_POINTS: f64 = 1.0;
 /// A card picked this often that trails its peers this much is a popular trap.
@@ -29,10 +32,28 @@ fn is_trap(choice: &Choice) -> bool {
 }
 
 impl Arena<'_> {
+    fn tie(&self) -> bool {
+        let decision = &self.data.decision;
+        let [first, second, ..] = &decision.ranked[..] else { return false };
+        if decision.kind == Some(Kind::Stat) {
+            second.score >= TIE_SHARE * first.score
+        } else {
+            first.score - second.score < TIE_POINTS
+        }
+    }
+
+    fn figure(&self, choice: &Choice) -> Figure {
+        if matches!(choice.action, Action::Shard | Action::Shardholder) {
+            return self.shard_figure(choice);
+        }
+        let (value, tone) = self.value(choice);
+        Figure { value, unit: String::new(), tone }
+    }
+
     pub(super) fn badges(&self, cards: &[Option<DesignRect>]) -> Vec<BadgeView> {
         let decision = &self.data.decision;
         let at = |index: usize| cards.get(index).copied().flatten();
-        let tie = matches!(&decision.ranked[..], [a, b, ..] if a.score - b.score < TIE_POINTS);
+        let tie = self.tie();
         let mut badges: Vec<BadgeView> = decision
             .ranked
             .iter()
@@ -48,7 +69,7 @@ impl Arena<'_> {
                     outdated: self.around.outdated,
                 };
                 let (tag, tag_tone) = rank.tag(self.pen);
-                let (value, tone) = self.value(choice);
+                let Figure { value, unit, tone } = self.figure(choice);
                 Some(BadgeView {
                     card,
                     id: choice.id.clone(),
@@ -59,6 +80,7 @@ impl Arena<'_> {
                     line: self.line(choice),
                     extra: String::new(),
                     value,
+                    unit,
                     tone,
                 })
             })
@@ -76,9 +98,8 @@ impl Arena<'_> {
         let level = choice.level.unwrap_or(1).to_string();
         match choice.action {
             Action::Upgrade => self.pen.l.tf("arena.upgrade", &[("level", &level)]),
-            Action::New | Action::Shard | Action::Shardholder | Action::Buy | Action::Item | Action::Swap => {
-                self.reason(choice)
-            }
+            Action::Shard => self.shard_line(choice),
+            Action::New | Action::Shardholder | Action::Buy | Action::Item | Action::Swap => self.reason(choice),
         }
     }
 
@@ -89,27 +110,38 @@ impl Arena<'_> {
         let mut choices: Vec<&Choice> = decision.ranked.iter().filter(there).collect();
         let why = choices.iter().map(|choice| self.why(choice)).collect();
         choices.sort_by_key(|choice| choice.index);
-        let metric = |value: f64| (format!("{}%", l.number(value, 0, Sign::Always)), Tone::Muted);
+        let shards = decision.kind == Some(Kind::Stat);
+        let metric = |value: f64| format!("{}%", l.number(value, 0, Sign::Always));
+        let values = |choice: &Choice| {
+            let (first, rest) = if shards {
+                (None, self.shard_cells(choice))
+            } else {
+                (Some(self.value(choice)), [metric(choice.damage_pct), metric(choice.ehp_pct)])
+            };
+            first.into_iter().chain(rest.map(|text| (text, Tone::Muted))).collect()
+        };
         let rows: Vec<TableRow> = choices
             .into_iter()
             .map(|choice| TableRow {
                 id: choice.id.clone(),
                 name: self.piece(choice).name,
-                detail: if choice.games > 0 {
+                detail: if shards {
+                    self.shard_text(choice)
+                } else if choice.games > 0 {
                     l.tf("arena.count", &[("games", &whole(l, choice.games))])
                 } else {
                     l.t("arena.no_games").to_owned()
                 },
                 spread: None,
-                values: vec![self.value(choice), metric(choice.damage_pct), metric(choice.ehp_pct)],
+                values: values(choice),
             })
             .collect();
-        let columns = ["arena.top4_column", "arena.damage_column", "arena.health_column"];
+        let columns = &["arena.top4_column", "arena.damage_column", "arena.health_column"][usize::from(shards)..];
         OfferView {
             notice: self.notice(),
             effects: Vec::new(),
             table: (!rows.is_empty()).then(|| Table {
-                columns: columns.map(|key| l.t(key).to_owned()).to_vec(),
+                columns: columns.iter().map(|key| l.t(key).to_owned()).collect(),
                 zero: None,
                 rows,
             }),

@@ -147,6 +147,8 @@ pub struct Rival {
     pub coin: Option<Coin>,
     pub detail: String,
     pub value: String,
+    /// What the value counts, where the rows of the list count different things.
+    pub unit: String,
     pub tone: Tone,
     pub spread: Option<Spread>,
 }

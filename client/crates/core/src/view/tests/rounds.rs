@@ -68,3 +68,26 @@ fn an_offer_worth_less_than_a_new_roll_has_no_best_card() {
     let notice = view.offer.and_then(|offer| offer.notice).expect("what to do instead");
     assert_eq!(notice.text, "Uma nova rolagem rende em média 2,9 a mais", "from the best card, not from zero");
 }
+
+#[test]
+fn two_shards_are_a_tie_only_when_they_give_about_the_same() {
+    let tie = |second: f64| {
+        let moment = moment("arena_shards");
+        let mut decision = moment.decision(pt());
+        decision.ranked[0].score = 0.4;
+        decision.ranked[1].score = second;
+        moment.view_of(decision, pt()).badges.iter().any(|badge| badge.tag == "Quase empate")
+    };
+    assert!(!tie(0.2), "half of the best is no tie, however few points of top 4 a shard is worth");
+    assert!(tie(0.38));
+}
+
+#[test]
+fn a_build_without_results_is_not_called_the_one_that_wins() {
+    let title = |top4| {
+        let mut decision = SAVING.decision(pt());
+        decision.route.as_mut().expect("a build").top4 = top4;
+        SAVING.view_of(decision, pt()).panel.expect("the shop").title
+    };
+    assert_eq!((title(Some(0.68)).as_str(), title(None).as_str()), ("Build mais vencedora", "Arena"));
+}

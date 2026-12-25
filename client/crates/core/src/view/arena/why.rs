@@ -8,7 +8,7 @@ use super::{
     Arena,
 };
 use crate::{
-    arena::Choice,
+    arena::{Action, Choice},
     i18n::Sign,
     why::{Note, Points, Tone},
 };
@@ -16,7 +16,8 @@ use crate::{
 impl Arena<'_> {
     pub(super) fn why(&self, choice: &Choice) -> WhyCard {
         let (l, pen) = (self.pen.l, self.pen);
-        let mut facts = Vec::new();
+        let shard = matches!(choice.action, Action::Shard | Action::Shardholder);
+        let mut facts = self.shard_facts(choice);
         let mut fact = |key: &str, value: String, tone: Tone| {
             facts.push(Fact { label: l.t(key).to_owned(), value, tone });
         };
@@ -60,15 +61,20 @@ impl Arena<'_> {
             fact("arena.loss", whole(l, choice.loss), Tone::Plain);
         }
         let basis = match (choice.basis.as_deref(), choice.rate) {
+            _ if shard => "arena.basis.power",
             (Some("empirical"), _) => "arena.basis.games",
+            (Some("others"), _) if choice.action == Action::Upgrade => "arena.basis.level",
+            (Some("others"), _) => "arena.basis.others",
             // Shown, but kept out of the estimate: late legendaries are bought in games already won.
             (Some(_), Some(_)) => "arena.basis.reference",
             (Some(_), None) => "arena.basis.no_games",
             (None, _) => "arena.basis.power",
         };
+        let said =
+            if shard { choice.changes.is_empty().then(|| self.shard_text(choice)) } else { Some(self.reason(choice)) };
         let (points, tone) = self.value(choice);
         WhyCard {
-            total: Some(WhyRow {
+            total: (!shard).then(|| WhyRow {
                 piece: None,
                 text: l.t(if choice.top4.is_some() { "arena.unit" } else { "arena.unit_power" }).to_owned(),
                 detail: String::new(),
@@ -78,10 +84,11 @@ impl Arena<'_> {
                 bar: (0.0, 0.0),
             }),
             facts,
-            notes: vec![
-                Note { text: self.reason(choice), tone: Tone::Plain },
-                Note { text: l.t(basis).to_owned(), tone: Tone::Muted },
-            ],
+            notes: said
+                .map(|text| Note { text, tone: Tone::Plain })
+                .into_iter()
+                .chain([Note { text: l.t(basis).to_owned(), tone: Tone::Muted }])
+                .collect(),
             ..WhyCard::plain(self.piece(choice), pen)
         }
     }

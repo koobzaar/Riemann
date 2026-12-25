@@ -18,7 +18,7 @@
 
 {#if list.rows.length > 0}
   <div class="rivals" class:scaled={list.axis !== null}>
-    <div class="head muted strong">
+    <div class="head muted strong" class:alone={list.axis === null}>
       <span>{list.title}</span>
       {#if list.axis}
         <span class="axis" class:close>
@@ -41,7 +41,7 @@
         <Piece piece={row.piece} size={36} coin={row.coin} />
         <span class="said"><span class="strong">{row.piece.name}</span><span class="muted small">{row.detail}</span></span>
         {#if list.axis}<Scale spread={row.spread} tone={row.tone} zero={list.axis.zero} best={list.axis.best} />{/if}
-        <span class="figure tone-{row.tone}">{row.value}</span>
+        <span class="figure tone-{row.tone}">{row.value}{#if row.unit}<span class="unit">{row.unit}</span>{/if}</span>
       </svelte:element>
     {/each}
   </div>
@@ -62,6 +62,16 @@
     align-items: end;
     height: 20px;
     font-size: 14px;
+  }
+  .head.alone {
+    grid-template-columns: 1fr;
+  }
+  .unit {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.1;
   }
   .axis {
     position: relative;

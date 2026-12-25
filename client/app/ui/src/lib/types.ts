@@ -122,6 +122,8 @@ export interface Rival {
   coin: Coin | null;
   detail: string;
   value: string;
+  /** What the value counts, where the rows of the list count different things. */
+  unit: string;
   tone: Tone;
   spread: Spread | null;
 }
@@ -274,6 +276,8 @@ export interface BadgeView {
   line: string;
   extra: string;
   value: string;
+  /** What the value counts, where it is not what the badges always show. */
+  unit: string;
   tone: Tone;
 }
 

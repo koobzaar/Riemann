@@ -32,7 +32,12 @@
     {/if}
     {#if detailed && badge.extra}<span class="muted small fit">{badge.extra}</span>{/if}
   </span>
-  {#if badge.value}<span class="big tone-{badge.tone}">{badge.value}</span>{/if}
+  {#if badge.value}
+    <span class="amount tone-{badge.tone}">
+      <span class="big">{badge.value}</span>
+      {#if badge.unit}<span class="unit">{badge.unit}</span>{/if}
+    </span>
+  {/if}
 </div>
 
 <style>
@@ -123,9 +128,19 @@
     line-clamp: 2;
     text-wrap: balance;
   }
-  .big {
+  .amount {
+    display: grid;
     flex: none;
+    justify-items: end;
+  }
+  .big {
     font-size: 34px;
+  }
+  .unit {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.2;
   }
   .unread {
     display: grid;

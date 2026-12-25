@@ -69,7 +69,9 @@ impl<'a> Arena<'a> {
     pub(super) fn panel(&self) -> PanelView {
         let l = self.pen.l;
         let decision = &self.data.decision;
-        let key = if decision.route.is_some() && !decision.run.active { "arena.route" } else { "arena.title" };
+        // A route without results is of the items that the champion's players buy the most.
+        let winning = decision.route.as_ref().is_some_and(|route| route.top4.is_some());
+        let key = if winning && !decision.run.active { "arena.route" } else { "arena.title" };
         let title = l.t(key).to_owned();
         if self.around.minimized {
             let body = Body::Strip(Box::new(self.strip()));
@@ -77,7 +79,7 @@ impl<'a> Arena<'a> {
         }
         let mut why: Vec<WhyCard> = Vec::new();
         let swap = decision.swap.iter();
-        for choice in swap.chain(&decision.next_buy).chain(&decision.shop).chain(&decision.boots) {
+        for choice in swap.chain(&decision.next_buy).chain(&decision.shop).chain(&decision.boots).chain(self.hoped()) {
             if !why.iter().any(|card| card.piece.id == choice.id) {
                 why.push(self.why(choice));
             }
@@ -173,16 +175,16 @@ impl<'a> Arena<'a> {
             notes: Vec::new(),
             first: None,
             main: self.main(lead),
-            rivals: if others.is_empty() {
-                Vec::new()
-            } else {
-                vec![Rivals {
+            rivals: (!others.is_empty())
+                .then(|| Rivals {
                     title: l.t(title).to_owned(),
                     axis: None,
                     rows: others.iter().map(|choice| self.rival(choice, first)).collect(),
                     pickable: false,
-                }]
-            },
+                })
+                .into_iter()
+                .chain(self.shards())
+                .collect(),
             sales: Vec::new(),
             later: (!later.is_empty() && !anvils).then(|| Steps {
                 title: l.t("panel.later").to_owned(),
@@ -315,6 +317,7 @@ impl<'a> Arena<'a> {
                 ),
             },
             value,
+            unit: String::new(),
             tone,
             spread: None,
         }

@@ -254,6 +254,7 @@ impl Panel<'_> {
                 None => row.reason.clone(),
             },
             value: scored.map(|scored| scored.gain.text(l)).unwrap_or_default(),
+            unit: String::new(),
             tone: scored.map_or(Tone::Zero, |scored| scored.gain.tone()),
             spread: scored.map(|scored| scale.spread(scored.gain, scored.range)),
         }

@@ -1,6 +1,6 @@
 //! The situations of an Arena match. The numbers are examples: they come from no game.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::LazyLock};
 
 use super::{
     super::{Around, DesignRect, Lead, View, compose},
@@ -9,11 +9,15 @@ use super::{
 use crate::{
     analysis::Analysis,
     arena::{
-        Action, ChampionStats, Choice, Decision, History, Kind, Phase, Player, Request, ResultData, Route, Run, Stats,
-        Threat, board::Held, hud::Knowledge,
+        Action, ChampionStats, Change, Choice, Decision, History, Kind, Phase, Player, Request, ResultData, Route, Run,
+        Stats, Threat, board::Held, hud::Knowledge,
     },
     i18n::Locale,
+    testing::fixture,
 };
+
+/// The app itself has no use for the names of the shards: each comes with its estimate.
+static SHARDS: LazyLock<serde_json::Value> = LazyLock::new(|| fixture("live_mapping_arena"));
 
 #[derive(Debug, Clone, Copy)]
 pub struct Pick {
@@ -32,6 +36,9 @@ pub struct Pick {
     pub level: Option<u8>,
     /// What is sold for it, the gold it gives back and the gold it loses.
     pub sell: Option<(&'static str, u32, u32)>,
+    /// Each stat before and after, and the most that counts.
+    pub changes: &'static [(&'static str, f64, f64, Option<f64>)],
+    pub brings: Option<f64>,
 }
 
 const BUY: Pick = Pick {
@@ -47,15 +54,30 @@ const BUY: Pick = Pick {
     observed: None,
     level: None,
     sell: None,
+    changes: &[],
+    brings: None,
 };
 
 impl Pick {
     fn choice(&self, index: Option<usize>, locale: Locale) -> Choice {
         let language = locale.backend();
-        let augment = matches!(self.action, Action::New | Action::Upgrade);
+        let name = match self.action {
+            Action::New | Action::Upgrade => ARENA.augment_name(self.id, language),
+            Action::Shard | Action::Shardholder => {
+                let names = &SHARDS["shard_names"][self.id];
+                names.get(language).unwrap_or(&names["en_us"]).as_str().expect("a shard of the Arena").to_owned()
+            }
+            Action::Buy | Action::Item | Action::Swap => ARENA.item_name(self.id, language),
+        };
+        let change = |&(stat, before, after, limit): &(&str, f64, f64, Option<f64>)| Change {
+            stat: stat.into(),
+            before,
+            after,
+            limit,
+        };
         Choice {
             id: self.id.into(),
-            name: if augment { ARENA.augment_name(self.id, language) } else { ARENA.item_name(self.id, language) },
+            name,
             index,
             level: self.level,
             rarity: None,
@@ -65,6 +87,8 @@ impl Pick {
             ehp_pct: self.health,
             damage_pct: self.damage,
             stats: BTreeMap::new(),
+            changes: self.changes.iter().map(change).collect(),
+            gold: self.brings,
             bonus: None,
             cost: self.cost,
             sell: self.sell.map(|(id, ..)| id.into()),
@@ -98,6 +122,7 @@ pub struct Moment {
     pub cuts_healing: f64,
     /// Best first, each with where it is on screen.
     pub cards: &'static [(usize, Pick)],
+    pub shards: &'static [Pick],
     /// What a new roll gives on average.
     pub reroll: Option<f64>,
     pub around: Around,
@@ -160,6 +185,7 @@ pub const SAVING: Moment = Moment {
     heals: 0.62,
     cuts_healing: 0.0,
     cards: &[],
+    shards: &[],
     reroll: None,
     around: Around {
         minimized: false,
@@ -196,7 +222,32 @@ const PUNCH: Pick = Pick {
     ..CARD
 };
 
-pub const ALL: [(&str, Moment); 9] = [
+const SHARD: Pick = Pick { action: Action::Shard, cost: 0, ..BUY };
+const SPEED: Pick = Pick {
+    id: "goldstatanvil_as",
+    points: 1.4,
+    damage: 17.0,
+    changes: &[("attack_speed", 1.1, 1.34, Some(4.0))],
+    ..SHARD
+};
+const MIGHT: Pick = Pick {
+    id: "goldstatanvil_hybrid2",
+    points: 1.0,
+    damage: 12.0,
+    changes: &[("attack_damage", 180.0, 205.0, None), ("ability_power", 0.0, 25.0, None)],
+    ..SHARD
+};
+const HEALTH: Pick = Pick {
+    id: "goldstatanvil_hp",
+    reason: "ehp_health",
+    points: 0.9,
+    health: 14.0,
+    changes: &[("max_health", 2400.0, 2775.0, None)],
+    ..SHARD
+};
+const CRIT: Pick = Pick { id: "goldstatanvil_critchance", changes: &[("crit_chance", 1.0, 1.25, Some(1.0))], ..SHARD };
+
+pub const ALL: [(&str, Moment); 11] = [
     ("arena_saving", SAVING),
     ("arena_ready", Moment { gold: 2600, shop: &[TRINITY, CLEAVER, SUNFIRE], next_buy: None, likely: 1.0, ..SAVING }),
     (
@@ -238,6 +289,41 @@ pub const ALL: [(&str, Moment); 9] = [
             next_buy: None,
             boots: None,
             anvils: Some((12, 0.4)),
+            shards: &[SPEED, MIGHT, HEALTH, CRIT],
+            ..SAVING
+        },
+    ),
+    (
+        "arena_shards",
+        Moment {
+            next_buy: None,
+            boots: None,
+            cards: &[(1, SPEED), (0, HEALTH), (2, CRIT)],
+            shards: &[SPEED, MIGHT, HEALTH, CRIT],
+            ..SAVING
+        },
+    ),
+    (
+        "arena_shards_gold",
+        Moment {
+            next_buy: None,
+            boots: None,
+            cards: &[
+                (2, Pick { id: "prisstatanvil_gold", reason: "anvil", points: 5.6, brings: Some(4000.0), ..SHARD }),
+                (
+                    0,
+                    Pick {
+                        id: "goldstatanvil_random",
+                        reason: "anvil",
+                        points: 1.9,
+                        damage: 11.0,
+                        health: 6.0,
+                        ..SHARD
+                    },
+                ),
+                (1, Pick { id: "statanvil_ms", reason: "utility", points: 0.7, ..SHARD }),
+            ],
+            shards: &[SPEED, MIGHT, HEALTH, CRIT],
             ..SAVING
         },
     ),
@@ -369,12 +455,17 @@ impl Moment {
             snapshot_id: ARENA.snapshot_id.clone(),
             phase: self.phase,
             round: 4,
-            kind: (!self.cards.is_empty()).then_some(Kind::Augment),
+            kind: self.cards.first().map(|(_, pick)| match pick.action {
+                Action::Shard | Action::Shardholder => Kind::Stat,
+                Action::New | Action::Upgrade => Kind::Augment,
+                Action::Buy | Action::Item | Action::Swap => Kind::Legendary,
+            }),
             ranked: self.cards.iter().map(|(at, pick)| pick.choice(Some(*at), locale)).collect(),
             unreadable: Vec::new(),
             reroll: self.reroll.is_some(),
             reroll_bar: self.reroll,
             reroll_others: None,
+            shards: self.shards.iter().map(choice).collect(),
             shop: self.shop.iter().map(choice).collect(),
             swap: self.swap.as_ref().map(choice),
             next_buy: self.next_buy.as_ref().map(choice),

@@ -3,6 +3,7 @@
 
 mod foes;
 mod offer;
+mod shard;
 mod shop;
 mod why;
 
@@ -58,7 +59,7 @@ impl<'a> Arena<'a> {
         let shard = matches!(choice.action, Action::Shard | Action::Shardholder);
         let icon = drawn.icon.filter(|_| !shard || mapping.item_icons.contains_key(&choice.id));
         let name = if choice.name.is_empty() { drawn.name } else { choice.name.clone() };
-        named(&choice.id, name, icon, drawn.shape)
+        named(&choice.id, name, icon, if shard { Shape::Glyph } else { drawn.shape })
     }
 
     /// The estimate in top-4 points, else the modeled power where the catalog has no calibration.
