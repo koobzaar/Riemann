@@ -255,7 +255,7 @@ impl Engine {
             ("status.backend_unavailable", true)
         } else if self.window.is_some() && self.port_taken {
             ("status.port_taken", true)
-        } else if self.window.is_some() {
+        } else if self.window.is_some() && self.status() != Status::Match(MatchError::Ended) {
             ("status.loading_match", false)
         } else {
             ("status.waiting_match", false)

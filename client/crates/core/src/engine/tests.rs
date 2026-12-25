@@ -1075,6 +1075,13 @@ fn outside_a_match_the_window_tells_what_is_waited_for_and_a_game_not_running_is
     assert_eq!(controls(&effects).expect("updated").champion.as_ref().map(|c| c.name.as_str()), Some("Lee Sin"));
     let effects = h.send(Event::Game(Err(SourceError::Timeout)));
     assert_eq!(message(&effects), Some((l.t("status.live_unavailable"), true)), "in a match it is one");
+
+    let mut over = recorded(&[]);
+    over["events"]["Events"] = json!([{ "EventID": 1, "EventName": "GameEnd", "Result": "Win" }]);
+    let effects = h.send(Event::Game(Ok(over)));
+    assert_eq!(message(&effects), Some((l.t("status.waiting_match"), false)), "its window is still open");
+    let next = h.send(Event::Window(Some(Window { id: 3, focused: true, language: None })));
+    assert_eq!(message(&next), Some((l.t("status.loading_match"), false)), "another match");
 }
 
 #[test]

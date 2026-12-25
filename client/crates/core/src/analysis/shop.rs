@@ -161,6 +161,7 @@ pub(super) fn sections(
         display: work.display,
         bag: inventory.clone(),
         tear: tear_to_buy(&path, rows),
+        ranked_first: shop_rows.first().map(|row| row.id.clone()),
         shop: shop_rows,
         path,
         owned_boots,

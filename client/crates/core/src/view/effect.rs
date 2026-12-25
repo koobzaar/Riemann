@@ -51,8 +51,11 @@ impl Ranked<'_> {
         let first = badge.shop.first();
         // A build the player picked holds: only an item the augment works with gets ahead of it.
         let holds = |items: &Items| items.selected_build.is_some() && first.is_some_and(|pivot| !pivot.asked);
+        // An item that passes the panel's own without the card is no doing of the card.
+        let ranked = self.items.and_then(|items| items.ranked_first.as_deref());
         let new = first
-            .filter(|pivot| self.next().is_some_and(|next| next != pivot.row.id) && !self.items.is_some_and(holds));
+            .filter(|pivot| self.next().is_some_and(|next| next != pivot.row.id) && ranked != Some(&pivot.row.id))
+            .filter(|_| !self.wanted && !self.items.is_some_and(holds));
         let changed =
             self.items.zip(new).map(|(items, pivot)| (pivot, items.leading_with(&pivot.row.id, pen.names.mapping, l)));
         let text = match (self.items, new) {

@@ -64,3 +64,14 @@ fn a_detail_missing_or_in_another_shape_never_costs_the_whole_answer() {
         }
     }
 }
+
+#[test]
+fn a_huge_number_breaks_the_answer_only_where_the_client_needs_it() {
+    let reads = |answer: Value| super::responses::read::<super::AugmentsResponse>(answer).is_ok();
+    let mut answer: Value = fixture("augments");
+    answer["generated_at"] = json!(1_797_903_190_123_u64);
+    answer["recommendations"][0]["new_counts"] = json!([1e12, { "at": 1e12 }]);
+    assert!(reads(answer.clone()), "fields of a newer backend");
+    answer["recommendations"][0]["composite_score"] = json!(1e12);
+    assert!(!reads(answer), "the score itself");
+}

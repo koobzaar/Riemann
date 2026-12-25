@@ -171,7 +171,8 @@ pub fn compose(
     if cards.is_empty() {
         view.panel = items.zip(suggested).map(|(items, suggested)| build::panel(items, suggested, lead, around, pen));
     } else if let Some(offered) = &analysis.offered {
-        let (badges, offer) = offer::offer(offered, items, &analysis.chosen, &badged, around, pen);
+        let (badges, offer) =
+            offer::offer(offered, items, lead.wanted.is_some(), &analysis.chosen, &badged, around, pen);
         view.badges = badges;
         view.offer = offer;
     }

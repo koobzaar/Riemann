@@ -2,7 +2,7 @@
 
 use super::{
     super::*,
-    moments::{ALL, CARDS, COLLECTOR_CARD, COLOSSUS_CARD, GOLIATH_CARD, MIND_CARD},
+    moments::{ALL, CARDS, COLLECTOR, COLLECTOR_CARD, COLOSSUS_CARD, GOLIATH_CARD, INFINITY_EDGE, MIND_CARD},
     stage::{Moment, cards},
     worth::Worth,
 };
@@ -96,6 +96,26 @@ fn a_card_that_moves_an_item_ahead_shows_the_build_as_it_becomes() {
     let gains: Vec<_> = collector.changes.iter().map(|change| (change.value.as_str(), change.tone)).collect();
     assert_eq!(gains, [("+2,9", Tone::Up), ("+0,5", Tone::Up)]);
     assert_eq!(build(mind)[..2], ["infinity_edge", "the_collector"], "the build stays as it is");
+}
+
+#[test]
+fn no_card_is_said_to_move_what_the_player_or_the_overlay_put_first() {
+    let l = pt();
+    let texts = |view: &View| effects(view).iter().map(|effect| effect.text.clone()).collect::<Vec<_>>();
+    let same = vec![l.t("offer.same_build").to_owned(); 3];
+    for wanted in ["the_collector", "bloodthirster"] {
+        let lead = Lead { wanted: Some(wanted), replaced: None };
+        assert_eq!(texts(&Moment { lead, ..CARDS }.view(l)), same, "the player's {wanted} stays");
+    }
+
+    let shop = const { &[Worth { over: Some(0.54), ..INFINITY_EDGE }, COLLECTOR] };
+    let mut analysis = Moment { shop, ..CARDS }.analysis(l);
+    let held = analysis.items.as_ref().and_then(|items| items.holding("the_collector", &analysis.catalog, l));
+    assert!(held.is_some(), "a tie");
+    analysis.items = held;
+    let on_screen: Vec<(DesignRect, bool)> = cards(3).into_iter().map(|card| (card, true)).collect();
+    let view = compose(Some(&analysis), &on_screen, Lead::default(), Around::default(), l);
+    assert_eq!(texts(&view), same, "Infinity Edge was first without any card");
 }
 
 #[test]

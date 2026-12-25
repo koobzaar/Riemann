@@ -7,21 +7,32 @@ use serde_json::Value;
 
 use crate::source::SourceError;
 
-/// Reads an answer. A number past any count, price or estimate makes it a broken one: the overlay
-/// keeps what it shows and asks again.
-pub fn read<T: DeserializeOwned>(answer: Value) -> Result<T, SourceError> {
+/// Reads an answer. A number past any count, price or estimate counts as absent: where the client
+/// needs it the answer is broken, and in a field only newer clients read it harms nobody.
+pub fn read<T: DeserializeOwned>(mut answer: Value) -> Result<T, SourceError> {
     const LARGEST: f64 = 1e9;
-    fn makes_sense(value: &Value) -> bool {
+    fn broken(value: &Value) -> bool {
+        matches!(value, Value::Number(number) if number.as_f64().is_none_or(|number| number.abs() > LARGEST))
+    }
+    fn drop_broken(value: &mut Value) {
         match value {
-            Value::Number(number) => number.as_f64().is_some_and(|number| number.abs() <= LARGEST),
-            Value::Array(values) => values.iter().all(makes_sense),
-            Value::Object(fields) => fields.values().all(makes_sense),
-            Value::Null | Value::Bool(_) | Value::String(_) => true,
+            Value::Array(values) => {
+                for value in values {
+                    if broken(value) {
+                        *value = Value::Null;
+                    } else {
+                        drop_broken(value);
+                    }
+                }
+            }
+            Value::Object(fields) => {
+                fields.retain(|_, value| !broken(value));
+                fields.values_mut().for_each(drop_broken);
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
         }
     }
-    if !makes_sense(&answer) {
-        return Err(SourceError::Invalid("a number out of any range".to_owned()));
-    }
+    drop_broken(&mut answer);
     serde_json::from_value(answer).map_err(|error| SourceError::Invalid(error.to_string()))
 }
 

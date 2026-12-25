@@ -133,6 +133,7 @@ impl Rank {
 pub(super) fn offer(
     offered: &Offered,
     items: Option<&Items>,
+    wanted: bool,
     chosen: &[String],
     cards: &[Option<DesignRect>],
     around: Around,
@@ -144,7 +145,7 @@ pub(super) fn offer(
     let weak = best_gain.is_some_and(|gain| gain < WORTH_TAKING) && offered.badges.iter().all(lower_half);
     let gains = offered.badges.iter().filter_map(|badge| badge.scored.as_ref()).map(|scored| scored.gain);
     let scale = Scale::OFFER.holding(gains);
-    let ranked = Ranked { offered, items, weak, scale, around, pen };
+    let ranked = Ranked { offered, items, wanted, weak, scale, around, pen };
     let at = |position: usize| cards.get(position).copied().flatten();
     // A card rerolled since is another one: nothing here is about it.
     let there: Vec<&Badge> = offered.badges.iter().filter(|badge| at(badge.position).is_some()).collect();
@@ -200,6 +201,8 @@ pub(super) fn offer(
 pub(super) struct Ranked<'a> {
     offered: &'a Offered,
     pub(super) items: Option<&'a Items>,
+    /// The player chose the next item: no card changes it.
+    pub(super) wanted: bool,
     /// No card is worth taking if there is another way.
     weak: bool,
     scale: Scale,

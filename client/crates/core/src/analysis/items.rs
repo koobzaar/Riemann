@@ -57,6 +57,8 @@ pub struct Items {
     pub display: DisplayState,
     /// The canonical items in the bag, components included.
     pub bag: Vec<String>,
+    /// The item the backend ranks first, whatever the panel leads with.
+    pub ranked_first: Option<String>,
     /// The shop ranking, best first.
     pub shop: Vec<ItemRow>,
     /// The build in buying order: the Legendaries owned, the next item, then the later ones.

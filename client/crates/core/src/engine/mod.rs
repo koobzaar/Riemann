@@ -284,6 +284,7 @@ impl Engine {
         let reading = self.reading();
         if window.map(|w| w.id) != self.window.map(|w| w.id) {
             self.reset();
+            self.status = Status::WaitingMatch;
         }
         self.window = window;
         if self.reading() != reading {
