@@ -11,7 +11,7 @@
   A live Windows overlay for League of Legends</p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.3/Riemann_0.2.3_x64-setup.exe"><b>⬇ Download for Windows (v0.2.3)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe"><b>⬇ Download for Windows (v0.3.0)</b></a>
     ·
     <a href="#quick-start">Quick start</a>
     ·
@@ -94,7 +94,7 @@ With a best card worth 1.5 points, Riemann would suggest rerolling it. With 2, i
 
 You need **Windows 10 or 11** and League in **Borderless** mode at **1920×1080** or **2560×1440**.
 
-1. [Download Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.2.3/Riemann_0.2.3_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning because the installer has no Windows publisher certificate.
+1. [Download Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe) and run the installer. It installs for your user account. Windows may show a SmartScreen warning because the installer has no Windows publisher certificate.
 2. Open Riemann. Its window tells you whether the overlay is on, and it stays in the system tray after you close it. Language and light or dark theme are there too.
 3. Queue for **ARAM: Mayhem** or **Arena**. The overlay appears when the match loads.
 
@@ -154,7 +154,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.2.3_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.0_x64-setup.exe
 ```
 
 </details>
