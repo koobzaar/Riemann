@@ -57,7 +57,7 @@ Riemann starts every pick at 50% so you can compare them on the same scale. An a
 The panel opens by itself when you die and folds into a small strip when you're back in the fight. The ring around the next item fills with your gold and turns green when you can buy it.
 
 - **The build follows the match.** When an augment makes another item better, Riemann swaps it and says why. **Undo** brings the old one back. Having more or less gold never changes the plan.
-- **Close calls look close.** The bars show how far each estimate could be off. At 64% against The Collector, either buy is reasonable.
+- **Close calls look close.** The bars show how far each estimate could be off. A 64% chance of beating The Collector is a slight edge, and under 60% Riemann calls it a tie.
 - **Defense is measured against this team.** After the enemy's penetration, 78 armor is worth 61 here, and it still protects 1.6 times as much per gold as health.
 
 <p align="center">
