@@ -7,120 +7,160 @@
 
   <h1>Riemann</h1>
 
-  <p>为英雄联盟 ARAM: Mayhem<br />按你正在进行的这一局给强化符文和装备排序。</p>
-
-  <p><i>made by the math nerds</i></p>
+  <p><b>哪个强化符文适合你的出装，下一件该买什么，一眼看清。</b><br />
+  英雄联盟的 Windows 实时覆盖层</p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe"><b>⬇ 下载 Windows 安装包 (v0.2.1)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe"><b>⬇ 下载 Windows 版 (v0.3.0)</b></a>
+    ·
+    <a href="#快速开始">快速开始</a>
+    ·
+    <a href="MATH.md">数学原理（英文）</a>
     ·
     <a href="https://github.com/koobzaar/Riemann/releases/latest">所有版本</a>
   </p>
 
+  <p><sub>海克斯大乱斗（ARAM: Mayhem）与斗魂竞技场（Arena） · 免费 · 无需账号 · 16.24 版本 · <i>made by the math nerds</i></sub></p>
+
   <p><sub><a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <b>简体中文</b></sub></p>
 </div>
 
-Riemann 读取你正在进行的 ARAM: Mayhem 对局，以胜率百分点（**pp**）告诉你该选哪个强化符文、下一件买什么；悬停即可核对全部统计与机制依据。针对 **16.24** 版本调校。
-
-> **私有后端，公开免费连接：** 本仓库仅包含开源 Windows 覆盖层客户端。推荐引擎在独立私有仓库中开发，并公开托管于 **`https://35-211-234-65.sslip.io`** —— **所有人均可免费连接，无需访问密钥。**
-
-覆盖层界面和强化符文卡片识别（OCR）目前只支持英语和葡萄牙语，无法读取韩语或中文客户端中的强化符文名称。本文中的英雄、装备和强化符文名称均采用英文客户端的写法。
-
-## Riemann 的核心差异
-
-大多数覆盖层只给静态梯度榜或通用出场率，而在 ARAM: Mayhem 中，一个强化符文就足以彻底改变属性转化和装备联动。
-
-- **完整映射所有强化符文、英雄技能组与协同机制：** 我们从 16.24 版本数据完整映射了所有 ARAM: Mayhem 强化符文、英雄技能机制、装备效果及属性转化链（如攻速 → 暴击伤害、法力 → 生命值/法强、AD ↔ AP、溢出暴击转化、装备急速等），并直接参与推荐计算。
-- **机制建模 + 真实胜率结合：** 将真实 16.24 胜率、验证过的强化符文三件套组合与当前出装、已选符文和敌方阵容结合，识破"纸面伤害很高但实战掉胜率"的陷阱。
-- **可核验的透明明细：** 悬停任意强化符文或装备即可查看有效样本数、90% 胜率区间、纸面机制伤害对比、样本偏差敏感度以及计入敌方穿透后的防御收益。
-
-## 推荐示例（16.24 版本）
-
-以下示例将样例出装重新提交给在线推荐服务，并将游戏内的面板并排展示，方便比较。
-
-### 1. 增伤最高，为什么瑞兹还要放弃它？
-
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="瑞兹的三个强化符文中，Overflow 以 +6.1 pp 排在第一，下一件推荐装备是 Actualizer。" width="820" />
+  <img src="assets/overlay/zh-CN/offer.png" alt="三张强化符文卡牌，上方各有一个结论。升级：收集者是最佳选择，+6.1；歌利亚巨人是热门陷阱，−2.5。两侧面板显示它对出装的影响以及数字的来源。" width="960" />
+  <br /><sub>选择强化符文时的覆盖层。本文图片均使用示例数据。</sub>
 </p>
 
-**Jeweled Gauntlet** 的模拟增伤高达 **+96%**，预估胜率变化却是 **−2.5 个百分点（pp）**。再看 **Overflow**，35,757 场有效样本给出的基础估计为 **+4.1 pp**。瑞兹已经买了 Rod of Ages 和 Archangel's Staff，两件装备各贡献约 1 pp，让 Overflow 以 **+6.1 pp** 排在第一。选中它后，下一件推荐装备是 **Actualizer**。
+## 选对强化符文
 
-### 2. 金克丝该先买哪一件？
+答案就在每张卡牌上方：一个数字，一个理由。图中的**升级：收集者**能提高 **6.1** 个百分点的胜率，因为它与你已有的育恩塔尔荒野箭配合良好。**歌利亚巨人**很多人选，却会让胜率下降 2.5 个百分点。
 
-<p align="center">
-  <img src="assets/overlay/build-why.png" alt="金克丝的装备推荐。Infinity Edge 以 +6.3 pp 领先 Runaan's Hurricane 1.6 个百分点。" width="820" />
-</p>
+两侧的面板回答接下来的两个问题。
 
-金克丝选了 **Big Shot** 和 **It's Critical**。**Infinity Edge（+6.3 pp）** 领先 **Runaan's Hurricane（+4.7 pp）** 1.6 个百分点。但在这个装备栏位购买 Infinity Edge 的样本只有 214 场，两件装备的预估范围有重叠。买下 Infinity Edge 后，下一件推荐的正是 Runaan's Hurricane。
-
-### 3. 伊泽瑞尔买护甲比堆生命值划算多少？
-
-<p align="center">
-  <img src="assets/overlay/build-defense.png" alt="伊泽瑞尔的三条开局路线和防御面板。每金币带来的防御收益以生命值为 1，护甲为 1.38，魔抗为 0.38。" width="820" />
-</p>
-
-三条路线都从 **Tear of the Goddess** 起步。预计承受的伤害有 **82%** 是物理伤害。逐个计入敌人的穿甲效果后，85 点护甲平均相当于 68.2 点。即便如此，花同样的金币买护甲，增加的有效生命值仍比买生命值 **多 38%**。
-
-## 下载与快速开始
-
-旧版用户请先手动安装一次 **v0.2.1**。此后，Riemann 会在启动时及每隔 30 分钟检查 GitHub 更新。游戏结束且控制面板关闭后，程序会验证更新包的签名和版本，自动安装并重启。重复启动会使用现有实例。
-
-需要 **Windows 10 或 11**，**无需访问密钥或账号**。
-
-### 1. 下载并安装
-
-1. 点击 **[下载 Riemann_0.2.1_x64-setup.exe](https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe)**（或前往 **[Releases 页面](https://github.com/koobzaar/Riemann/releases/latest)** 在 **Assets** 中下载 `Riemann_0.2.1_x64-setup.exe`）。
-2. 双击运行 `Riemann_0.2.1_x64-setup.exe` 完成安装（按用户安装，无需管理员权限）。
-   - *如果 Windows SmartScreen 弹出提示，点击**更多信息** → **仍要运行**即可。*
-3. 安装包已默认配置好公开后端 `https://35-211-234-65.sslip.io`，无需任何额外设置。
+- **我的出装会怎么变？** 收集者会提前到无尽之刃之前。再拿到灵魂虹吸，就能凑齐一组胜率 58% 的三件套。
+- **为什么选它？** 对局结果、你的装备和强化符文本身，各自贡献了多少，都列得清清楚楚。
 
 <details>
-<summary>从源码自行编译</summary>
+<summary><b>+6.1 对我的胜算意味着什么？</b></summary>
 
-需要 [Rust](https://rustup.rs)（stable）、[Node.js](https://nodejs.org) 22.18+ 与 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)（"使用 C++ 的桌面开发"工作负载）：
+Riemann 让每个选择都从 50% 起算，方便放在同一把尺子上比较。一个价值 +6.1 个百分点的强化符文，在这把尺子上就是 **56.1%**。你的实际胜算还取决于玩家水平、双方阵容和局势。
+
+[了解模型如何结合历史对局与你的出装（英文）](MATH.md#mayhem)。
+
+</details>
+
+## 阵亡时就知道该买什么
+
+<p align="center">
+  <img src="assets/overlay/zh-CN/build.png" alt="出装面板。下一件是无尽之刃，+6.3，还差 620 金币，下面是三个备选、鞋子和防御。旁边是选无尽之刃的理由和敌方队伍的伤害。" width="720" />
+</p>
+
+阵亡时面板会自动展开，回到战斗后收成一条小横条。下一件装备周围的圆环随你的金币填满，买得起时变成绿色。
+
+- **出装跟着对局走。** 如果某个强化符文让另一件装备变得更好，Riemann 会替换它并说明原因。点击**撤销**可以换回原来的装备。金币多少不会改变出装计划。
+- **差距小就如实显示。** 横条表示每个估计可能偏差多少。有 64% 的可能优于收集者，只能算略占上风；低于 60% 时，Riemann 会直接说两者不相上下。
+- **防御按这支敌方队伍计算。** 计入敌方穿透后，78 点护甲在这里相当于 61 点；即便如此，同样的金币买护甲，防护效果仍是生命值的 1.6 倍。
+
+<p align="center">
+  <img src="assets/overlay/zh-CN/moments.png" alt="另外三个时刻：先买女神之泪再合时光之杖；出装完成后卖掉育恩塔尔荒野箭，换成卢安娜的飓风；小横条提示现在就能买无尽之刃。" width="680" />
+  <br /><sub>尽早买女神之泪。出装完成后替换装备。战斗时只留一条小横条。</sub>
+</p>
+
+## 斗魂竞技场：以前四为目标
+
+<p align="center">
+  <img src="assets/overlay/zh-CN/arena.png" alt="武器大师的斗魂竞技场面板。下一件是三相之力，前四率 +5.4 个百分点，现在就能买。旁边是它的战绩，以及下一支队伍的装备、强化符文和伤害类型。" width="680" />
+</p>
+
+在斗魂竞技场中，数字表示一个选择能为你的**前四率**增加多少。Riemann 会给强化符文、传说装备、棱彩装备和属性锻造器排序，并更看重你下一个要面对的队伍。
+
+活得越久的队伍买的装备越多，所以后期装备的数据看起来比实际更强。Riemann 会显示装备的战绩，并单独估计**现在**买它能带来多少提升。
+
+按 <kbd>Tab</kbd> 可以更新计分板上能看到的强化符文和等级。
+
+<details>
+<summary><b>值得重随吗？</b></summary>
+
+每张卡牌都有自己的重随次数。Riemann 会把屏幕上最好的强化符文，与重随它之后你会拥有的结果作比较：**新卡牌和屏幕上第二好的那张，取更好的一个**。假设第二好的价值 1 点，卡池还剩四张，分别是 0、1、2、3 点。
+
+```math
+\text{重随之后}=\frac{1+1+2+3}{4}=1.75\ \text{pp}
+```
+
+如果最好的那张价值 1.5 点，Riemann 会建议重随它；如果是 2 点，就建议留下。另外两张可以放心重随，不会失去最好的那张。因此，当重随它们平均至少能增加 1 点时，Riemann 会提醒你先这样做。[查看完整卡池的计算（英文）](MATH.md#offers-and-rerolls)。
+
+</details>
+
+## 快速开始
+
+需要 **Windows 10 或 11**，英雄联盟设为**无边框**模式，分辨率 **1920×1080** 或 **2560×1440**。
+
+1. [下载 Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe) 并运行安装程序。它只为当前用户安装。安装程序没有 Windows 发布者证书，所以 Windows 可能会弹出 SmartScreen 警告。
+2. 打开 Riemann。窗口会告诉你覆盖层是否已开启；关闭窗口后，它仍留在系统托盘中。语言和深浅主题也在这里设置。
+3. 进入**海克斯大乱斗**或**斗魂竞技场**。对局加载后，覆盖层就会出现。
+
+Riemann 支持**简体中文**、**英语**和**葡萄牙语**。它在启动时和每隔 30 分钟检查 GitHub 上的更新，验证签名，并在英雄联盟关闭时安装。如果你的版本早于 v0.2.1，请手动安装一次当前版本。
+
+<details>
+<summary>卡牌名称没有被识别</summary>
+
+Riemann 使用 Windows 自带的文字识别，按你的游戏语言读取卡牌。如果缺少对应的语言包，窗口会提醒你。要添加语言包，请在管理员 PowerShell 窗口中运行你的语言对应的那一行。
+
+```powershell
+Add-WindowsCapability -Online -Name 'Language.OCR~~~en-US~0.0.1.0'
+Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'
+Add-WindowsCapability -Online -Name 'Language.OCR~~~zh-CN~0.0.1.0'
+```
+
+如果某张卡牌还是读不出来，请在 Riemann 窗口中输入它的名称。
+
+</details>
+
+<details>
+<summary>在腾讯服务器上使用</summary>
+
+Riemann 认识中文名称，也会在腾讯客户端的安装位置寻找游戏。但它**还没有在腾讯服务器上测试过**，也没有测试过与其反作弊系统同时运行的情况。如果你试用了，欢迎[提交 issue](https://github.com/koobzaar/Riemann/issues) 告诉我们结果。
+
+</details>
+
+## 工作原理
+
+1. **读取对局。** 开源的 Windows 客户端通过 Riot 的本地 Live Client Data API 读取你的英雄、装备、金币、属性和双方队伍。Windows 文字识别负责读取卡牌名称。在斗魂竞技场中，客户端还会读取回合、队伍生命值和计分板。
+2. **给选择排序。** 客户端把对局状态发送给后端，后端将 16.24 版本的对局结果与你出装的机制结合起来。它会计算法力转生命值这类属性转化，并查看哪些强化符文三件套在真实对局中配合得好。
+3. **给出依据。** 屏幕上的每个数字都附有理由、样本数和误差范围。
+
+客户端会连接后端、Riot 的本地 API、提供图标的 CommunityDragon 和提供更新的 GitHub。它从不读取或修改游戏内存。玩家名称不会离开你的电脑。覆盖层会请求 Windows 不将它录入屏幕截图和录像。
+
+## 开发
+
+Windows 客户端位于 [`client/`](client/)。请参阅[架构说明](client/ARCHITECTURE.md)和[贡献指南](client/AGENTS.md)（均为英文）。推荐引擎是私有的。在仓库根目录运行以下命令。
+
+```powershell
+cd client
+cargo test --workspace
+cd app
+npm ci
+npm run check
+npm test
+npx tauri dev
+```
+
+<details>
+<summary>从源码构建 Windows 安装程序</summary>
+
+需要 [Rust](https://rustup.rs)（stable）、[Node.js](https://nodejs.org) 22.18+ 和 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)，并选择**使用 C++ 的桌面开发**工作负载。
 
 ```powershell
 cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# 输出：client/target/release/bundle/nsis/Riemann_0.2.1_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.0_x64-setup.exe
 ```
 
 </details>
 
-### 2. 连接并开始游戏
-
-1. 启动 **Riemann**，程序会常驻在 Windows 通知区域（系统托盘）。
-2. 使用预编译安装包安装时，默认已连接到 **`https://35-211-234-65.sslip.io`**，直接开局即可。
-3. 若从旧版本升级或从源码运行：
-   - 点击系统托盘中的 **Riemann** 图标打开控制窗口。
-   - 将 **Backend address** 填写为 `https://35-211-234-65.sslip.io`。
-   - **Access key** 留空。
-   - 点击 **Save** 保存后即可进入 ARAM: Mayhem 对局。
-
-- 请使用 **1920×1080** 或 **2560×1440** 的**无边框窗口模式**。
-- 卡片标题通过英语或葡萄牙语 Windows OCR 包读取；如缺少语言包，控制窗口会提示管理员 PowerShell 安装命令（例如 `Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'`）。
-
-## 工作原理
-
-1. 私有后端同步 CommunityDragon、OP.GG 与 [aramgg.com](https://aramgg.com) 的数据，拟合胜率与机制效应模型并原子切换快照。
-2. 对局中，Windows 客户端通过 Riot Live Client Data API 与 Windows OCR 读取局内状态并请求 `https://35-211-234-65.sslip.io`。
-3. 排序结果绘制在可点击穿透且不会被录屏/直播捕获的覆盖层上，从不读取或修改游戏内存。
-
-## 开发
-
-开源客户端位于 `client/`（[AGENTS.md](client/AGENTS.md)、[ARCHITECTURE.md](client/ARCHITECTURE.md)）。后端在私有仓库中维护。
-
-```powershell
-cargo test --workspace
-cd app; npm ci; npm run check; npm test
-npx tauri dev
-```
-
 ## 数据来源与法律声明
 
-ARAM: Mayhem 强化符文胜率统计和经验三件套组合由 [aramgg.com](https://aramgg.com) 通过 ARAMGG Developer API（Community Attribution 等级）提供。游戏素材、英雄、装备和强化符文来自 [CommunityDragon](https://communitydragon.org)，装备 / Core 出装统计来自 [OP.GG](https://op.gg)。
+海克斯大乱斗的强化符文胜率统计和三件套数据由 [aramgg.com](https://aramgg.com) 通过 ARAMGG Developer API（Community Attribution 等级）提供。游戏素材、英雄、装备和强化符文来自 [CommunityDragon](https://communitydragon.org)，装备 / 核心出装和斗魂竞技场统计来自 [OP.GG](https://op.gg)。
 
 Riemann isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

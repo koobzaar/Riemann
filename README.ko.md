@@ -7,120 +7,155 @@
 
   <h1>Riemann</h1>
 
-  <p>리그 오브 레전드 ARAM: Mayhem에서<br />지금 하는 게임에 맞춘 증강·아이템 순위.</p>
-
-  <p><i>made by the math nerds</i></p>
+  <p><b>내 빌드에 맞는 증강과 다음에 살 아이템을 한눈에.</b><br />
+  리그 오브 레전드용 실시간 Windows 오버레이</p>
 
   <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe"><b>⬇ Windows용 다운로드 (v0.2.1)</b></a>
+    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe"><b>⬇ Windows용 다운로드 (v0.3.0)</b></a>
     ·
-    <a href="https://github.com/koobzaar/Riemann/releases/latest">Releases</a>
+    <a href="#빠른-시작">빠른 시작</a>
+    ·
+    <a href="MATH.md">계산 원리 (영어)</a>
+    ·
+    <a href="https://github.com/koobzaar/Riemann/releases/latest">모든 버전</a>
   </p>
+
+  <p><sub>ARAM: Mayhem, Arena · 무료 · 계정 불필요 · 16.24 패치 · <i>made by the math nerds</i></sub></p>
 
   <p><sub><a href="README.md">English</a> · <b>한국어</b> · <a href="README.zh-CN.md">简体中文</a></sub></p>
 </div>
 
-Riemann은 진행 중인 ARAM: Mayhem 게임을 읽고 어떤 증강을 고를지, 다음에 무엇을 살지 승률 변화(**pp**)와 함께 알려 줍니다. 모든 판단은 통계와 메커니즘을 함께 보여 주므로 직접 확인할 수 있습니다. **16.24** 패치 기준입니다.
-
-> **비공개 백엔드, 누구나 무료 연결:** 이 저장소에는 오픈소스 Windows 오버레이 클라이언트만 포함되어 있습니다. 추천 엔진은 별도의 비공개 저장소에서 개발되며, **`https://35-211-234-65.sslip.io`** 에서 공개 호스팅되므로 **접근 키 없이 누구나 연결해 사용할 수 있습니다.**
-
-오버레이 화면과 증강 카드 인식(OCR)은 현재 영어와 포르투갈어만 지원합니다. 한국어나 중국어 클라이언트에서는 증강 이름을 읽지 못합니다. 이 문서의 챔피언, 아이템, 증강 이름은 영어 클라이언트 표기를 따릅니다.
-
-## Riemann만의 차별점
-
-대부분의 오버레이는 고정 티어표나 단순 픽률 통계만 보여 줍니다. 하지만 ARAM: Mayhem에서는 증강 하나만으로 스탯 변환과 아이템 시너지가 완전히 달라집니다.
-
-- **모든 증강·챔피언 스킬셋·시너지 매핑:** 16.24 패치의 모든 ARAM: Mayhem 증강, 챔피언 키트, 아이템 효과와 스탯 변환 연쇄(공격 속도 → 치명타 피해, 마나 → 체력/주문력, AD ↔ AP, 치명타 초과 변환, 아이템 가속 등)를 직접 매핑해 추천 계산에 반영합니다.
-- **메커니즘 + 실제 승률 결합:** 실제 16.24 승률 데이터와 검증된 증강 트리오에 현재 빌드·선택한 증강·상대 조합의 메커니즘을 함께 반영하여, 이론상 딜만 높아 보이는 함정 선택을 걸러냅니다.
-- **투명한 근거 카드:** 카드에 마우스를 올리면 유효 표본 수, 90% 승률 구간, 이론 피해량 비교, 표본 편향 민감도, 상대 관통력 반영 방어 효율까지 모두 확인할 수 있습니다.
-
-## 오버레이 예시 (16.24 패치)
-
-아래는 예시 빌드를 서버에 다시 입력해 얻은 추천입니다. 비교하기 쉽도록 오버레이 패널을 나란히 배치했습니다.
-
-### 1. Ryze가 추가 피해량이 가장 높은 증강을 거르는 이유
+> **한국어 클라이언트는 아직 지원하지 않습니다.** 오버레이는 영어, 포르투갈어, 중국어 간체로 표시되며, 증강 카드 이름도 이 세 언어의 게임에서만 읽습니다. 이 문서의 이미지와 이름은 영어 기준입니다.
 
 <p align="center">
-  <img src="assets/overlay/augment-offer.png" alt="Ryze의 증강 선택 화면. Overflow가 +6.1 pp로 1위이며 다음 아이템은 Actualizer입니다." width="820" />
+  <img src="assets/overlay/offer.png" alt="증강 카드 세 장과 그 위의 평가. Upgrade Collector가 +6.1로 최선의 선택이고, Goliath는 −2.5로 인기 함정입니다. 양옆 패널은 빌드에 주는 영향과 수치의 근거를 보여 줍니다." width="960" />
+  <br /><sub>증강 선택 화면의 오버레이. 이 문서의 이미지는 모두 예시 수치입니다.</sub>
 </p>
 
-**Jeweled Gauntlet**은 쓰러지기 전까지 가할 수 있는 추가 피해량이 **+96%**로 가장 높지만, 예상 승률 변화는 **−2.5 pp**입니다. 반면 **Overflow**는 유효 표본 35,757게임에서 **+4.1 pp**를 기록했습니다. 여기에 Rod of Ages와 Archangel's Staff가 각각 약 1 pp씩 더해져 **+6.1 pp**로 1위에 올랐습니다. 다음 추천 아이템은 **Actualizer**입니다.
+## 딱 맞는 증강 고르기
 
-### 2. Jinx가 먼저 살 아이템은?
+답은 각 카드 위에 있습니다. 숫자 하나, 이유 하나입니다. 여기서 **Upgrade Collector**는 이미 가지고 있는 Yun Tal Wildarrows와 잘 맞아 승률을 **6.1**%p 올립니다. **Goliath**는 많이 선택되지만 승률을 2.5%p 떨어뜨립니다.
 
-<p align="center">
-  <img src="assets/overlay/build-why.png" alt="Jinx의 아이템 추천. Infinity Edge가 +6.3 pp로 Runaan's Hurricane보다 1.6 pp 앞섭니다." width="820" />
-</p>
+양옆 패널은 그다음 두 가지 질문에 답합니다.
 
-**Big Shot**과 **It's Critical**을 선택한 Jinx에게는 **Infinity Edge(+6.3 pp)**가 1순위입니다. **Runaan's Hurricane(+4.7 pp)**과의 격차는 1.6 pp입니다. 이 순서에 Infinity Edge를 구매한 표본이 214게임뿐이라 두 아이템의 예상 범위가 겹칩니다. Infinity Edge를 사고 나면 다음 추천은 Runaan's Hurricane입니다.
-
-### 3. Ezreal에게 방어력은 체력보다 얼마나 유리할까요?
-
-<p align="center">
-  <img src="assets/overlay/build-defense.png" alt="Ezreal의 시작 빌드 세 가지와 적의 관통력을 반영한 방어 효율 비교. 골드당 방어 효율은 체력 대비 방어력 1.38배, 마법 저항력 0.38배입니다." width="820" />
-</p>
-
-세 빌드 모두 **Tear of the Goddess**로 시작합니다. 예상 피해의 **82%**가 물리 피해이고, 적의 관통력을 반영하면 방어력 85는 평균 68.2만큼 효과를 냅니다. 이 상황에서는 같은 골드로 체력 대신 방어력을 사면 **유효 체력이 38% 더 많이 증가**합니다.
-
-## 다운로드 및 빠른 시작
-
-이전 버전을 사용 중이라면 **v0.2.1**을 한 번 직접 설치하세요. 이후에는 실행 시와 30분마다 GitHub에서 업데이트를 확인합니다. 게임이 끝나고 설정 창을 닫으면 서명과 버전을 확인한 뒤 자동으로 설치하고 다시 시작합니다. 다시 실행해도 창이 중복으로 뜨지 않습니다.
-
-**Windows 10 또는 11**이 필요하며, **접근 키나 계정은 필요하지 않습니다.**
-
-### 1. 다운로드 및 설치
-
-1. **[Riemann_0.2.1_x64-setup.exe 다운로드](https://github.com/koobzaar/Riemann/releases/download/v0.2.1/Riemann_0.2.1_x64-setup.exe)** 를 클릭하거나 **[Releases 페이지](https://github.com/koobzaar/Riemann/releases/latest)** 의 **Assets**에서 `Riemann_0.2.1_x64-setup.exe`를 받으세요.
-2. 다운로드한 `Riemann_0.2.1_x64-setup.exe`를 실행합니다(사용자별 설치, 관리자 권한 불필요).
-   - *Windows SmartScreen 경고가 뜨면 **추가 정보** → **실행**을 누르세요.*
-3. 기본으로 공개 백엔드(`https://35-211-234-65.sslip.io`)에 연결되어 있으므로 별도 설정 없이 바로 사용할 수 있습니다.
+- **내 빌드는 어떻게 바뀌나?** The Collector가 Infinity Edge보다 앞으로 옵니다. 여기에 Soul Siphon까지 얻으면 승률 58%인 트리오가 완성됩니다.
+- **왜 이 증강인가?** 경기 결과, 내 아이템, 증강 자체가 각각 얼마나 기여했는지 보여 줍니다.
 
 <details>
-<summary>소스에서 직접 빌드하기</summary>
+<summary><b>+6.1이면 이길 확률이 얼마나 되나요?</b></summary>
 
-[Rust](https://rustup.rs)(stable), [Node.js](https://nodejs.org) 22.18 이상, [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)("C++를 사용한 데스크톱 개발" 워크로드)가 필요합니다.
+Riemann은 모든 선택을 같은 기준으로 비교할 수 있도록 50%에서 시작합니다. +6.1%p짜리 증강은 이 기준에서 <b>56.1%</b>가 됩니다. 실제 승률은 플레이어, 팀 조합, 게임 상황에 따라서도 달라집니다.
+
+[경기 기록과 내 빌드를 결합하는 방법 보기 (영어)](MATH.md#mayhem)
+
+</details>
+
+## 죽었을 때 무엇을 살지 바로 확인
+
+<p align="center">
+  <img src="assets/overlay/build.png" alt="빌드 패널. 다음 아이템은 +6.3인 Infinity Edge이며 620골드가 더 필요합니다. 아래에는 대안 세 가지, 신발, 방어 정보가 있고, 옆에는 Infinity Edge를 고른 이유와 상대 팀의 피해 유형이 있습니다." width="720" />
+</p>
+
+패널은 죽으면 저절로 열리고, 전투로 돌아가면 작은 띠로 접힙니다. 다음 아이템을 둘러싼 고리는 골드가 모일수록 채워지고, 살 수 있게 되면 초록색으로 바뀝니다.
+
+- **빌드가 게임을 따라갑니다.** 증강 때문에 다른 아이템이 더 좋아지면 Riemann이 아이템을 바꾸고 이유를 알려 줍니다. **Undo**를 누르면 원래 아이템으로 돌아갑니다. 골드가 많거나 적다고 계획이 바뀌지는 않습니다.
+- **접전은 접전으로 보여 줍니다.** 막대는 추정치가 얼마나 빗나갈 수 있는지를 나타냅니다. The Collector보다 나을 확률이 64%라면 근소한 우위이고, 60% 미만이면 Riemann은 동률로 표시합니다.
+- **방어 효율은 이번 상대 팀을 기준으로 계산합니다.** 상대의 관통력을 반영하면 방어력 78은 여기서 61만큼의 효과를 냅니다. 그래도 같은 골드로 체력을 살 때보다 1.6배 더 잘 막아 줍니다.
+
+<p align="center">
+  <img src="assets/overlay/moments.png" alt="세 가지 장면. Rod of Ages보다 Tear of the Goddess를 먼저 사고, 완성된 빌드에서는 Yun Tal Wildarrows를 팔아 Runaan's Hurricane을 사며, 작은 띠는 Infinity Edge를 살 수 있다고 알려 줍니다." width="680" />
+  <br /><sub>Tear는 일찍 사세요. 빌드가 완성되면 아이템을 교체하세요. 싸우는 동안에는 작은 띠만 남습니다.</sub>
+</p>
+
+## Arena에서는 4위 이내를 목표로
+
+<p align="center">
+  <img src="assets/overlay/arena.png" alt="Jax의 Arena 패널. 다음 아이템은 4위 이내 확률을 5.4%p 올리는 Trinity Force이며 지금 살 수 있습니다. 옆에는 이 아이템의 기록과 다음 상대 팀의 아이템, 증강, 피해 유형이 있습니다." width="680" />
+</p>
+
+Arena의 숫자는 그 선택이 **4위 이내에 들 확률**을 얼마나 올리는지를 뜻합니다. Riemann은 증강, 전설 아이템, 프리즘 아이템, 능력치 모루의 순위를 매기고, 다음에 만날 팀에 더 큰 비중을 둡니다.
+
+오래 살아남은 팀일수록 아이템을 더 많이 사기 때문에, 후반 아이템은 실제보다 강해 보입니다. Riemann은 아이템의 기록을 보여 주고, **지금** 샀을 때 얻는 이득은 따로 추정합니다.
+
+<kbd>Tab</kbd>을 누르면 점수판에 보이는 증강과 레벨이 갱신됩니다.
+
+<details>
+<summary><b>다시 뽑을 가치가 있을까요?</b></summary>
+
+카드마다 따로 다시 뽑을 수 있습니다. Riemann은 화면에서 가장 좋은 증강과, 그것을 다시 뽑은 뒤 갖게 될 결과를 비교합니다. 이때 결과는 **새 카드와 화면의 두 번째로 좋은 카드 중 더 나은 쪽**입니다. 두 번째 카드가 1점이고, 남은 카드 네 장이 각각 0, 1, 2, 3점이라고 해 봅시다.
+
+```math
+\text{다시 뽑은 뒤}=\frac{1+1+2+3}{4}=1.75\ \text{pp}
+```
+
+가장 좋은 카드가 1.5점이면 Riemann은 다시 뽑기를 권하고, 2점이면 그대로 두라고 합니다. 나머지 두 장은 가장 좋은 카드를 잃지 않고 다시 뽑을 수 있습니다. 그래서 평균 1점 이상 이득이면 그 두 장부터 다시 뽑으라고 알려 줍니다. [전체 카드 풀 계산 보기 (영어)](MATH.md#offers-and-rerolls)
+
+</details>
+
+## 빠른 시작
+
+**Windows 10 또는 11**이 필요하며, 리그 오브 레전드를 **테두리 없음** 모드, **1920×1080** 또는 **2560×1440** 해상도로 실행해야 합니다.
+
+1. [Riemann을 다운로드](https://github.com/koobzaar/Riemann/releases/download/v0.3.0/Riemann_0.3.0_x64-setup.exe)해 설치 프로그램을 실행하세요. 현재 사용자 계정에만 설치됩니다. 설치 프로그램에 Windows 게시자 인증서가 없어 SmartScreen 경고가 나타날 수 있습니다.
+2. Riemann을 여세요. 창에서 오버레이가 켜져 있는지 확인할 수 있고, 창을 닫아도 시스템 트레이에 남아 있습니다. 언어와 밝은/어두운 테마도 여기서 바꿉니다.
+3. **ARAM: Mayhem** 또는 **Arena**를 시작하세요. 게임이 로드되면 오버레이가 나타납니다.
+
+Riemann은 **영어**, **포르투갈어**, **중국어 간체**를 지원합니다. 시작할 때와 30분마다 GitHub에서 업데이트를 확인하고, 서명을 검증한 뒤 리그 오브 레전드가 꺼져 있을 때 설치합니다. v0.2.1보다 이전 버전이라면 현재 버전을 한 번 직접 설치하세요.
+
+<details>
+<summary>카드 이름을 읽지 못할 때</summary>
+
+Riemann은 Windows에 내장된 문자 인식을 사용해 게임 언어로 카드를 읽습니다. 해당 언어 팩이 없으면 창에서 알려 줍니다. 추가하려면 관리자 PowerShell 창에서 게임 언어에 맞는 줄을 실행하세요.
+
+```powershell
+Add-WindowsCapability -Online -Name 'Language.OCR~~~en-US~0.0.1.0'
+Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'
+Add-WindowsCapability -Online -Name 'Language.OCR~~~zh-CN~0.0.1.0'
+```
+
+그래도 읽지 못하는 카드는 Riemann 창에 이름을 입력하세요.
+
+</details>
+
+## 작동 방식
+
+1. **게임을 읽습니다.** 오픈소스 Windows 클라이언트가 Riot의 로컬 Live Client Data API로 챔피언, 아이템, 골드, 능력치, 양 팀 정보를 읽습니다. 카드 이름은 Windows 문자 인식으로 읽습니다. Arena에서는 라운드, 팀 체력, 점수판도 읽습니다.
+2. **선택지의 순위를 매깁니다.** 클라이언트가 게임 상태를 백엔드로 보내면, 백엔드가 16.24 패치의 경기 결과와 내 빌드의 메커니즘을 결합합니다. 마나가 체력으로 바뀌는 것 같은 능력치 변환을 계산하고, 실제 게임에서 어떤 증강 트리오가 잘 맞았는지도 확인합니다.
+3. **근거를 보여 줍니다.** 화면의 모든 숫자에는 이유, 표본 수, 오차 범위가 함께 나옵니다.
+
+클라이언트는 백엔드, Riot의 로컬 API, 아이콘을 제공하는 CommunityDragon, 업데이트를 제공하는 GitHub에 연결합니다. 게임 메모리는 읽거나 수정하지 않습니다. 플레이어 이름은 내 PC 밖으로 나가지 않습니다. 오버레이는 화면 캡처에서 제외되도록 Windows에 요청합니다.
+
+## 개발
+
+Windows 클라이언트는 [`client/`](client/)에 있습니다. [아키텍처](client/ARCHITECTURE.md)와 [기여 가이드](client/AGENTS.md)를 참고하세요(영어). 추천 엔진은 비공개입니다. 저장소 루트에서 다음을 실행하세요.
+
+```powershell
+cd client
+cargo test --workspace
+cd app
+npm ci
+npm run check
+npm test
+npx tauri dev
+```
+
+<details>
+<summary>소스에서 Windows 설치 프로그램 빌드하기</summary>
+
+[Rust](https://rustup.rs)(stable), [Node.js](https://nodejs.org) 22.18+, 그리고 **C++를 사용한 데스크톱 개발** 워크로드를 포함한 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)가 필요합니다.
 
 ```powershell
 cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# 출력: client/target/release/bundle/nsis/Riemann_0.2.1_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.0_x64-setup.exe
 ```
 
 </details>
 
-### 2. 연결하고 플레이
-
-1. **Riemann**을 실행하면 알림 영역(시스템 트레이)에 표시됩니다.
-2. 배포된 설치 파일로 설치했다면 이미 **`https://35-211-234-65.sslip.io`** 에 연결되어 있습니다.
-3. 이전 버전에서 업데이트하거나 직접 실행한 경우:
-   - 시스템 트레이의 **Riemann** 아이콘을 클릭해 제어 창을 엽니다.
-   - **Backend address**에 `https://35-211-234-65.sslip.io`를 입력합니다.
-   - **Access key**는 비워 둡니다.
-   - **Save**를 누르고 게임을 시작합니다.
-
-- **1920×1080** 또는 **2560×1440** 해상도의 **테두리 없는 창 모드**로 플레이하세요.
-- 카드 제목은 영어 또는 포르투갈어 Windows OCR 팩으로 읽습니다. 팩이 없으면 제어 창이 관리자 PowerShell 설치 명령을 안내합니다(예: `Add-WindowsCapability -Online -Name 'Language.OCR~~~pt-BR~0.0.1.0'`).
-
-## 동작 방식
-
-1. 비공개 백엔드는 CommunityDragon, OP.GG, [aramgg.com](https://aramgg.com)의 데이터를 동기화하고 승률 + 메커니즘 모델을 스냅샷으로 적합합니다.
-2. 게임 중 Windows 클라이언트가 Riot Live Client Data API와 Windows OCR로 상태를 읽어 `https://35-211-234-65.sslip.io`에 요청합니다.
-3. 결과는 녹화·방송 화면 캡처에서 제외되는 클릭 통과 오버레이에 그려지며, 게임 메모리는 전혀 읽지 않습니다.
-
-## 개발
-
-오픈소스 클라이언트는 `client/`에 있습니다([AGENTS.md](client/AGENTS.md), [ARCHITECTURE.md](client/ARCHITECTURE.md)). 백엔드는 비공개 저장소에서 개발됩니다.
-
-```powershell
-cargo test --workspace
-cd app; npm ci; npm run check; npm test
-npx tauri dev
-```
-
 ## 데이터 출처 및 법적 고지
 
-ARAM: Mayhem 증강 승률 통계와 경험적 증강 트리오는 ARAMGG Developer API(Community Attribution 등급)를 통해 [aramgg.com](https://aramgg.com)이 제공합니다. 게임 에셋, 챔피언, 아이템, 증강은 [CommunityDragon](https://communitydragon.org)에서, 아이템 / Core 빌드 통계는 [OP.GG](https://op.gg)에서 가져옵니다.
+ARAM: Mayhem 증강 승률 통계와 증강 트리오 데이터는 ARAMGG Developer API(Community Attribution 등급)를 통해 [aramgg.com](https://aramgg.com)이 제공합니다. 게임 에셋, 챔피언, 아이템, 증강은 [CommunityDragon](https://communitydragon.org)에서, 아이템 / 코어 빌드와 Arena 통계는 [OP.GG](https://op.gg)에서 가져옵니다.
 
 Riemann isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
