@@ -35,7 +35,7 @@ pub(super) fn compose(data: &ResultData, cards: &[Option<DesignRect>], around: A
     }
     if cards.is_empty() {
         view.panel = Some(arena.panel());
-    } else if data.decision.kind.is_some() && cards.iter().any(Option::is_some) {
+    } else if data.decision.kind.is_some() && !data.decision.event && cards.iter().any(Option::is_some) {
         view.badges = arena.badges(cards);
         view.offer = Some(arena.offer(cards));
     }

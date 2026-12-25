@@ -43,6 +43,9 @@ Save "arena_stat" POST "/v1/arena/recommend" $arena
 $arena.offer = @(@{title="ADAPt"}, @{title="Gamba Anvil"}, @{title="Matryoshka"})
 Save "arena_augment" POST "/v1/arena/recommend" $arena
 $arena.round = 8
+$arena.offer = @(@{title="Aprimoramentos de nível"}, @{title="Recebe um espaço de Aprimoramento"},
+    @{title="Recebe uma Bigorna de Atributo Prismática"})
+Save "arena_event" POST "/v1/arena/recommend" $arena
 $arena.offer = @(@{title="Golpes Velozes"}, @{title="Canhão de Vidro"}, @{title="Zelote"})
 $arena | Add-Member NoteProperty removal $true
 Save "arena_removal" POST "/v1/arena/recommend" $arena

@@ -53,6 +53,15 @@ impl Shown {
             .enumerate()
             .any(|(index, card)| self.ranks(index, *card) && next.standing(index) < self.analysis.standing(index))
     }
+
+    /// Whether it stays instead of such a `next`: for a moment, as a better one may come.
+    fn outlasts(&mut self, next: &Analysis, cards: &[u64], now: f64) -> bool {
+        if !self.loses_to(next, cards) {
+            return false;
+        }
+        self.behind_since.get_or_insert(now);
+        !self.outdated(now)
+    }
 }
 
 /// The offer that left the screen last, and what was shown of it. The scoreboard, the options and
@@ -178,14 +187,13 @@ impl Engine {
     /// Shows a new analysis, unless it knows less of the cards on screen (a new card read
     /// mid-animation, a backend that failed once): that waits a moment for a better one.
     pub(super) fn replace_shown(&mut self, mut analysis: Box<Analysis>, now: f64) {
-        let cards = self.session.screen.fingerprints();
-        if let Some(shown) = &mut self.session.shown
-            && shown.loses_to(&analysis, &cards)
-        {
-            shown.behind_since.get_or_insert(now);
-            if !shown.outdated(now) {
-                return;
-            }
+        let Session { shown, screen, failures, .. } = &mut self.session;
+        let cards = screen.fingerprints();
+        let outlasts = shown.as_mut().is_some_and(|shown| shown.outlasts(&analysis, &cards, now));
+        // The next reading most often has the card that this one misses, and every place could change with it.
+        let early = *failures == 1 && !screen.unreadable.is_empty();
+        if outlasts || early {
+            return;
         }
         let Analysis { items, catalog, locale, .. } = &mut *analysis;
         if let Some(items) = items {

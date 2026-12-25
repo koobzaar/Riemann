@@ -499,18 +499,40 @@ fn a_reroll_drops_only_the_badge_of_the_card_replaced() {
 }
 
 #[test]
-fn one_unreadable_card_leaves_the_others_scored_and_is_read_again() {
+fn the_cards_of_the_crafting_round_are_no_offer_that_could_not_be_read() {
+    let backend = Arc::new(Recorded::default());
+    let read =
+        ["Aprimoramentos de nível", "Recebe um espaço de Aprimoramento", "Recebe uma Bigorna de Atributo Prismática"];
+    let mut h = harness(&backend, read);
+    let mut effects = h.grab(modal());
+    for _ in 0..8 {
+        let settled = h.settle(effects);
+        let quiet = |view: &View| view.badges.is_empty() && view.offer.is_none();
+        assert!(rendered(&settled).is_none_or(quiet));
+        assert!(controls(&settled).is_none_or(|controls| controls.cards.is_empty()));
+        h.now += 1.0;
+        effects = h.grab(modal());
+    }
+    assert_eq!(backend.requests().len(), 1, "nothing is read again");
+}
+
+/// The cards still move when they are first read, and with the missing one the best could be another.
+#[test]
+fn a_card_that_is_not_read_is_read_again_before_the_others_are_scored_without_it() {
     let backend = Arc::new(Recorded::default());
     let mut h = harness(&backend, ["Promessa Empírea", "?", "Manto da Noite Estrelada"]);
     let effects = h.grab(modal());
     let effects = h.settle(effects);
+    assert!(rendered(&effects).is_none_or(|view| view.badges.is_empty()));
+    let mut again = |text, wait| {
+        reads_next(&mut h, &[text, ""]);
+        h.now += wait;
+        let effects = h.grab(modal());
+        h.settle(effects)
+    };
     let read = [("empyrean_promise", "Melhor das lidas"), ("cloak_of_starry_night", "Abaixo da melhor")];
-    assert_eq!(tags(&effects), read);
-    reads_next(&mut h, &["Fenda Dimensional", ""]);
-    h.now += UNREADABLE_RETRY_S;
-    let effects = h.grab(modal());
-    let effects = h.settle(effects);
-    assert_eq!(rendered(&effects).expect("ranked").badges.len(), 3);
+    assert_eq!(tags(&again("?", UNREADABLE_RETRY_S)), read);
+    assert_eq!(rendered(&again("Fenda Dimensional", 2.0 * UNREADABLE_RETRY_S)).expect("ranked").badges.len(), 3);
 }
 
 #[test]

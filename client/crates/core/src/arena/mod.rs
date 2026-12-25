@@ -257,6 +257,9 @@ pub struct Decision {
     /// Offered cards without a reading: the ranking of the others is not complete.
     #[serde(default)]
     pub unreadable: Vec<usize>,
+    /// The cards are of the crafting round or of a guest's vote, which nothing scores.
+    #[serde(default)]
+    pub event: bool,
     pub reroll: bool,
     /// What a reroll of the best card alone leaves on average, in `score` units.
     #[serde(default)]
@@ -284,6 +287,6 @@ pub struct Decision {
 impl Decision {
     /// Whether the offered card at `index` came to nothing.
     pub(crate) fn unread(&self, index: usize) -> bool {
-        self.kind == Some(Kind::Unreadable) || self.unreadable.contains(&index)
+        !self.event && (self.kind == Some(Kind::Unreadable) || self.unreadable.contains(&index))
     }
 }

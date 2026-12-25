@@ -380,9 +380,9 @@ fn an_offer_back_on_screen_has_its_badges_at_once() {
 #[test]
 fn a_new_catalog_reanalyzes_and_a_silent_live_client_ends_the_match_after_the_grace() {
     let mut h = Harness::in_match();
-    let asked = h.grab(seen("05-29"));
+    let asked = h.grab(shows(Panel::None));
     h.now += HEALTH_EVERY_S;
-    h.grab(seen("05-29"));
+    h.grab(shows(Panel::None));
     let effects = h.complete(&asked);
     assert!(effects.contains(&Effect::CheckHealth), "something is shown");
     let later = h.after(HEALTH_EVERY_S);

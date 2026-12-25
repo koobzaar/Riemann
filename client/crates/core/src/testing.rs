@@ -76,6 +76,7 @@ impl Backend for Recorded {
             Some("Armor Shard +18") => "arena_stat",
             Some("ADAPt") => "arena_augment",
             Some(_) if request.removal => "arena_removal",
+            Some("Aprimoramentos de nível") => "arena_event",
             Some(_) => "arena_offer",
             None => "arena_preparation",
         });

@@ -515,6 +515,7 @@ impl Moment {
             }),
             ranked: self.cards.iter().map(|(at, pick)| pick.choice(Some(*at), locale)).collect(),
             unreadable: Vec::new(),
+            event: false,
             reroll: self.reroll.is_some(),
             reroll_bar: self.reroll,
             reroll_others: None,

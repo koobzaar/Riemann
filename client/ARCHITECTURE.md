@@ -84,7 +84,8 @@ on the network.
    else through `/v1/resolve/augment` or `/v1/resolve/item`, and asks `/v1/recommend/augments` and `/v1/recommend/items` in
    parallel. In Arena one request carries the three titles, each without the heading the game
    writes over some names. A title that came to nothing is read again after 0.25 s, then at
-   growing intervals up to 4 s.
+   growing intervals up to 4 s. The first reading often catches the cards moving, so a ranking
+   that misses one of them is not shown before the second.
 4. `engine::shown` keeps what is on the overlay and the cards it ranked. Only those cards have a
    badge, so a reroll takes one away and leaves the others. See "Badges hold".
 5. The engine composes a `View`: where the offered cards are, their badges and what stands beside
