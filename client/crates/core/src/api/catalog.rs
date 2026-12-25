@@ -5,9 +5,11 @@ use std::{
     sync::OnceLock,
 };
 
+use riemann_vision::FrameColor;
 use serde::{Deserialize, Serialize};
 
 use super::{LocalizedNames, lenient, titles::TitleIndex};
+use crate::i18n::Locale;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,6 +36,9 @@ pub struct LiveMapping {
     /// The game patch it was built from. An older backend says it only in `/health`.
     #[serde(default, deserialize_with = "lenient")]
     pub patch: Option<String>,
+    /// The languages it has names in. A backend that does not say has English and Portuguese.
+    #[serde(default = "first_locales", deserialize_with = "lenient")]
+    pub locales: Vec<String>,
     /// Live Client champion alias (lowercase) to canonical champion id.
     pub champions: HashMap<String, String>,
     #[serde(default)]
@@ -62,6 +67,8 @@ pub struct LiveMapping {
     pub augment_names: LocalizedNames,
     #[serde(default)]
     pub augment_levels: HashMap<String, u8>,
+    #[serde(default, deserialize_with = "lenient")]
+    pub augment_rarities: HashMap<String, Rarity>,
     /// Built on the first title resolved against this catalog.
     #[serde(skip)]
     augment_titles: OnceLock<TitleIndex>,
@@ -93,9 +100,24 @@ impl LiveMapping {
         self.augment_titles.get_or_init(|| TitleIndex::new(&self.augment_names))
     }
 
-    /// `(id, name)` of the one augment whose name in `locale` is exactly `text`.
-    pub fn augment_titled(&self, locale: &str, text: &str) -> Option<(String, String)> {
-        let [id] = self.augment_titles().exact(locale, text) else { return None };
+    /// The language to ask the backend in: it refuses one it does not have.
+    pub fn language(&self, locale: Locale) -> &'static str {
+        let wanted = locale.backend();
+        if self.locales.iter().any(|known| known == wanted) { wanted } else { Locale::default().backend() }
+    }
+
+    /// `(id, name)` of the one augment whose name in `locale` is exactly `text`. Two of one name
+    /// are told apart by the color of the card's frame, else by a mark only one of them has.
+    pub fn augment_titled(&self, locale: &str, text: &str, color: Option<FrameColor>) -> Option<(String, String)> {
+        let ids = self.augment_titles().exact(locale, text);
+        let one = |test: &dyn Fn(&str) -> bool| match ids.iter().filter(|id| test(id)).collect::<Vec<_>>()[..] {
+            [id] => Some(id),
+            _ => None,
+        };
+        let read = marks(text);
+        let id = one(&|_| true)
+            .or_else(|| one(&|id| color.is_some() && self.augment_rarities.get(id).and_then(|r| r.color()) == color))
+            .or_else(|| one(&|id| !read.is_empty() && marks(&self.augment_name(id, locale)) == read))?;
         Some((id.clone(), self.augment_name(id, locale)))
     }
 
@@ -124,6 +146,41 @@ impl LiveMapping {
             [] => Err(Unnamed::Unknown),
             [id] => Ok(id.to_owned()),
             _ => Err(Unnamed::Shared(ids.into_iter().map(str::to_owned).collect())),
+        }
+    }
+}
+
+fn first_locales() -> Vec<String> {
+    ["en_us", "pt_br"].map(str::to_owned).to_vec()
+}
+
+/// What is neither a letter, a digit nor a space, with the full-width forms made plain.
+fn marks(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_alphanumeric() && !c.is_whitespace())
+        .map(|c| match c {
+            '\u{ff01}'..='\u{ff5e}' => char::from_u32(u32::from(c) - 0xfee0).unwrap_or(c),
+            _ => c,
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Rarity {
+    Silver,
+    Gold,
+    Prismatic,
+    #[serde(other)]
+    Other,
+}
+
+impl Rarity {
+    fn color(self) -> Option<FrameColor> {
+        match self {
+            Self::Silver => Some(FrameColor::Silver),
+            Self::Gold => Some(FrameColor::Gold),
+            Self::Prismatic => Some(FrameColor::Prismatic),
+            Self::Other => None,
         }
     }
 }
@@ -183,5 +240,31 @@ mod tests {
         assert_eq!(of("goliath"), Some("Golias"));
         let names: HashSet<&str> = choices.iter().map(|(_, name)| name.as_str()).collect();
         assert_eq!(names.len(), mapping.augment_names.len(), "no two alike");
+    }
+
+    #[test]
+    fn a_card_of_a_shared_name_is_told_by_its_frame_or_by_a_mark_of_its_own() {
+        let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
+        mapping.augment_rarities =
+            HashMap::from([("dual_wield".into(), Rarity::Prismatic), ("double_strike".into(), Rarity::Silver)]);
+        for (id, name) in [("get_excited", "罪恶快感"), ("get_jinxed", "罪恶快感！")] {
+            mapping.augment_names.insert(id.into(), HashMap::from([("zh_cn".into(), name.into())]));
+        }
+        let told = |locale: &str, text: &str, color| mapping.augment_titled(locale, text, color).map(|(id, _)| id);
+        assert_eq!(told("pt_br", "Ataque Duplo", Some(FrameColor::Silver)).as_deref(), Some("double_strike"));
+        assert_eq!(told("pt_br", "Ataque Duplo", Some(FrameColor::Prismatic)).as_deref(), Some("dual_wield"));
+        assert_eq!(told("pt_br", "Ataque Duplo", None), None);
+        assert_eq!(told("zh_cn", "罪恶快感!", Some(FrameColor::Gold)).as_deref(), Some("get_jinxed"));
+        assert_eq!(told("zh_cn", "罪恶快感", Some(FrameColor::Gold)), None, "the mark may have been missed");
+    }
+
+    #[test]
+    fn a_backend_is_asked_only_in_a_language_it_has() {
+        let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
+        let chinese = Locale::get("zh_cn");
+        assert_eq!(mapping.language(chinese), "en_us", "one from before Chinese does not list its languages");
+        assert_eq!(mapping.language(Locale::get("pt_br")), "pt_br");
+        mapping.locales.push("zh_cn".into());
+        assert_eq!(mapping.language(chinese), "zh_cn");
     }
 }

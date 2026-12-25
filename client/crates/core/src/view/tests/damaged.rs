@@ -147,7 +147,7 @@ fn a_damaged_answer_never_breaks_the_overlay_nor_puts_nonsense_on_it() {
     let mut drawn = 0;
     for seed in 0..500 {
         println!("seed {seed}");
-        let locale = Locale::get(LANGUAGES[usize::from(seed % 2 == 0)]);
+        let locale = Locale::get(LANGUAGES[(seed / 4 % 3) as usize]);
         let Some(view) = (if seed % 4 < 2 { mayhem(seed, locale) } else { arena_round(seed, locale) }) else {
             continue;
         };

@@ -26,6 +26,8 @@ pub(crate) use rows::{grown_from, stacking};
 pub use sales::Sale;
 pub use scored::{Over, Scored};
 
+use riemann_vision::{FrameColor, Title};
+
 use crate::{
     api::{AugmentBindings, Context, ScoringMode},
     game::{Match, MatchError},
@@ -33,6 +35,21 @@ use crate::{
     rules::DisplayState,
     source::{Backend, SourceError, TitleReader},
 };
+
+/// What a card on screen shows, still to be read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Face {
+    pub title: Arc<Title>,
+    /// Arena.
+    pub description: Option<Arc<Title>>,
+    pub color: Option<FrameColor>,
+}
+
+impl Face {
+    pub fn of(card: &riemann_vision::Card) -> Self {
+        Self { title: Arc::clone(&card.title), description: card.description.clone(), color: card.color }
+    }
+}
 
 /// A card of the offer on screen, with what is already known of its title.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,10 +60,10 @@ pub enum WorkCard {
     Read(crate::arena::Card),
     /// The title the player typed, used instead of the image.
     Corrected(String),
-    Unread(Arc<riemann_vision::Title>),
+    Unread(Face),
     /// It may say something else than it did: read again, and what it was if that comes to
     /// nothing.
-    Changed(Arc<riemann_vision::Title>, Box<WorkCard>),
+    Changed(Face, Box<WorkCard>),
     /// A text the backend refused for good: not asked again until it or the catalog changes.
     Refused(String),
 }
@@ -273,7 +290,7 @@ fn request_context(work: &Work, mapping: &crate::api::LiveMapping) -> Result<Con
         champion_id,
         chosen_augments: work.chosen.clone(),
         current_items,
-        locale: work.locale.backend().to_owned(),
+        locale: mapping.language(work.locale).to_owned(),
         observed_crit_chance: work.game.crit,
         augment_bindings,
         enemies: None,

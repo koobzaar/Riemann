@@ -151,18 +151,15 @@ pub enum FrameColor {
     Prismatic,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Details {
-    pub description: Title,
-    pub color: Option<FrameColor>,
-}
-
 #[derive(Debug, Clone)]
 pub struct Card {
     /// Client pixels.
     pub bounds: Rect,
     pub title: Arc<Title>,
-    pub details: Option<Arc<Details>>,
+    /// The rarity its frame shows, when it can be told.
+    pub color: Option<FrameColor>,
+    /// The text under the title (Arena).
+    pub description: Option<Arc<Title>>,
     mask: Arc<Mask>,
     fingerprint: u64,
     /// The last frame hid it, so what it says may have changed since it was read.
@@ -170,16 +167,24 @@ pub struct Card {
 }
 
 impl Card {
-    pub(crate) fn new(bounds: Rect, title: Title, mask: Mask) -> Self {
+    pub(crate) fn new(bounds: Rect, title: Title, mask: Mask, color: Option<FrameColor>) -> Self {
         // Two shards of one offer may share a title: their place tells them apart.
         let mut hasher = DefaultHasher::new();
         (bounds, &mask).hash(&mut hasher);
         let fingerprint = hasher.finish();
-        Self { bounds, title: Arc::new(title), details: None, mask: Arc::new(mask), fingerprint, covered: false }
+        Self {
+            bounds,
+            title: Arc::new(title),
+            color,
+            description: None,
+            mask: Arc::new(mask),
+            fingerprint,
+            covered: false,
+        }
     }
 
-    pub(crate) fn with_details(self, details: Details) -> Self {
-        Self { details: Some(Arc::new(details)), ..self }
+    pub(crate) fn with_description(self, description: Title) -> Self {
+        Self { description: Some(Arc::new(description)), ..self }
     }
 
     pub fn mask(&self) -> &Mask {
@@ -199,9 +204,8 @@ impl Card {
     /// or, on an Arena card, other numbers. A reroll hides the card for a moment; comparing the
     /// description instead would trip on the mouse pointer resting over it.
     fn text_changed(&self, new: &Self) -> bool {
-        let color = |card: &Self| card.details.as_ref().and_then(|d| d.color);
-        self.covered && self.details.is_some()
-            || matches!((color(self), color(new)), (Some(old), Some(new)) if old != new)
+        self.covered && self.description.is_some()
+            || matches!((self.color, new.color), (Some(old), Some(new)) if old != new)
             || self.mask.patch_changed(&new.mask, self.title.height() / 5)
     }
 }

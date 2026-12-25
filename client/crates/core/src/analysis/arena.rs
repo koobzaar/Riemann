@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::{Analysis, AnalysisError, Analyzer, Current, Work, WorkCard, WorkOffer, same_snapshot};
 use crate::{
     api::LiveMapping,
-    arena::{Card, Decision, Input, Phase, Request, ResultData, without_heading},
+    arena::{Card, Decision, Phase, Request, ResultData, without_heading},
     game::MatchError,
     source::{Backend, SourceError},
 };
@@ -47,7 +47,7 @@ impl Analyzer {
     ) -> Result<Analysis, AnalysisError> {
         let input = work.arena.as_ref().ok_or(MatchError::Invalid)?;
         let mut request = state.clone();
-        request.locale = work.locale.backend();
+        request.locale = mapping.language(work.locale);
         let mut knowledge = input.knowledge.clone();
         if let Some(hud) = &input.hud {
             knowledge.read(hud, &mut request, self.reader.as_ref());
@@ -59,7 +59,7 @@ impl Analyzer {
         }
         if let Some(offer) = &work.offer {
             request.phase = Phase::Preparation;
-            request.offer = Some(self.arena_cards(offer, input, work.reading.backend(), mapping, current)?);
+            request.offer = Some(self.arena_cards(offer, work.reading.backend(), mapping, current)?);
         }
         current.check()?;
         let decide = |request: &Request| self.last_decision.on(request, mapping, self.backend.as_ref());
@@ -86,14 +86,13 @@ impl Analyzer {
     fn arena_cards(
         &self,
         offer: &WorkOffer,
-        input: &Input,
         reading: &str,
         mapping: &LiveMapping,
         current: Current<'_>,
     ) -> Result<Vec<Card>, AnalysisError> {
-        let read = |(index, card): (usize, &WorkCard)| {
+        let read = |card: &WorkCard| {
             current.check()?;
-            let title = match card {
+            let face = match card {
                 WorkCard::Read(card) => return Ok(card.clone()),
                 // Picked from the list of all augments: the evaluator knows their names only.
                 WorkCard::Corrected(id) if mapping.augment_names.contains_key(id) => {
@@ -102,22 +101,23 @@ impl Analyzer {
                 WorkCard::Corrected(text) | WorkCard::Refused(text) | WorkCard::Known(_, text) => {
                     return Ok(Card { title: text.clone(), ..Card::default() });
                 }
-                WorkCard::Unread(image) | WorkCard::Changed(image, _) => self.reader.read(&ocr_input(image))?,
+                WorkCard::Unread(face) | WorkCard::Changed(face, _) => face,
             };
+            let title = self.reader.read(&ocr_input(&face.title))?;
             let title = without_heading(&title, reading, mapping).to_owned();
-            let Some(details) = input.details.get(index) else { return Ok(Card { title, ..Card::default() }) };
+            let Some(description) = &face.description else { return Ok(Card { title, ..Card::default() }) };
             current.check()?;
             Ok(Card {
                 title,
-                description: self.reader.read(&small_text(&details.description, 125, 2))?,
-                rarity: details.color.map(|color| match color {
+                description: self.reader.read(&small_text(description, 125, 2))?,
+                rarity: face.color.map(|color| match color {
                     FrameColor::Silver => "silver",
                     FrameColor::Gold => "gold",
                     FrameColor::Prismatic => "prismatic",
                 }),
             })
         };
-        offer.cards.iter().enumerate().map(read).collect()
+        offer.cards.iter().map(read).collect()
     }
 }
 

@@ -488,7 +488,7 @@ impl Engine {
             .map(|offer| WorkOffer { cards: offer.cards.iter().map(|card| screen.work(card)).collect() });
         Some(Work {
             revision: self.revision,
-            arena: game.arena.as_ref().map(|_| session.arena.input(screen.offer.as_ref())),
+            arena: game.arena.as_ref().map(|_| session.arena.input()),
             game: game.clone(),
             offer,
             locale: self.locale,

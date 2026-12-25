@@ -1,10 +1,7 @@
 //! The cards on screen: their titles (known, corrected or read) resolved to catalog entries,
 //! then ranked by `/v1/recommend/augments`.
 
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use std::collections::{HashMap, HashSet};
 
 use super::{
     AnalysisError, Current, Work, WorkCard, WorkOffer,
@@ -233,26 +230,26 @@ impl Resolver<'_> {
     }
 
     fn resolve(self, card: &WorkCard) -> Resolved {
-        let (text, typed) = match card {
+        let (text, typed, color) = match card {
             WorkCard::Known(id, name) => {
                 return Resolved { text: None, outcome: Ok(Outcome::Title(Some((id.clone(), name.clone())))) };
             }
             WorkCard::Refused(text) => {
                 return Resolved { text: Some(text.clone()), outcome: Ok(Outcome::Failed(BackendFailure::Broken)) };
             }
-            WorkCard::Changed(title, before) => {
-                let read = self.resolve(&WorkCard::Unread(Arc::clone(title)));
+            WorkCard::Changed(face, before) => {
+                let read = self.resolve(&WorkCard::Unread(face.clone()));
                 return match read.outcome {
                     Ok(Outcome::Title(Some(_))) | Err(_) => read,
                     Ok(Outcome::Title(None) | Outcome::Failed(_)) => self.resolve(before),
                 };
             }
-            WorkCard::Corrected(text) => (text.clone(), true),
-            WorkCard::Read(card) => (card.title.clone(), false),
+            WorkCard::Corrected(text) => (text.clone(), true, None),
+            WorkCard::Read(card) => (card.title.clone(), false, None),
             // An unreadable card is read again from a later frame; the controls window says
             // why the reader fails.
-            WorkCard::Unread(title) => match self.reader.read(&riemann_vision::ocr_input(title)) {
-                Ok(text) => (text, false),
+            WorkCard::Unread(face) => match self.reader.read(&riemann_vision::ocr_input(&face.title)) {
+                Ok(text) => (text, false, face.color),
                 Err(
                     SourceError::Unavailable(_)
                     | SourceError::Timeout
@@ -267,7 +264,7 @@ impl Resolver<'_> {
         if text.is_empty() {
             return Resolved { text: None, outcome: Ok(Outcome::Title(None)) };
         }
-        let outcome = match self.lookup(&text, typed) {
+        let outcome = match self.lookup(&text, typed, color) {
             Ok(title) => Ok(Outcome::Title(title)),
             Err(AnalysisError::Source(error)) => Ok(Outcome::Failed(BackendFailure::of(&error))),
             Err(error) => Err(error),
@@ -275,7 +272,12 @@ impl Resolver<'_> {
         Resolved { text: Some(text), outcome }
     }
 
-    fn lookup(self, text: &str, typed: bool) -> Result<CardTitle, AnalysisError> {
+    fn lookup(
+        self,
+        text: &str,
+        typed: bool,
+        color: Option<riemann_vision::FrameColor>,
+    ) -> Result<CardTitle, AnalysisError> {
         let text = text.to_owned();
         // The screen shows the game's language; the player may type in their own.
         let reading = self.work.reading.backend();
@@ -286,12 +288,12 @@ impl Resolver<'_> {
             return Ok(Some((text, name)));
         }
         let languages: &[&str] = if typed && player != reading { &[reading, player] } else { &[reading] };
-        if let Some(exact) = languages.iter().find_map(|locale| self.mapping.augment_titled(locale, &text)) {
+        if let Some(exact) = languages.iter().find_map(|locale| self.mapping.augment_titled(locale, &text, color)) {
             return Ok(Some(exact));
         }
         self.current.check()?;
         // The backend matches an augment in every language at once.
-        self.ask(if typed { "auto" } else { reading }, &text)
+        self.ask(if typed { "auto" } else { self.mapping.language(self.work.reading) }, &text)
     }
 
     /// The backend's fuzzy match, for a read with a typo or a lost accent.

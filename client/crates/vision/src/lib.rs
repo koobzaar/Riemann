@@ -16,7 +16,7 @@ mod ocr;
 mod panel;
 mod resample;
 
-pub use card::{Card, Details, Followed, FrameColor, Mask, Offer, OfferKey, SAME_TITLE_DISTANCE, Title, stabilize};
+pub use card::{Card, Followed, FrameColor, Mask, Offer, OfferKey, SAME_TITLE_DISTANCE, Title, stabilize};
 pub use frame::{Frame, FrameError, Layout};
 pub use geometry::{
     ARENA, ARENA_THREE, MAYHEM, MAYHEM_FOUR, MAYHEM_THREE, Profile, REFERENCE, Rect, Size, band_region, card_region,

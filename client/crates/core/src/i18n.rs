@@ -18,7 +18,7 @@ pub const MINUS: char = '\u{2212}';
 pub struct Meta {
     /// The language's own name, for the language picker.
     pub name: String,
-    /// The backend locale for names and title resolution (`en_us` or `pt_br`).
+    /// The backend locale for names and title resolution (`en_us`, `pt_br` or `zh_cn`).
     pub backend: String,
     /// The Windows OCR language for card titles, as a BCP-47 tag (`en-US`, `pt-BR`); its
     /// language pack must be installed.
@@ -241,7 +241,7 @@ mod tests {
     fn every_locale_parses_and_names_its_backend() {
         assert_eq!(TABLES.len(), embedded::EMBEDDED.len(), "a locale file failed to parse");
         for table in TABLES.iter() {
-            assert!(matches!(table.meta.backend.as_str(), "en_us" | "pt_br"), "{}", table.code);
+            assert!(matches!(table.meta.backend.as_str(), "en_us" | "pt_br" | "zh_cn"), "{}", table.code);
         }
     }
 

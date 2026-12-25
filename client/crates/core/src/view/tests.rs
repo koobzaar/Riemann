@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 
-const LANGUAGES: [&str; 2] = ["en_us", "pt_br"];
+const LANGUAGES: [&str; 3] = ["en_us", "pt_br", "zh_cn"];
 
 fn every(locale: Locale) -> BTreeMap<&'static str, View> {
     let mayhem = moments::ALL.iter().map(|(name, moment)| (*name, moment.view(locale)));

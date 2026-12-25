@@ -24,7 +24,7 @@ fn arena_reads_the_recorded_anvil_and_numeric_description() {
     let Panel::Offer(offer) = inspect(&frame, ARENA) else { panic!("no item offer") };
     let read: Vec<_> = offer.cards.iter().map(|c| ocr.read(&ocr_input(&c.title)).expect("title")).collect();
     assert_eq!(read, ["Promessa Empírea", "Fenda Dimensional", "Manto da Noite Estrelada"]);
-    let body = &offer.cards[1].details.as_ref().expect("details").description;
+    let body = offer.cards[1].description.as_ref().expect("a description");
     let desc = ocr.read(&riemann_vision::small_text(body, 125, 2)).expect("stats");
     assert!(desc.contains("80") && desc.contains("40%") && desc.contains("300"), "{desc}");
 }

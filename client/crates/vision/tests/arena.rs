@@ -13,9 +13,8 @@ fn arena_keeps_the_three_recorded_prismatic_items_and_their_descriptions() {
     let Panel::Offer(offer) = panel else { panic!("expected item offer, got {panel:?}") };
     assert_eq!(offer.cards.len(), 3);
     for card in offer.cards {
-        let details = card.details.expect("item stats");
-        assert_eq!(details.color, Some(FrameColor::Prismatic));
-        assert!(details.description.height() > card.title.height());
+        assert_eq!(card.color, Some(FrameColor::Prismatic));
+        assert!(card.description.expect("item stats").height() > card.title.height());
     }
 }
 
@@ -54,8 +53,7 @@ fn all_seen(offer: &Offer) -> Vec<Option<Card>> {
 fn a_cards_frame_tells_its_rarity() {
     for (name, color) in [("arena_silver.png", FrameColor::Silver), ("arena_gold.png", FrameColor::Gold)] {
         for panel in at_both_sizes(name) {
-            let colors: Vec<_> =
-                offer(panel).cards.iter().map(|card| card.details.as_ref().and_then(|details| details.color)).collect();
+            let colors: Vec<_> = offer(panel).cards.iter().map(|card| card.color).collect();
             assert_eq!(colors, [Some(color); 3], "{name}");
         }
     }
@@ -78,7 +76,8 @@ fn the_same_shard_in_another_rarity_is_read_again() {
         let shard = silver.cards[2].fingerprint();
         assert_eq!(followed.changed, [shard]);
         assert_eq!(followed.offer.cards[2].fingerprint(), shard);
-        assert_eq!(followed.offer.cards[2].details, gold.cards[2].details, "read from the new card");
+        let said = |card: &Card| (card.color, card.description.clone());
+        assert_eq!(said(&followed.offer.cards[2]), said(&gold.cards[2]), "read from the new card");
         assert_eq!(followed.offer.cards[..2], gold.cards[..2], "two lines that start alike are other titles");
     }
 }

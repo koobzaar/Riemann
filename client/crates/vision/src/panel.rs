@@ -1,7 +1,7 @@
 //! The selection panel detector: the probe of the cards' top band, then the cards.
 
 use crate::{
-    card::{Card, Details, FrameColor, Mask, Offer, Title},
+    card::{Card, FrameColor, Mask, Offer, Title},
     frame::{Area, Frame, brightest, gray},
     geometry::{Profile, Rect, top_strip},
     resample::resize_rgb,
@@ -224,13 +224,13 @@ fn read_card(frame: &Frame<'_>, card: Rect, arena: bool) -> Option<Card> {
         return None;
     }
     let title = Title::new(area.width, area.height, frame.copy_rgb(area)).ok()?;
-    let reading = Card::new(crate::geometry::scaled(card, frame.client()), title, mask);
+    let reading = Card::new(crate::geometry::scaled(card, frame.client()), title, mask, frame_color(frame, card));
     if !arena {
         return Some(reading);
     }
     let body = frame.area(Rect::new(card.left + 11, card.top + 96, card.right - 11, card.bottom - 12))?;
     let description = Title::new(body.width, body.height, frame.copy_rgb(body)).ok()?;
-    Some(reading.with_details(Details { description, color: frame_color(frame, card) }))
+    Some(reading.with_description(description))
 }
 
 /// Inspects the card area. Profiles are tried in order: the first complete one wins, else the

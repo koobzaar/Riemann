@@ -2,18 +2,21 @@
 
 use crate::api::LiveMapping;
 
+const COLONS: [char; 2] = [':', '：'];
+
 /// `title` from the name on. Arena writes a heading over some names (`Grande Azar: Pacto
-/// Nefasto`), and some names begin with one of their own (`Missão: Chapeleiro Maluco`).
+/// Nefasto`), and some names begin with one of their own (`Missão: Chapeleiro Maluco`). Chinese has
+/// a colon of its own.
 pub(crate) fn without_heading<'t>(title: &'t str, locale: &str, catalog: &LiveMapping) -> &'t str {
     let begins_a_name = |heading: &str| {
         catalog
             .augment_names
             .values()
-            .filter_map(|names| names.get(locale)?.split_once(':'))
+            .filter_map(|names| names.get(locale)?.split_once(COLONS))
             .any(|(own, _)| distance(heading, own) * 4 <= letters(own).len())
     };
     let mut name = title;
-    while let Some((heading, rest)) = name.split_once(':')
+    while let Some((heading, rest)) = name.split_once(COLONS)
         && !begins_a_name(heading)
     {
         name = rest.trim_start();

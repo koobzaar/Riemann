@@ -5,7 +5,7 @@ use std::sync::Arc;
 use riemann_vision::{Blocked, Card, Offer, Panel, Size};
 
 use super::{Capture, Engine, INCOMPLETE_GRACE_S, SAMPLE_MAX_AGE_S, Screen, Status, UNREADABLE_RETRY_S};
-use crate::analysis::{Analysis, BackendFailure, WorkCard};
+use crate::analysis::{Analysis, BackendFailure, Face, WorkCard};
 
 impl Screen {
     /// What a catalog that is gone said of the cards: an id may have moved, and a text it
@@ -33,7 +33,6 @@ impl Screen {
     /// What an analysis is to do with a card.
     pub(super) fn work(&self, card: &Card) -> WorkCard {
         let fingerprint = card.fingerprint();
-        let title = || Arc::clone(&card.title);
         let known = if let Some(reading) = self.readings.get(&fingerprint) {
             WorkCard::Read(reading.clone())
         } else if let Some((id, name)) = self.titles.get(&fingerprint) {
@@ -43,9 +42,9 @@ impl Screen {
         } else if let Some(text) = self.corrections.get(&fingerprint) {
             return WorkCard::Corrected(text.clone());
         } else {
-            return WorkCard::Unread(title());
+            return WorkCard::Unread(Face::of(card));
         };
-        if self.reread.contains(&fingerprint) { WorkCard::Changed(title(), Box::new(known)) } else { known }
+        if self.reread.contains(&fingerprint) { WorkCard::Changed(Face::of(card), Box::new(known)) } else { known }
     }
 }
 

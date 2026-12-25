@@ -3,7 +3,7 @@ use super::{
     Action, Choice, Decision, Kind, Phase, Request,
     hud::{Hud, Knowledge},
 };
-use riemann_vision::{Details, Offer, board::Board};
+use riemann_vision::board::Board;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -11,7 +11,6 @@ pub struct Input {
     pub(crate) hud: Option<Arc<Hud>>,
     pub(crate) board: Option<Arc<Board>>,
     pub(crate) knowledge: Knowledge,
-    pub(crate) details: Vec<Arc<Details>>,
 }
 
 #[derive(Debug, Clone)]
@@ -140,12 +139,11 @@ impl Tracker {
         due
     }
 
-    pub fn input(&self, offer: Option<&Offer>) -> Box<Input> {
+    pub fn input(&self) -> Box<Input> {
         Box::new(Input {
             hud: self.hud.clone().filter(|_| self.dirty),
             board: self.board.clone().filter(|_| self.board_dirty),
             knowledge: self.knowledge.clone(),
-            details: offer.iter().flat_map(|o| o.cards.iter().filter_map(|c| c.details.clone())).collect(),
         })
     }
 

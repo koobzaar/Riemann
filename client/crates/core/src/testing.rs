@@ -89,7 +89,7 @@ impl Backend for Recorded {
         let mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
         let found = match request.locale {
             "auto" => mapping.augment_named(request.text).ok().map(|id| (id, request.text.to_owned())),
-            locale => mapping.augment_titled(locale, request.text),
+            locale => mapping.augment_titled(locale, request.text, None),
         };
         let mut resolved: Resolved = fixture("resolve_augment_unresolved");
         if let Some((id, name)) = found {

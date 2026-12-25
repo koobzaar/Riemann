@@ -3,8 +3,8 @@
 //! by the detector of the former Python client, so this crate keeps its verdicts.
 
 use riemann_vision::{
-    Blocked, Card, Frame, Layout, MAYHEM, MAYHEM_THREE, Offer, Panel, Rect, SAME_TITLE_DISTANCE, Size, band_region,
-    card_region, inspect, probe, scaled, stabilize,
+    Blocked, Card, Frame, FrameColor, Layout, MAYHEM, MAYHEM_THREE, Offer, Panel, Rect, SAME_TITLE_DISTANCE, Size,
+    band_region, card_region, inspect, probe, scaled, stabilize,
 };
 
 use riemann_testdata::{Image, recorded_frame as load};
@@ -268,4 +268,19 @@ fn two_square_item_frames_make_an_item_choice_whatever_else_is_on_screen() {
         Panel::Blocked(Blocked::ItemSelection),
         "a covered title"
     );
+}
+
+#[test]
+fn a_mayhem_frame_tells_its_rarity_or_nothing_under_a_glow() {
+    use FrameColor::{Gold, Prismatic, Silver};
+    for (name, colors) in [
+        ("05-29", [Some(Gold); 3]),
+        ("08-48", [Some(Gold), Some(Gold), None]),
+        ("13-45", [None, Some(Gold), Some(Gold)]),
+        ("silver", [Some(Silver); 3]),
+        ("entrance_settled", [Some(Prismatic); 3]),
+    ] {
+        let seen: Vec<_> = offer(mayhem(name).1).cards.iter().map(|card| card.color).collect();
+        assert_eq!(seen, colors, "{name}");
+    }
 }

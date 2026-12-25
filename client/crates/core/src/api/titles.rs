@@ -37,23 +37,29 @@ impl TitleIndex {
     pub fn exact(&self, locale: &str, text: &str) -> &[String] {
         let Some(names) = self.by_locale.get(locale) else { return &[] };
         let key = title_key(text);
-        let mut from = names.range::<str, _>((Bound::Included(key.as_str()), Bound::Unbounded));
-        let Some(ids) = from.next().filter(|(name, _)| **name == key).map(|(_, ids)| ids) else { return &[] };
-        // Keys hold only letters, digits and single spaces, and a space sorts before all of
-        // them: a longer name that starts with this one is the next key.
-        let longer = from
-            .next()
-            .is_some_and(|(name, _)| name.strip_prefix(key.as_str()).is_some_and(|rest| rest.starts_with(' ')));
+        let Some(ids) = names.get(&key) else { return &[] };
+        let after = (Bound::Excluded(key.as_str()), Bound::Unbounded);
+        let longer = names
+            .range::<str, _>(after)
+            .map_while(|(name, _)| name.strip_prefix(key.as_str()))
+            .any(|rest| rest.starts_with(' ') || unspaced(&key, rest));
         if longer { &[] } else { ids }
     }
 }
 
-/// Lowercase letters and digits, every other run of characters one space. Accents are kept:
-/// a read that lost one is the backend's to match.
+/// Whether `after` follows `before` without a space: one of the two is Chinese there.
+fn unspaced(before: &str, after: &str) -> bool {
+    let chinese = |c: Option<char>| c.is_some_and(|c| matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'));
+    chinese(before.chars().next_back()) || chinese(after.chars().next())
+}
+
+/// Lowercase letters and digits, every other run of characters one space, or none next to a
+/// Chinese character: OCR puts spaces between those. Accents are kept: a read that lost one is
+/// the backend's to match.
 fn title_key(text: &str) -> String {
     let mut key = String::with_capacity(text.len());
     for word in text.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()) {
-        if !key.is_empty() {
+        if !key.is_empty() && !unspaced(&key, word) {
             key.push(' ');
         }
         key.extend(word.chars().flat_map(char::to_lowercase));
@@ -88,5 +94,14 @@ mod tests {
         assert_eq!(titles.exact("pt_br", "Gêmeos").len(), 2, "the caller needs one id");
         assert!(titles.exact("pt_br", "Sifao de Almas").is_empty(), "a lost accent is the backend's");
         assert!(titles.exact("en_us", "Sifão de Almas").is_empty(), "only the language read");
+    }
+
+    #[test]
+    fn a_chinese_title_resolves_with_the_spaces_ocr_puts_in_it_unless_a_longer_one_begins_with_it() {
+        let titles =
+            index(&[("chaos", "质变：混沌"), ("dawn", "升级：花晓之剑"), ("dash", "冲刺"), ("dash_ii", "冲刺大师")]);
+        assert_eq!(titles.exact("pt_br", "质 变 : 混 沌"), ["chaos"]);
+        assert_eq!(titles.exact("pt_br", "升级 花晓 之剑"), ["dawn"]);
+        assert!(titles.exact("pt_br", "冲 刺").is_empty(), "the rest may be missing");
     }
 }

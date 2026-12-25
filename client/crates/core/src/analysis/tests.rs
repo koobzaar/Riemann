@@ -132,7 +132,8 @@ fn typed(text: &str) -> WorkCard {
 }
 
 fn unread() -> WorkCard {
-    WorkCard::Unread(Arc::new(Title::new(1, 1, vec![255; 3]).expect("sized")))
+    let title = Arc::new(Title::new(1, 1, vec![255; 3]).expect("sized"));
+    WorkCard::Unread(Face { title, description: None, color: None })
 }
 
 #[test]
@@ -221,10 +222,10 @@ fn a_title_read_exactly_in_the_game_language_needs_no_backend() {
 fn a_card_that_may_have_changed_is_read_again_and_keeps_its_title_when_that_comes_to_nothing() {
     let mut w = work(ryze(vec![6657]));
     w.display = DisplayState::Hidden;
-    let WorkCard::Unread(image) = unread() else { unreachable!("a card to read") };
+    let WorkCard::Unread(face) = unread() else { unreachable!("a card to read") };
     let (adapt, goliath) = (known("adapt", "ADAPte-se"), known("goliath", "Golias"));
     for (before, text) in [(goliath, "ADAPte-se"), (adapt.clone(), "ADAP"), (adapt, "")] {
-        let changed = WorkCard::Changed(Arc::clone(&image), Box::new(before));
+        let changed = WorkCard::Changed(face.clone(), Box::new(before));
         let others = [known("apex_inventor", "Inventor Apex"), known("big_brain", "Inteligência Essencial")];
         w.offer = Some(WorkOffer { cards: [changed].into_iter().chain(others).collect() });
         let analysis = reading(Arc::new(Recorded::default()), text).run(&w).expect("recorded responses");
