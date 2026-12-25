@@ -144,6 +144,7 @@ fn augment_badges_land_on_their_cards() {
     w.display = DisplayState::Hidden;
     w.offer = Some(WorkOffer {
         cards: vec![known("adapt", "ADAPte-se"), typed("Inventor Apex"), known("big_brain", "Inteligência Essencial")],
+        removal: false,
     });
     let offered = analyzer(backend).run(&w).expect("recorded responses").offered.expect("an augment offer");
     assert_eq!(offered.status, OfferStatus::Ready);
@@ -160,7 +161,7 @@ fn an_augment_the_backend_refuses_keeps_its_text_and_the_others_rank() {
     w.display = DisplayState::Hidden;
     let cards =
         vec![known("adapt", "ADAPte-se"), typed("Inventor Apexx"), known("big_brain", "Inteligência Essencial")];
-    w.offer = Some(WorkOffer { cards });
+    w.offer = Some(WorkOffer { cards, removal: false });
     let offered = analyzer(Arc::clone(&backend)).run(&w).expect("an analysis").offered.expect("an augment offer");
     assert_eq!(
         (offered.backend, &offered.failed[..]),
@@ -186,7 +187,7 @@ fn an_offer_is_ranked_against_the_enemies_of_the_match() {
     game.enemies = Some(vec![crate::game::Other { alias: "jinx".into(), items: vec![6657] }]);
     let mut w = work(game);
     let cards = vec![known("adapt", "ADAPte-se"), typed("Inventor Apex"), known("big_brain", "Inteligência Essencial")];
-    w.offer = Some(WorkOffer { cards });
+    w.offer = Some(WorkOffer { cards, removal: false });
     analyzer(Arc::clone(&backend)).run(&w).expect("recorded");
     let offers = backend.offers.lock().expect("unpoisoned");
     assert_eq!(offers[0]["enemies"], serde_json::json!([{ "champion_id": "jinx", "item_ids": ["rod_of_ages"] }]));
@@ -198,8 +199,10 @@ fn the_same_title_twice_is_not_ranked() {
     let backend = Arc::new(Recorded::default());
     let mut w = work(ryze(vec![6657]));
     w.display = DisplayState::Hidden;
-    w.offer =
-        Some(WorkOffer { cards: vec![known("adapt", "ADAPte-se"), known("adapt", "ADAPte-se"), typed("Cora sem do")] });
+    w.offer = Some(WorkOffer {
+        cards: vec![known("adapt", "ADAPte-se"), known("adapt", "ADAPte-se"), typed("Cora sem do")],
+        removal: false,
+    });
     let offered = analyzer(backend).run(&w).expect("no ranking asked").offered.expect("an augment offer");
     assert_eq!(offered.status, OfferStatus::CheckTitles);
     assert!(offered.badges.is_empty());
@@ -212,8 +215,10 @@ fn a_title_read_exactly_in_the_game_language_needs_no_backend() {
     let mut w = work(ryze(vec![6657]));
     w.display = DisplayState::Hidden;
     w.reading = Locale::get("en_us");
-    w.offer =
-        Some(WorkOffer { cards: vec![unread(), known("adapt", "ADAPt"), known("apex_inventor", "Apex Inventor")] });
+    w.offer = Some(WorkOffer {
+        cards: vec![unread(), known("adapt", "ADAPt"), known("apex_inventor", "Apex Inventor")],
+        removal: false,
+    });
     let offered = reading(Arc::clone(&backend), "BIG  BRAIN").run(&w).expect("recorded").offered.expect("an offer");
     assert_eq!(offered.titles[0], Some(("big_brain".to_owned(), "Big Brain".to_owned())), "the catalog's name");
     assert_eq!(backend.resolve_calls.load(Ordering::SeqCst), 0);
@@ -228,7 +233,7 @@ fn a_card_that_may_have_changed_is_read_again_and_keeps_its_title_when_that_come
     for (before, text) in [(goliath, "ADAPte-se"), (adapt.clone(), "ADAP"), (adapt, "")] {
         let changed = WorkCard::Changed(face.clone(), Box::new(before));
         let others = [known("apex_inventor", "Inventor Apex"), known("big_brain", "Inteligência Essencial")];
-        w.offer = Some(WorkOffer { cards: [changed].into_iter().chain(others).collect() });
+        w.offer = Some(WorkOffer { cards: [changed].into_iter().chain(others).collect(), removal: false });
         let analysis = reading(Arc::new(Recorded::default()), text).run(&w).expect("recorded responses");
         let titles = analysis.offered.expect("an augment offer").titles;
         assert_eq!(titles[0].as_ref().map(|title| title.0.as_str()), Some("adapt"), "read as {text:?}");
@@ -241,8 +246,10 @@ fn a_title_typed_in_the_player_language_resolves_while_the_game_shows_another() 
     let mut w = work(ryze(vec![6657]));
     w.display = DisplayState::Hidden;
     w.reading = Locale::get("en_us");
-    w.offer =
-        Some(WorkOffer { cards: vec![typed("Inteligência Essencial"), typed("ADAPte-se"), typed("inventor apex")] });
+    w.offer = Some(WorkOffer {
+        cards: vec![typed("Inteligência Essencial"), typed("ADAPte-se"), typed("inventor apex")],
+        removal: false,
+    });
     let offered = analyzer(Arc::clone(&backend)).run(&w).expect("recorded").offered.expect("an offer");
     assert!(offered.titles.iter().all(Option::is_some), "{:?}", offered.titles);
     assert_eq!(offered.status, OfferStatus::Ready);
@@ -256,6 +263,7 @@ fn an_augment_already_chosen_is_a_misread_card_not_an_offer() {
     w.chosen = vec!["adapt".into()];
     w.offer = Some(WorkOffer {
         cards: vec![known("adapt", "ADAPte-se"), typed("Inventor Apex"), known("big_brain", "Inteligência Essencial")],
+        removal: false,
     });
     let offered = analyzer(backend).run(&w).expect("no ranking asked").offered.expect("an augment offer");
     assert_eq!(offered.status, OfferStatus::CheckTitles);
@@ -282,7 +290,7 @@ fn a_typed_title_the_backend_cannot_answer_now_is_asked_again() {
     w.display = DisplayState::Hidden;
     let cards =
         vec![known("adapt", "ADAPte-se"), typed("Inventor Apexx"), known("big_brain", "Inteligência Essencial")];
-    w.offer = Some(WorkOffer { cards });
+    w.offer = Some(WorkOffer { cards, removal: false });
     let offered = analyzer(Arc::new(backend)).run(&w).expect("an analysis").offered.expect("an augment offer");
     assert_eq!(offered.backend, Some(BackendFailure::Retry), "asked again soon");
     assert_eq!(offered.failed, [(1, BackendFailure::Retry)]);

@@ -487,10 +487,10 @@ impl Engine {
             return None;
         }
         let screen = &session.screen;
-        let offer = screen
-            .offer
-            .as_ref()
-            .map(|offer| WorkOffer { cards: offer.cards.iter().map(|card| screen.work(card)).collect() });
+        let offer = screen.offer.as_ref().map(|offer| WorkOffer {
+            cards: offer.cards.iter().map(|card| screen.work(card)).collect(),
+            removal: offer.removal(),
+        });
         Some(Work {
             revision: self.revision,
             arena: game.arena.as_ref().map(|_| session.arena.input()),

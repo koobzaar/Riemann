@@ -42,6 +42,10 @@ $arena.offer = @(@{title="Armor Shard +18"}, @{title="Health Shard +100"}, @{tit
 Save "arena_stat" POST "/v1/arena/recommend" $arena
 $arena.offer = @(@{title="ADAPt"}, @{title="Gamba Anvil"}, @{title="Matryoshka"})
 Save "arena_augment" POST "/v1/arena/recommend" $arena
+$arena.round = 8
+$arena.offer = @(@{title="Golpes Velozes"}, @{title="Canhão de Vidro"}, @{title="Zelote"})
+$arena | Add-Member NoteProperty removal $true
+Save "arena_removal" POST "/v1/arena/recommend" $arena
 Save "resolve_augment" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Inventor Apex" }
 Save "resolve_augment_unresolved" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Cora sem do" }
 Save "items_opening" POST "/v1/recommend/items" @{

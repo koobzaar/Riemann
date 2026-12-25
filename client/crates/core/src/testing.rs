@@ -75,6 +75,7 @@ impl Backend for Recorded {
         let mut decision: crate::arena::Decision = fixture(match cards.first().map(|card| card.title.as_str()) {
             Some("Armor Shard +18") => "arena_stat",
             Some("ADAPt") => "arena_augment",
+            Some(_) if request.removal => "arena_removal",
             Some(_) => "arena_offer",
             None => "arena_preparation",
         });

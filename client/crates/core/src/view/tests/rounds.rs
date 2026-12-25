@@ -61,6 +61,20 @@ fn a_card_of_an_augment_held_says_the_level_it_reaches() {
     assert!(!lines[1].contains("nível"), "{lines:?}");
 }
 
+/// Zealot trails the others in its many games, which is a reason to let it go and no trap.
+#[test]
+fn a_card_to_give_up_says_what_goes_with_it() {
+    let view = moment("arena_removal").view(pt());
+    let said = |badge: &BadgeView| (badge.tag.clone(), badge.line.clone(), badge.value.clone());
+    let expected = [
+        ("2ª opção", "Você fica sem o efeito dele", "−5,6"),
+        ("3ª opção", "Você perde 27% do dano", "−8,2"),
+        ("Tire este", "Você perde 17% do dano", "−1,2"),
+    ];
+    let expected = expected.map(|(tag, line, value)| (tag.to_owned(), line.to_owned(), value.to_owned()));
+    assert_eq!(view.badges.iter().map(said).collect::<Vec<_>>(), expected);
+}
+
 #[test]
 fn an_offer_worth_less_than_a_new_roll_has_no_best_card() {
     let view = moment("arena_reroll").view(pt());

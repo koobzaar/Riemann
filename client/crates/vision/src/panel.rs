@@ -212,7 +212,16 @@ fn frame_color(frame: &Frame<'_>, card: Rect) -> Option<FrameColor> {
     }
 }
 
-fn read_card(frame: &Frame<'_>, card: Rect, arena: bool) -> Option<Card> {
+/// Whether the corners of the card's inside are red, as they are when the player gives one up. No other
+/// recorded offer has any such pixel there, and a tooltip hides a corner or two.
+fn red_corners(frame: &Frame<'_>, card: Rect) -> bool {
+    let Rect { left, top, right, bottom } = card;
+    let red = |[r, g, b]: [u8; 3]| r > 90 && r / 2 > g.max(b);
+    let corners = [(left + 8, top + 10), (right - 22, top + 10), (left + 8, bottom - 24), (right - 22, bottom - 24)];
+    corners.into_iter().filter(|(x, y)| share(frame, Rect::new(*x, *y, x + 14, y + 14), red) >= 0.2).count() >= 2
+}
+
+fn read_card(frame: &Frame<'_>, card: Rect, arena: bool, leaves: bool) -> Option<Card> {
     let inset = if arena { 10 } else { 9 };
     let rows = (card.top + TITLE_TOP, card.top + TITLE_BOTTOM);
     let area = frame.area(Rect::new(card.left + inset, rows.0, card.right - inset, rows.1))?;
@@ -224,7 +233,8 @@ fn read_card(frame: &Frame<'_>, card: Rect, arena: bool) -> Option<Card> {
         return None;
     }
     let title = Title::new(area.width, area.height, frame.copy_rgb(area)).ok()?;
-    let reading = Card::new(crate::geometry::scaled(card, frame.client()), title, mask, frame_color(frame, card));
+    let bounds = crate::geometry::scaled(card, frame.client());
+    let reading = Card::new(bounds, title, mask, frame_color(frame, card), leaves);
     if !arena {
         return Some(reading);
     }
@@ -257,10 +267,11 @@ pub fn inspect(frame: &Frame<'_>, profiles: &[Profile]) -> Panel {
         if item_selection {
             return Panel::Blocked(Blocked::ItemSelection);
         }
+        let leaves = arena && profile.iter().any(|card| red_corners(frame, *card));
         let cards: Vec<Option<Card>> = profile
             .iter()
             .zip(&present)
-            .map(|(card, visible)| if *visible { read_card(frame, *card, arena) } else { None })
+            .map(|(card, visible)| if *visible { read_card(frame, *card, arena, leaves) } else { None })
             .collect();
         let readable = cards.iter().flatten().count();
         if readable == cards.len() {

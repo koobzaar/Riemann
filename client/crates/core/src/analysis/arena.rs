@@ -59,6 +59,7 @@ impl Analyzer {
         }
         if let Some(offer) = &work.offer {
             request.phase = Phase::Preparation;
+            request.removal = offer.removal;
             request.offer = Some(self.arena_cards(offer, work.reading.backend(), mapping, current)?);
         }
         current.check()?;

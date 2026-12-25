@@ -160,6 +160,8 @@ pub struct Card {
     pub color: Option<FrameColor>,
     /// The text under the title (Arena).
     pub description: Option<Arc<Title>>,
+    /// An augment of the player to give up, and not one to take (Arena).
+    pub leaves: bool,
     mask: Arc<Mask>,
     fingerprint: u64,
     /// The last frame hid it, so what it says may have changed since it was read.
@@ -167,16 +169,17 @@ pub struct Card {
 }
 
 impl Card {
-    pub(crate) fn new(bounds: Rect, title: Title, mask: Mask, color: Option<FrameColor>) -> Self {
+    pub(crate) fn new(bounds: Rect, title: Title, mask: Mask, color: Option<FrameColor>, leaves: bool) -> Self {
         // Two shards of one offer may share a title: their place tells them apart.
         let mut hasher = DefaultHasher::new();
-        (bounds, &mask).hash(&mut hasher);
+        (bounds, &mask, leaves).hash(&mut hasher);
         let fingerprint = hasher.finish();
         Self {
             bounds,
             title: Arc::new(title),
             color,
             description: None,
+            leaves,
             mask: Arc::new(mask),
             fingerprint,
             covered: false,
@@ -234,6 +237,11 @@ impl Offer {
         OfferKey { fingerprints: self.cards.iter().map(|c| c.fingerprint()).collect() }
     }
 
+    /// Whether the player gives up the card picked.
+    pub fn removal(&self) -> bool {
+        self.cards.iter().any(|card| card.leaves)
+    }
+
     /// The offer once it is out of sight: what its cards say may have changed when they are back.
     pub fn hidden(mut self) -> Self {
         self.cards.iter_mut().for_each(|card| card.covered = true);
@@ -268,7 +276,7 @@ pub fn stabilize(previous: Option<&Offer>, seen: Vec<Option<Card>>, refresh: imp
     let mut changed = Vec::new();
     let follow = |(old, new): (&Card, Option<Card>)| {
         let Some(new) = new else { return Card { covered: true, ..old.clone() } };
-        if old.title_distance(&new) >= SAME_TITLE_DISTANCE {
+        if old.leaves != new.leaves || old.title_distance(&new) >= SAME_TITLE_DISTANCE {
             return new;
         }
         let text_changed = old.text_changed(&new);

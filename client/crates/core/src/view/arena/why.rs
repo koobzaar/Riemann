@@ -65,6 +65,7 @@ impl Arena<'_> {
             (Some("empirical"), _) => "arena.basis.games",
             (Some("others"), _) if choice.action == Action::Upgrade => "arena.basis.level",
             (Some("others"), _) => "arena.basis.others",
+            (Some("power"), None) if choice.action == Action::Remove => "arena.basis.power",
             // Shown, but kept out of the estimate: late legendaries are bought in games already won.
             (Some(_), Some(_)) => "arena.basis.reference",
             (Some(_), None) => "arena.basis.no_games",

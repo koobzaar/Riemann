@@ -15,7 +15,7 @@ use crate::{
 
 const SHARES: [&str; 4] = ["crit_chance", "crit_damage", "armor_pen_pct", "magic_pen_pct"];
 /// Percents under this are shown as none.
-const SEEN: f64 = 0.5;
+pub(super) const SEEN: f64 = 0.5;
 const LISTED: usize = 4;
 
 /// The big number of a card and what it counts.

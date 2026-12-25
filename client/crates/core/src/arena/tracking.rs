@@ -155,6 +155,7 @@ impl Tracker {
         self.anvil_cost = Some(result.decision.run.anvil_cost);
         current.clone_from(&result.request);
         current.offer = None;
+        current.removal = false;
         if result.decision.kind == Some(Kind::Stat) && !self.stat_paid {
             self.last_stat = Some(clock);
             self.payment(current, clock);
@@ -184,6 +185,7 @@ impl Tracker {
                     req.history.shardholder = req.history.shardholder.max(bonus);
                 }
             }
+            Action::Remove => return req.augments.remove(&choice.id).is_some(),
             Action::Item | Action::Buy | Action::Swap => return false,
         }
         true
@@ -196,6 +198,12 @@ impl Tracker {
         hold(req, id, level)
     }
 
+    /// An augment was given up before a recommendation told its level.
+    pub fn given_up(&mut self, req: &mut Request, id: &str) -> bool {
+        self.forget_board();
+        req.augments.remove(id).is_some()
+    }
+
     /// A scoreboard read before a pick does not have it.
     fn forget_board(&mut self) {
         self.board = None;
@@ -204,11 +212,16 @@ impl Tracker {
     }
 }
 
-/// Only an augment that is held is offered at a level: the card says which one the player has.
+/// Only an augment that is held is offered at a level, or to be given up: the card says that the player has it.
 fn levels_offered(decision: &Decision, req: &mut Request) -> bool {
     let mut learned = false;
-    for choice in decision.ranked.iter().filter(|choice| matches!(choice.action, Action::New | Action::Upgrade)) {
-        let held = choice.level.map_or(0, |level| level.saturating_sub(1));
+    for choice in &decision.ranked {
+        let level = choice.level.unwrap_or(0);
+        let held = match choice.action {
+            Action::New | Action::Upgrade => level.saturating_sub(1),
+            Action::Remove => level,
+            Action::Shard | Action::Shardholder | Action::Buy | Action::Item | Action::Swap => continue,
+        };
         if held > req.augments.get(&choice.id).copied().unwrap_or(0) {
             learned |= hold(req, choice.id.clone(), held);
         }

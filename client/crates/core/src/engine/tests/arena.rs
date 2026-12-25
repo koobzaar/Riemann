@@ -198,6 +198,32 @@ fn a_card_offered_at_its_second_level_is_one_that_the_player_holds() {
     assert_eq!(held, [json!({}), json!({ "adapt": 1 })]);
 }
 
+/// The three augments of a recorded removal, at 1080p.
+fn removal() -> Capture {
+    let image = recorded_frame("arena_removal.png").three_quarters();
+    let Capture::Arena { hud, .. } = modal() else { panic!("an Arena capture") };
+    let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, CLIENT, (444, 180)).expect("sized");
+    Capture::Arena { client: CLIENT, panel: inspect(&frame, ARENA), hud }
+}
+
+#[test]
+fn the_augment_given_up_is_the_one_that_costs_the_least_and_is_no_longer_held() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = harness(&backend, ["Golpes Velozes", "Canhão de Vidro", "Zelote"]);
+    let effects = h.grab(removal());
+    let effects = h.settle(effects);
+    let told = [("lightning_strikes", "3ª opção"), ("glass_cannon", "2ª opção"), ("zealot", "Tire este")];
+    assert_eq!(tags(&effects), told);
+    assert!(backend.requests().iter().all(|request| request["removal"] == true));
+    assert_eq!(h.engine.session.picks.chosen, ["glass_cannon", "lightning_strikes", "zealot"], "the cards tell so");
+    h.send(Event::Press(DesignPoint { x: 1300.0, y: 350.0 }));
+    let effects = h.grab(Capture::Seen { client: CLIENT, panel: Panel::None });
+    h.settle(effects);
+    assert_eq!(h.engine.session.picks.chosen, ["glass_cannon", "lightning_strikes"]);
+    let last = backend.requests().pop().expect("the shop");
+    assert_eq!((last.get("removal"), &last["augments"]), (None, &json!({ "glass_cannon": 1, "lightning_strikes": 1 })));
+}
+
 #[test]
 fn the_weaker_cards_are_worth_a_reroll_first_only_from_one_point_on() {
     let notice = |gain| {

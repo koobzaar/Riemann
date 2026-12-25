@@ -101,7 +101,7 @@ fn mayhem(seed: u64, locale: Locale) -> Option<View> {
             allies: None,
             stats: Some(PlayerStats { armor: 80.0, magic_resist: 40.0, max_health: 2300.0, basic_attack: None }),
         },
-        offer: (!cards.is_empty()).then_some(WorkOffer { cards }),
+        offer: (!cards.is_empty()).then_some(WorkOffer { cards, removal: false }),
         locale,
         reading: locale,
         chosen: vec!["overflow".into()],

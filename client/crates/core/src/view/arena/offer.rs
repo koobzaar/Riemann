@@ -7,7 +7,7 @@ use super::{
         offer::{BadgeView, Notice, OfferView, Rank, Table, TableRow, asked},
     },
     Arena,
-    shard::Figure,
+    shard::{Figure, SEEN},
 };
 use crate::{
     arena::{Action, Choice, Kind},
@@ -26,7 +26,8 @@ const TRAP_GAMES: u32 = 1000;
 const TRAP_POINTS: f64 = -2.0;
 
 fn is_trap(choice: &Choice) -> bool {
-    choice.basis.as_deref() == Some("empirical")
+    choice.action != Action::Remove
+        && choice.basis.as_deref() == Some("empirical")
         && choice.observed.is_some_and(|observed| observed <= TRAP_POINTS)
         && choice.games >= TRAP_GAMES
 }
@@ -62,6 +63,7 @@ impl Arena<'_> {
                 let card = at(choice.index?)?;
                 let rank = Rank {
                     place: index + 1,
+                    first: if choice.action == Action::Remove { "arena.give_up" } else { "offer.rank.1" },
                     trap: is_trap(choice),
                     tie: tie && index < 2,
                     poor: decision.reroll.then_some("offer.reroll"),
@@ -93,14 +95,28 @@ impl Arena<'_> {
         badges
     }
 
-    /// What taking the card does, in the one line there is room for.
+    /// What taking the card does, or giving it up, in the one line there is room for.
     fn line(&self, choice: &Choice) -> String {
         let level = choice.level.unwrap_or(1).to_string();
         match choice.action {
             Action::Upgrade => self.pen.l.tf("arena.upgrade", &[("level", &level)]),
             Action::Shard => self.shard_line(choice),
+            Action::Remove => self.loss(choice),
             Action::New | Action::Shardholder | Action::Buy | Action::Item | Action::Swap => self.reason(choice),
         }
+    }
+
+    /// The most that goes away with an augment: damage or health.
+    fn loss(&self, choice: &Choice) -> String {
+        let (key, change) = if choice.ehp_pct < choice.damage_pct {
+            ("arena.loses_health", choice.ehp_pct)
+        } else {
+            ("arena.loses_damage", choice.damage_pct)
+        };
+        if change > -SEEN {
+            return self.reason(choice);
+        }
+        self.pen.l.tf(key, &[("share", &format!("{}%", self.pen.l.number(-change, 0, Sign::Negative)))])
     }
 
     pub(super) fn offer(&self, cards: &[Option<DesignRect>]) -> OfferView {
@@ -160,6 +176,9 @@ impl Arena<'_> {
         let Some(best) = decision.ranked.first() else {
             return say("arena.no_choice", l.t("arena.no_choice_text").to_owned());
         };
+        if best.action == Action::Remove {
+            return say("arena.removal", l.t("arena.removal_text").to_owned());
+        }
         let points = |value: f64| l.number(value, 1, Sign::Negative);
         if decision.reroll {
             let text = match decision.reroll_bar {

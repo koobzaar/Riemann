@@ -137,6 +137,7 @@ impl Moment {
                         None => WorkCard::Refused("Coragern do Colo".into()),
                     })
                     .collect(),
+                removal: false,
             }),
             locale,
             reading: locale,

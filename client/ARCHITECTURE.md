@@ -112,6 +112,9 @@ A stat shard of the Arena has no results of its own to show. Its badge says what
 on this champion, and what that is worth in damage or in health, whichever is more (`view/arena/shard.rs`).
 Two shards within a tenth of each other are a tie.
 
+One purchase of the Arena asks for an augment to give up. The cards have red corners then, which `vision` tells in
+`Card::leaves`, and the request says `removal`. Each badge shows what is lost, and the first is the one that costs the least.
+
 Under the cursor an item or a card shows its own reasons; a click on another item makes it the next
 one, until it is bought or the player goes back to the suggestion. Gold alone never changes what is
 suggested, and neither does a near tie: the item that led goes on until another is clearly better.
@@ -133,8 +136,8 @@ A badge goes when its card does, and not because one frame could not be read:
 
 The card pressed last is the pick once the panel closes. A press is dropped when a frame with
 every card readable shows it older than 2 s, or another card in its place. In Mayhem an augment
-that is on offer again was not picked, and comes off the list. In Arena the scoreboard decides.
-What the player adds or removes in the Riemann window stands in both.
+that is on offer again was not picked, and comes off the list. In Arena the scoreboard decides,
+and a card to give up comes off the list when it is picked. What the player adds or removes in the Riemann window stands in both.
 
 A Core build is followed until all of it is owned or the player lets go of it. The backend only
 follows a build that has every Legendary owned, in three items at most, so a purchase from outside

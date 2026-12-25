@@ -116,6 +116,9 @@ pub struct Request {
     pub history: History,
     /// The cards on screen as read; only the analysis fills it in.
     pub offer: Option<Vec<Card>>,
+    /// The cards are augments of the player, who gives up the one picked.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub removal: bool,
     pub rerolls: Option<u32>,
     pub locale: &'static str,
 }
@@ -140,6 +143,7 @@ pub enum Action {
     Buy,
     Item,
     Swap,
+    Remove,
 }
 
 /// A number of the player's screen before and after a choice. The game counts nothing of it above the limit.

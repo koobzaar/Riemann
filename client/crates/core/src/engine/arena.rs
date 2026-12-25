@@ -8,7 +8,7 @@ use crate::{
 use riemann_vision::Card;
 
 impl Engine {
-    /// What was picked is held from now on.
+    /// What was picked is held from now on, or given up.
     pub(super) fn arena_picked(&mut self, meaning: Meaning) {
         let Some(req) = self.session.game.as_mut().and_then(|g| g.arena.as_deref_mut()) else {
             return;
@@ -25,6 +25,7 @@ impl Engine {
                 let most = catalog.augment_levels.get(&id).copied().unwrap_or(1);
                 arena.picked_unranked(req, id, most)
             }
+            Meaning::GivenUp(id) => arena.given_up(req, &id),
         };
         if learned {
             self.session.closed = None;

@@ -93,6 +93,8 @@ pub(super) fn asked(card: DesignRect, why: &str, pen: Pen<'_>) -> BadgeView {
 pub(super) struct Rank {
     /// From 1, the best.
     pub place: usize,
+    /// What the best one is told, as a locale key.
+    pub first: &'static str,
     pub trap: bool,
     /// One of the best two, and too close to the other.
     pub tie: bool,
@@ -127,6 +129,9 @@ impl Rank {
         }
         if self.tie {
             return (l.t("offer.tie").to_owned(), Tone::Tie);
+        }
+        if self.place == 1 {
+            return (l.t(self.first).to_owned(), Tone::Plain);
         }
         let place = l.lookup(&format!("offer.rank.{}", self.place)).map(str::to_owned);
         (place.unwrap_or_else(|| self.place.to_string()), Tone::Plain)
@@ -219,6 +224,7 @@ impl Ranked<'_> {
         let scored = badge.scored.as_ref();
         let rank = Rank {
             place: badge.rank,
+            first: "offer.rank.1",
             trap: badge.trap,
             tie: badge.rank <= 2 && self.offered.badges.first().is_some_and(|first| first.close_call),
             poor: self.weak.then_some("offer.weak"),

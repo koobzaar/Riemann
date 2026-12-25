@@ -55,6 +55,8 @@ pub(super) enum Meaning {
     Ranked(Box<Choice>),
     /// The augment its title resolved to.
     Titled(String),
+    /// The same for a card to give up.
+    GivenUp(String),
 }
 
 impl Session {
@@ -65,7 +67,11 @@ impl Session {
             .and_then(|shown| shown.analysis.arena.as_ref())
             .and_then(|result| result.decision.ranked.iter().find(|choice| choice.index == Some(index)))
             .map(|choice| Meaning::Ranked(Box::new(choice.clone())))
-            .or_else(|| self.screen.titles.get(&card).map(|(augment, _)| Meaning::Titled(augment.clone())))
+            .or_else(|| {
+                let (augment, _) = self.screen.titles.get(&card)?;
+                let removal = self.screen.offer.as_ref().is_some_and(Offer::removal);
+                Some(if removal { Meaning::GivenUp(augment.clone()) } else { Meaning::Titled(augment.clone()) })
+            })
     }
 
     /// A new frame; `complete` has the offer when every card in it is readable. Then a press this
@@ -83,11 +89,11 @@ impl Session {
         }
     }
 
-    /// The scoreboard covers the cards, and shows an augment pressed just before.
+    /// The scoreboard covers the cards, and shows what an augment pressed just before changed.
     pub(super) fn leave_press_to_the_board(&mut self) {
         self.press.take_if(|press| match &press.meaning {
-            Some(Meaning::Ranked(choice)) => matches!(choice.action, Action::New | Action::Upgrade),
-            Some(Meaning::Titled(_)) | None => true,
+            Some(Meaning::Ranked(choice)) => matches!(choice.action, Action::New | Action::Upgrade | Action::Remove),
+            Some(Meaning::Titled(_) | Meaning::GivenUp(_)) | None => true,
         });
     }
 

@@ -74,6 +74,8 @@ pub enum WorkCard {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkOffer {
     pub cards: Vec<WorkCard>,
+    /// The player gives up the card picked.
+    pub removal: bool,
 }
 
 /// Everything an analysis depends on, copied out of the engine.

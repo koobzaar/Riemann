@@ -62,7 +62,7 @@ impl Pick {
     fn choice(&self, index: Option<usize>, locale: Locale) -> Choice {
         let language = locale.backend();
         let name = match self.action {
-            Action::New | Action::Upgrade => ARENA.augment_name(self.id, language),
+            Action::New | Action::Upgrade | Action::Remove => ARENA.augment_name(self.id, language),
             Action::Shard | Action::Shardholder => {
                 let names = &SHARDS["shard_names"][self.id];
                 names.get(language).unwrap_or(&names["en_us"]).as_str().expect("a shard of the Arena").to_owned()
@@ -108,6 +108,7 @@ impl Pick {
 #[derive(Debug, Clone, Copy)]
 pub struct Moment {
     pub bag: &'static [&'static str],
+    pub augments: &'static [(&'static str, u8)],
     pub gold: u32,
     pub phase: Phase,
     pub shop: &'static [Pick],
@@ -174,6 +175,7 @@ const STEELCAPS: Pick = Pick {
 
 pub const SAVING: Moment = Moment {
     bag: &["guardian_s_hammer"],
+    augments: &[("goliath", 1)],
     gold: 1950,
     phase: Phase::Preparation,
     shop: &[],
@@ -247,7 +249,9 @@ const HEALTH: Pick = Pick {
 };
 const CRIT: Pick = Pick { id: "goldstatanvil_critchance", changes: &[("crit_chance", 1.0, 1.25, Some(1.0))], ..SHARD };
 
-pub const ALL: [(&str, Moment); 11] = [
+const LEAVING: Pick = Pick { action: Action::Remove, reason: "lost", level: Some(1), cost: 0, ..BUY };
+
+pub const ALL: [(&str, Moment); 12] = [
     ("arena_saving", SAVING),
     ("arena_ready", Moment { gold: 2600, shop: &[TRINITY, CLEAVER, SUNFIRE], next_buy: None, likely: 1.0, ..SAVING }),
     (
@@ -380,6 +384,54 @@ pub const ALL: [(&str, Moment); 11] = [
             ..SAVING
         },
     ),
+    (
+        "arena_removal",
+        Moment {
+            augments: &[("glass_cannon", 2), ("lightning_strikes", 1), ("zealot", 1)],
+            next_buy: None,
+            boots: None,
+            cards: &[
+                (
+                    2,
+                    Pick {
+                        id: "zealot",
+                        points: -1.2,
+                        damage: -17.0,
+                        games: 2660,
+                        rate: Some(0.49),
+                        observed: Some(-2.4),
+                        ..LEAVING
+                    },
+                ),
+                (
+                    0,
+                    Pick {
+                        id: "lightning_strikes",
+                        points: -5.6,
+                        games: 4756,
+                        rate: Some(0.52),
+                        observed: Some(0.4),
+                        ..LEAVING
+                    },
+                ),
+                (
+                    1,
+                    Pick {
+                        id: "glass_cannon",
+                        points: -8.2,
+                        damage: -27.0,
+                        health: 43.0,
+                        games: 811,
+                        rate: Some(0.55),
+                        observed: Some(1.1),
+                        level: Some(2),
+                        ..LEAVING
+                    },
+                ),
+            ],
+            ..SAVING
+        },
+    ),
 ];
 
 const TEAMS: [(&str, [&str; 3]); 6] = [
@@ -438,9 +490,10 @@ impl Moment {
             round: 4,
             next_team: Some("krug".into()),
             team_health: TEAMS.iter().map(|(team, _)| ((*team).into(), 60)).collect(),
-            augments: [("goliath".to_owned(), 1)].into(),
+            augments: self.augments.iter().map(|(id, level)| ((*id).to_owned(), *level)).collect(),
             history: History::default(),
             offer: None,
+            removal: false,
             rerolls: None,
             locale: locale.backend(),
         }
@@ -457,7 +510,7 @@ impl Moment {
             round: 4,
             kind: self.cards.first().map(|(_, pick)| match pick.action {
                 Action::Shard | Action::Shardholder => Kind::Stat,
-                Action::New | Action::Upgrade => Kind::Augment,
+                Action::New | Action::Upgrade | Action::Remove => Kind::Augment,
                 Action::Buy | Action::Item | Action::Swap => Kind::Legendary,
             }),
             ranked: self.cards.iter().map(|(at, pick)| pick.choice(Some(*at), locale)).collect(),

@@ -44,6 +44,7 @@ at 1920x1080. The tests are in `crates/vision/tests/arena.rs`.
 | `arena_gold.png` | gold shards; the third has the same title as in `arena_silver` and other numbers | Fragmento Inquebrável, Fragmento de Velocidade de Ataque, Fragmento de Rapidez (25% and 20) |
 | `arena_tooltip.png` | the game's tooltip hides all three titles | none (Fulminação, Regicídio, Decapitador) |
 | `arena_headings.png` | a heading over each name: green, gold and white. OCR sees only the white one | Vínculo Espiritual, Agouro, Grande Azar: Pacto Nefasto |
+| `arena_removal.png` | 2026-12-25: one of three augments held is to be given up, which the red corners tell | Golpes Velozes, Canhão de Vidro, Zelote |
 
 ## Arena scoreboard (Tab)
 

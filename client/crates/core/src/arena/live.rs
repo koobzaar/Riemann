@@ -174,6 +174,7 @@ pub(crate) fn parse(data: &Value, active_index: usize, gold: f64) -> Result<Requ
         history,
         augments: BTreeMap::new(),
         offer: None,
+        removal: false,
         rerolls: count(&active["rerolls"]),
         locale: "en_us",
     })

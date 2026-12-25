@@ -60,6 +60,36 @@ fn a_cards_frame_tells_its_rarity() {
 }
 
 #[test]
+fn an_augment_to_give_up_is_told_from_one_to_take() {
+    for (name, removal) in [
+        ("arena_removal.png", true),
+        ("arena_silver.png", false),
+        ("arena_gold.png", false),
+        ("arena_headings.png", false),
+    ] {
+        for panel in at_both_sizes(name) {
+            assert_eq!(offer(panel).removal(), removal, "{name}");
+        }
+    }
+}
+
+/// Taken from one screen to the next, what was said of a card would be the reverse of right.
+#[test]
+fn a_card_to_give_up_is_another_than_the_same_one_to_take() {
+    let mut image = recorded_frame("arena_removal.png");
+    let removal = offer(inspected(&image, QHD, ORIGIN));
+    for [red, green, blue] in image.rgb.as_chunks_mut().0 {
+        if *red / 2 > (*green).max(*blue) {
+            *red = 0;
+        }
+    }
+    let taking = offer(inspected(&image, QHD, ORIGIN));
+    assert!(!taking.removal() && taking.cards.iter().zip(&removal.cards).all(|(a, b)| a.title_distance(b) == 0.0));
+    let followed = stabilize(Some(&taking), all_seen(&removal), |_| false).expect("every card shows");
+    assert_eq!((followed.offer, followed.changed), (removal, vec![]));
+}
+
+#[test]
 fn a_tooltip_over_every_title_leaves_the_cards_in_sight() {
     for panel in at_both_sizes("arena_tooltip.png") {
         assert_eq!(panel, Panel::Partial(vec![None; 3]));
