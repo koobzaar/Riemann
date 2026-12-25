@@ -18,9 +18,18 @@ pub struct PanelView {
     /// The button that lets go of the player's build, or takes back the one let go last.
     pub switch_build: Option<String>,
     pub body: Body,
+    /// On the tab of the reasons and the enemies. Empty in the strip.
+    pub details: String,
     /// Why each item of the panel, the one it leads with first. Empty in the strip.
     pub why: Vec<WhyCard>,
     pub against: Option<Against>,
+}
+
+impl PanelView {
+    /// The strip says no more than what to buy next.
+    pub(super) fn folded(title: String, body: Body) -> Self {
+        Self { title, switch_build: None, body, details: String::new(), why: Vec::new(), against: None }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

@@ -4,21 +4,24 @@ import type { DesignPoint, DesignRect } from "../lib/types.ts";
 import {
   BADGE,
   badgeOver,
-  barUnder,
   besideCards,
   besideShop,
-  DEFAULT_BAR,
+  inside,
   leastFit,
   PANEL_WIDTH,
-  panelAt,
-  panelRoom,
+  resized,
   shopArea,
+  SIZES,
   type Stage,
   stageOf,
-  stripAt,
+  wholeRoom,
+  zoomOf,
 } from "./layout.ts";
 
 const FULL_HD = stageOf(1920, 1080);
+const ZOOM = zoomOf(FULL_HD, 1);
+/** The build at `at`, or where it starts, as wide as it is at 1920 × 1080. */
+const build = (at: DesignPoint | null, height: number) => inside(at, PANEL_WIDTH * ZOOM, height, FULL_HD);
 const rect = (at: DesignPoint, width: number, height: number): DesignRect => ({
   left: at.x,
   top: at.y,
@@ -52,43 +55,51 @@ test("the stage is the one the core places the cards on", () => {
   assert.deepEqual(stageOf(0, 0), { width: 1920, height: 1080, scale: 1 }, "a window that is not laid out yet");
 });
 
-test("the strip and the panel it opens into keep clear of the game's own screen", () => {
-  const strip = rect(stripAt(DEFAULT_BAR, 72, FULL_HD), PANEL_WIDTH, 72);
-  const panel = rect(panelAt(DEFAULT_BAR, 700, FULL_HD), PANEL_WIDTH, 700);
-  assert.deepEqual([strip.top, panel.top], [306, 64]);
-  for (const own of [strip, panel]) {
-    for (const game of [ALLIES, SHOP]) assert.ok(apart(own, game), JSON.stringify([own, game]));
-  }
+test("the text is as large in the window of any game, and only a small screen shrinks it", () => {
+  const px = (width: number, height: number) => {
+    const stage = stageOf(width, height);
+    return Math.round(1000 * stage.scale * zoomOf(stage, 1));
+  };
+  assert.deepEqual([px(1920, 1080), px(2560, 1440), px(3440, 1440)], [850, 1000, 1000]);
+  assert.deepEqual([px(3840, 2160), px(1280, 720)], [1500, 667]);
 });
 
-test("a panel that would run off the stage moves up, and one taller than it keeps its tab", () => {
-  assert.equal(panelAt({ x: 72, y: 900 }, 800, FULL_HD).y, 1080 - 800 - 12);
-  assert.equal(panelAt({ x: 72, y: 900 }, 4000, FULL_HD).y, 12);
-  assert.deepEqual(stripAt({ x: 5000, y: 5000 }, 72, FULL_HD), { x: 1920 - PANEL_WIDTH, y: 1080 - 72 - 12 });
-  assert.deepEqual(stripAt({ x: -40, y: -40 }, 72, FULL_HD), { x: 0, y: 12 });
-  assert.ok(panelRoom(FULL_HD) < 1080);
+test("the corner that resizes stays under the pointer, between the two ends", () => {
+  const [width, height] = [372, 700];
+  const grown = (by: DesignPoint) => resized(1, by, width, height);
+  assert.equal(grown({ x: width / 4, y: height / 4 }), 1.25);
+  assert.equal(grown({ x: -width / 5, y: -height / 5 }), 0.8);
+  assert.deepEqual([grown({ x: 9000, y: 9000 }), grown({ x: -9000, y: -9000 })], [SIZES.most, SIZES.least]);
 });
 
-test("a panel dropped somewhere closes into the strip it will open from again", () => {
-  const dropped = { x: 600, y: 200 };
-  assert.deepEqual(panelAt(barUnder(dropped), 500, FULL_HD), dropped);
+test("the build starts clear of the game's own screen", () => {
+  const own = rect(build(null, 700), PANEL_WIDTH * ZOOM, 700);
+  for (const game of [ALLIES, SHOP]) assert.ok(apart(own, game), JSON.stringify([own, game]));
 });
 
-test("the reasons stand beside the shop, clear of the map, the teams and the panel", () => {
-  const panel = panelAt(DEFAULT_BAR, 700, FULL_HD);
+test("a block that would run off the stage moves back, and one taller than it keeps its tab", () => {
+  assert.equal(build({ x: 72, y: 900 }, 800).y, 1080 - 800 - 12);
+  assert.equal(build({ x: 72, y: 900 }, 4000).y, 12);
+  assert.deepEqual(build({ x: 5000, y: 5000 }, 72), { x: 1920 - PANEL_WIDTH * ZOOM, y: 1080 - 72 - 12 });
+  assert.deepEqual(build({ x: -40, y: -40 }, 72), { x: 0, y: 12 });
+  assert.equal(build({ x: 72, y: 0 }, wholeRoom(FULL_HD)).y, 12);
+});
+
+test("the details stand beside the shop, clear of the map, the teams and the build", () => {
+  const panel = build(null, 700);
   for (const [mode, games] of [["aram_mayhem", [MINIMAP, SHOP]], ["arena", [ARENA_CLOCK, ARENA_TEAMS, SHOP]]] as const) {
-    const column = besideShop(panel, FULL_HD, mode);
+    const column = besideShop(panel, ZOOM, FULL_HD, mode);
     const own = rect(column, column.width, column.room);
     for (const game of games) assert.ok(apart(own, game), `${mode} ${JSON.stringify([own, game])}`);
   }
   const wide = stageOf(3440, 1440);
-  const column = besideShop(panel, wide, "aram_mayhem");
+  const column = besideShop(panel, zoomOf(wide, 1), wide, "aram_mayhem");
   assert.equal(Math.round(column.x + column.width), Math.round(wide.width) - 16);
   assert.ok(column.x > shopArea(wide).right, "the shop stays in the middle of a wider screen");
 });
 
-test("a panel dragged to the right leaves its place to the reasons", () => {
-  const column = besideShop({ x: 1500, y: 64 }, FULL_HD, "aram_mayhem");
+test("a build dragged to the right leaves its place to the details", () => {
+  const column = besideShop({ x: 1500, y: 64 }, ZOOM, FULL_HD, "aram_mayhem");
   assert.ok(column.x + column.width < 1500);
 });
 
@@ -98,17 +109,19 @@ test("the columns beside the cards touch neither the cards nor what the game has
     [FULL_HD, ARENA, "arena", [ARENA_CLOCK, ARENA_TEAMS]],
   ];
   for (const [stage, cards, mode, games] of cases) {
-    const { left, right } = besideCards(cards, stage, mode);
-    assert.ok(left, mode);
-    for (const column of [left, right]) {
-      if (column === null) continue;
-      const own = rect(column, column.width, column.room);
-      assert.ok(own.left >= 0 && own.right <= stage.width && own.bottom <= stage.height, JSON.stringify(own));
-      for (const other of [...cards, ...games]) assert.ok(apart(own, other), `${mode} ${JSON.stringify([own, other])}`);
+    for (const zoom of [SIZES.least * ZOOM, ZOOM, 1]) {
+      const { left, right } = besideCards(cards, zoom, stage, mode);
+      assert.ok(left, mode);
+      for (const column of [left, right]) {
+        if (column === null) continue;
+        const own = rect(column, column.width, column.room);
+        assert.ok(own.left >= 0 && own.right <= stage.width && own.bottom <= stage.height, JSON.stringify(own));
+        for (const other of [...cards, ...games]) assert.ok(apart(own, other), `${mode} ${JSON.stringify([own, other])}`);
+      }
     }
   }
-  assert.deepEqual(besideCards(FOUR, FULL_HD, "aram_mayhem"), { left: null, right: null }, "four cards leave no room");
-  assert.deepEqual(besideCards([], FULL_HD, null), { left: null, right: null });
+  assert.deepEqual(besideCards(FOUR, ZOOM, FULL_HD, "aram_mayhem"), { left: null, right: null }, "four cards leave no room");
+  assert.deepEqual(besideCards([], ZOOM, FULL_HD, null), { left: null, right: null });
 });
 
 test("the badges of a row are level at the top and leave the Arena's countdown in sight", () => {

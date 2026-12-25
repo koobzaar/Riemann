@@ -17,6 +17,7 @@
   "panel.switch_build": "Trocar build",
   "panel.release_build": "Soltar a build",
   "panel.restore_build": "Voltar à build",
+  "panel.details": "Detalhes",
   "panel.no_items": "Sem sugestão por enquanto",
   "panel.complete": "Build completa",
   "panel.nothing_better": "Nada na loja rende mais do que você já tem",
@@ -369,6 +370,8 @@
   "controls.theme": "Tema",
   "controls.theme_dark": "Escuro",
   "controls.theme_light": "Claro",
+  "controls.size": "Tamanho no jogo",
+  "controls.layout_reset": "Voltar ao padrão",
   "controls.mode_aram_mayhem": "ARAM: Caos",
   "controls.mode_arena": "Arena",
   "controls.chosen": "Seus augments",
@@ -411,6 +414,5 @@
   "error.busy": "O Riemann está ocupado; tente de novo em instantes",
   "error.stopped": "O Riemann parou de funcionar; reinicie-o",
   "error.card": "Essa carta não está mais na tela",
-  "error.bar": "Esse lugar fica fora da tela",
   "error.regions": "A página do overlay mandou mais regiões do que pode ter"
 }

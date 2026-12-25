@@ -5,7 +5,7 @@
   import FirstBuy from "./FirstBuy.svelte";
   import Notes from "./Notes.svelte";
   import Piece from "./Piece.svelte";
-  import { clickable, hoverable } from "./regions.svelte";
+  import { hoverable } from "./regions.svelte";
   import TileRow from "./TileRow.svelte";
 
   let { picker }: { picker: Picker } = $props();
@@ -20,7 +20,6 @@
     class="build"
     class:inverted={best}
     onclick={() => pick(build.ids)}
-    {@attach clickable}
     {@attach hoverable(`item:${build.ids[0] ?? ""}`)}
   >
     <span class="head">

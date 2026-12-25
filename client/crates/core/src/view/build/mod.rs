@@ -32,12 +32,13 @@ pub(super) fn panel(items: &Items, suggested: &Items, lead: Lead<'_>, around: Ar
     let title = pen.l.t(panel.title()).to_owned();
     if around.minimized {
         let body = Body::Strip(Box::new(panel.strip(around.news)));
-        return PanelView { title, switch_build: None, body, why: Vec::new(), against: None };
+        return PanelView::folded(title, body);
     }
     PanelView {
         title,
         switch_build: panel.switch(around.released).map(|key| pen.l.t(key).to_owned()),
         body: panel.body(),
+        details: pen.l.t("panel.details").to_owned(),
         why: panel.why(),
         against: panel.items.matchup.as_ref().map(|matchup| against::enemies(matchup, pen)),
     }

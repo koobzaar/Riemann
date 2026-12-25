@@ -11,9 +11,9 @@
   import { hoverable } from "./regions.svelte";
   import WhyPanel from "./WhyPanel.svelte";
 
-  let { view, stage, hovered }: { view: View; stage: Stage; hovered: string | null } = $props();
+  let { view, stage, zoom, hovered }: { view: View; stage: Stage; zoom: number; hovered: string | null } = $props();
 
-  const sides = $derived(besideCards(view.cards, stage, view.mode));
+  const sides = $derived(besideCards(view.cards, zoom, stage, view.mode));
   const arena = $derived(view.mode === "arena");
   const bare = $derived(sides.left === null && sides.right === null);
   const height = $derived(arena ? BADGE.arena : bare ? BADGE.detailed : BADGE.plain);
@@ -47,9 +47,9 @@
 
 {#snippet column(at: Column, first: boolean)}
   <aside
-    style:transform="translate({at.x}px, {at.y}px)"
-    style:width="{at.width}px"
-    {@attach fitted(at.room, view, focus, single)}
+    style:transform="translate({at.x}px, {at.y}px) scale({zoom})"
+    style:width="{at.width / zoom}px"
+    {@attach fitted(at.room / zoom, view, focus, single)}
   >
     {#if first}
       {@render message(view.offline)}
@@ -98,6 +98,7 @@
     display: grid;
     gap: 12px;
     justify-items: stretch;
+    transform-origin: 0 0;
   }
   /* Over the badges, where the game draws nothing. */
   .above {

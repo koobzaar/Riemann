@@ -3,7 +3,7 @@ import test from "node:test";
 import type { DesignRect } from "../lib/types.ts";
 import { Measurer, type Measured } from "./measure.ts";
 
-/** A piece drawn at `box`, moved by changing it, as the Build bar's drag moves the panel. */
+/** A piece drawn at `box`, moved by changing it, as a drag moves the panel. */
 interface Piece {
   box: DesignRect;
 }

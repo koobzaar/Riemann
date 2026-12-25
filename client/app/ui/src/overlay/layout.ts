@@ -1,7 +1,7 @@
 // The overlay's geometry, in design px. What the game itself draws where is measured in
 // crates/testdata/recorded/geometry.md.
 
-import type { DesignPoint, DesignRect, GameMode } from "../lib/types";
+import type { DesignPoint, DesignRect, GameMode, Layout } from "../lib/types";
 
 export interface Stage {
   width: number;
@@ -17,11 +17,25 @@ export function stageOf(width: number, height: number): Stage {
   return scale > 0 ? { width: width / scale, height: height / scale, scale } : { width: 1920, height: 1080, scale: 1 };
 }
 
+/** Before the player moves or resizes anything. */
+export const DEFAULT_LAYOUT: Layout = { bar: null, details: null, details_open: false, size: 1 };
+/** The corner of the build, open or folded. The details start as high, at the other side of the shop. */
+const DEFAULT_BAR: DesignPoint = { x: 72, y: 72 };
+/** The ends of `Layout::size`: `usable` in src-tauri/src/settings.rs has the same. */
+export const SIZES = { least: 0.7, most: 1.6 };
+
+/** What a px of a block takes of the stage. The text comes out as large as that of other programs: a sharper screen
+ *  shows more of the game, not larger words. One seen from as far as a smaller one stops at three quarters. */
+export const zoomOf = (stage: Stage, size: number): number => size * Math.max(0.75, Math.min(1, 0.85 / stage.scale));
+
+/** The size that brings the corner of a block of `width` × `height` under the pointer that dragged it `by`. */
+export function resized(size: number, by: DesignPoint, width: number, height: number): number {
+  const grown = 1 + (by.x * width + by.y * height) / (width ** 2 + height ** 2);
+  return Math.max(SIZES.least, Math.min(SIZES.most, size * grown));
+}
+
+/** The width of the build, in its own px. */
 export const PANEL_WIDTH = 372;
-/** The top left corner of the strip of the fight, which is what the player drags and Rust saves. */
-export const DEFAULT_BAR: DesignPoint = { x: 72, y: 306 };
-/** How far above the strip the panel it opens into starts: there is more of it to show. */
-const RISE = 242;
 /** Kept free at the edges of the stage. */
 const MARGIN = 12;
 /** The side of the game's minimap, in the bottom right corner. The Arena has none. */
@@ -31,22 +45,16 @@ const TEAMS = 250;
 /** Between the overlay and what it stands beside. */
 const GAP = 20;
 
-/** Where a box of `height` wanted `at` a point goes to stay on the stage; one taller than the
- *  stage keeps its top. */
-function inside(at: DesignPoint, height: number, stage: Stage): DesignPoint {
+/** Where a block wanted `at` a point goes to stay on the stage; one taller than the stage keeps its top. */
+export const inside = (at: DesignPoint | null, width: number, height: number, stage: Stage): DesignPoint => {
+  const { x, y } = at ?? DEFAULT_BAR;
   return {
-    x: Math.max(0, Math.min(at.x, stage.width - PANEL_WIDTH)),
-    y: Math.max(MARGIN, Math.min(at.y, stage.height - height - MARGIN)),
+    x: Math.max(0, Math.min(x, stage.width - width)),
+    y: Math.max(MARGIN, Math.min(y, stage.height - height - MARGIN)),
   };
-}
-
-export const stripAt = (bar: DesignPoint, height: number, stage: Stage) => inside(bar, height, stage);
-export const panelAt = (bar: DesignPoint, height: number, stage: Stage) =>
-  inside({ x: bar.x, y: bar.y - RISE }, height, stage);
-/** The strip's place for a panel dragged `to` a point. */
-export const barUnder = (to: DesignPoint): DesignPoint => ({ x: to.x, y: to.y + RISE });
-/** The most a panel can take of the stage. */
-export const panelRoom = (stage: Stage) => stage.height - 2 * MARGIN;
+};
+/** The most a block can take of the stage. */
+export const wholeRoom = (stage: Stage) => stage.height - 2 * MARGIN;
 
 /** A column of cards, and the height it can take. */
 export interface Column {
@@ -59,22 +67,24 @@ export interface Column {
 /** From `y` down to what the game has at the right. */
 const roomRight = (y: number, stage: Stage, arena: boolean) => stage.height - (arena ? 0 : MINIMAP) - MARGIN - y;
 
-/** Beside the shop; at the left when the panel was dragged over there. */
-export function besideShop(panel: DesignPoint, stage: Stage, mode: GameMode | null): Column {
+/** Beside the shop; at the left when the build was dragged over there. */
+export function besideShop(build: DesignPoint, zoom: number, stage: Stage, mode: GameMode | null): Column {
   const arena = mode === "arena";
-  const width = arena ? 360 : 420;
-  const y = 72;
+  const width = (arena ? 360 : 420) * zoom;
+  const { y } = DEFAULT_BAR;
   const x = stage.width - width - (arena ? TEAMS + 16 : 16);
-  const taken = panel.x + PANEL_WIDTH + MARGIN > x;
+  const taken = build.x + PANEL_WIDTH * zoom + MARGIN > x;
   return { x: taken ? DEFAULT_BAR.x : x, y, width, room: roomRight(y, stage, arena) };
 }
 
-/** Narrower than this a side of the cards has no room for anything. */
+/** Narrower than this, in its own px, a column beside the cards has no room for anything. */
 const LEAST = 300;
 
-/** The columns at the two sides of the cards on offer; `null` where there is no room. */
+/** The columns at the two sides of the cards on offer; `null` where there is no room. The cards leave none for
+ *  columns larger than `zoom` 1. */
 export function besideCards(
   cards: readonly DesignRect[],
+  zoom: number,
   stage: Stage,
   mode: GameMode | null,
 ): { left: Column | null; right: Column | null } {
@@ -83,11 +93,11 @@ export function besideCards(
   const right = Math.max(...cards.map((card) => card.right)) + GAP;
   const y = Math.min(...cards.map((card) => card.top));
   const arena = mode === "arena";
-  const leftWidth = Math.min(arena ? 372 : 340, left - 52);
-  const rightWidth = Math.min(392, stage.width - (arena ? TEAMS : 0) - 16 - right);
+  const leftWidth = Math.min((arena ? 372 : 340) * zoom, left - 52);
+  const rightWidth = Math.min(392 * zoom, stage.width - (arena ? TEAMS : 0) - 16 - right);
   return {
-    left: leftWidth < LEAST ? null : { x: left - leftWidth, y, width: leftWidth, room: stage.height - y - MARGIN },
-    right: rightWidth < LEAST ? null : { x: right, y, width: rightWidth, room: roomRight(y, stage, arena) },
+    left: leftWidth < LEAST * zoom ? null : { x: left - leftWidth, y, width: leftWidth, room: stage.height - y - MARGIN },
+    right: rightWidth < LEAST * zoom ? null : { x: right, y, width: rightWidth, room: roomRight(y, stage, arena) },
   };
 }
 

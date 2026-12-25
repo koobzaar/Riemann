@@ -1,15 +1,18 @@
 <script lang="ts">
+  import { send } from "../lib/bridge";
   import type { DesignPoint, Offline, Strip } from "../lib/types";
-  import Handle from "./Handle.svelte";
+  import Block from "./Block.svelte";
   import { PANEL_WIDTH } from "./layout";
   import Notes from "./Notes.svelte";
   import Piece from "./Piece.svelte";
   import Quiet from "./Quiet.svelte";
+  import { clickable } from "./regions.svelte";
 
   let {
     strip,
     offline,
     at,
+    zoom,
     scale,
     onmove,
     ondrop,
@@ -18,15 +21,20 @@
     strip: Strip;
     offline: Offline | null;
     at: DesignPoint;
+    zoom: number;
     scale: number;
     onmove: (to: DesignPoint) => void;
     ondrop: (keep: boolean) => void;
     height?: number;
   } = $props();
+
+  function open() {
+    send({ kind: "toggle_panel" }).then((refused) => refused && console.error(refused));
+  }
 </script>
 
-<div class="strips" style:width="{PANEL_WIDTH}px" style:transform="translate({at.x}px, {at.y}px)" bind:offsetHeight={height}>
-  <Handle look="strip answer {strip.ready ? 'inverted' : ''}" open={false} {at} {scale} {onmove} {ondrop}>
+<Block look="strips" {at} {zoom} width={PANEL_WIDTH} {scale} {onmove} {ondrop} bind:height>
+  <button class="strip answer" class:inverted={strip.ready} aria-expanded="false" onclick={open} {@attach clickable}>
     {#if strip.slot}
       <Piece piece={strip.slot.piece} size={46} ring={strip.slot.ring} coin={strip.slot.coin} lead />
     {/if}
@@ -35,21 +43,18 @@
       {#if strip.detail}<span class="muted small">{strip.detail}</span>{/if}
     </span>
     {#if strip.chip}<span class="chip">{strip.chip[0]}<b>{strip.chip[1]}</b></span>{/if}
-  </Handle>
-  {#if strip.note}<div class="aside"><Notes notes={[strip.note]} /></div>{/if}
+  </button>
+  {#if strip.note}<div class="aside" {@attach clickable}><Notes notes={[strip.note]} /></div>{/if}
   {#if offline}<Quiet {offline} />{/if}
-</div>
+</Block>
 
 <style>
-  .strips {
-    position: absolute;
-    top: 0;
-    left: 0;
+  :global(.block.strips) {
     display: grid;
     gap: 12px;
     justify-items: start;
   }
-  .strips :global(.strip) {
+  .strip {
     display: flex;
     align-items: center;
     gap: 18px;

@@ -6,7 +6,7 @@ import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { mount } from "svelte";
 import type { DesignRect, Info, UiCommand, View } from "../lib/types";
 import Overlay from "../Overlay.svelte";
-import { contains, stageOf } from "../overlay/layout";
+import { contains, DEFAULT_LAYOUT, stageOf } from "../overlay/layout";
 import Game from "./Game.svelte";
 import { situations } from "./situations";
 
@@ -28,7 +28,7 @@ export function play(target: HTMLElement, query: URLSearchParams) {
     auto_locale: false,
     locales: [],
     theme: query.get("theme") === "light" ? "light" : "dark",
-    bar: null,
+    layout: { ...DEFAULT_LAYOUT, details_open: query.has("details"), size: Number(query.get("size") ?? 1) },
     problems: [],
   };
 
@@ -45,8 +45,9 @@ export function play(target: HTMLElement, query: URLSearchParams) {
     if (command.kind === "want") show(command.item === null ? "dead" : "dead_chosen");
     if (command.kind === "switch_build") show("start_builds");
     if (command.kind === "select_build") show("dead_yours");
-    if (command.kind === "bar") {
-      info = { ...info, bar: { x: command.x, y: command.y } };
+    if (command.kind === "layout") {
+      const { kind: _, ...layout } = command;
+      info = { ...info, layout };
       tell("info", info);
     }
   }

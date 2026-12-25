@@ -6,22 +6,23 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { render } from "svelte/server";
 import type { View } from "../lib/types.ts";
-import { DEFAULT_BAR, stageOf } from "./layout.ts";
+import { DEFAULT_LAYOUT, stageOf } from "./layout.ts";
 import Stage from "./Stage.svelte";
 
 const situations = Object.entries(
   JSON.parse(readFileSync(new URL("./fixtures/situations/en_us.json", import.meta.url), "utf8")) as Record<string, View>,
 );
 
-function draw(view: View, hovered: string | null = null): string {
+function draw(view: View, hovered: string | null = null, details_open = true): string {
   const props = {
     view,
     stage: stageOf(1920, 1080),
-    bar: DEFAULT_BAR,
+    layout: { ...DEFAULT_LAYOUT, details_open },
     hovered,
     theme: "dark" as const,
-    onmove: () => {},
+    onplace: () => {},
     ondrop: () => {},
+    onfold: () => {},
   };
   return render(Stage, { props }).body;
 }
@@ -93,6 +94,17 @@ test("the reasons follow the cursor, and go back to the item the panel leads wit
   assert.ok(said(draw(dead)).includes(first!.title) && !said(draw(dead)).includes(second!.title));
   assert.ok(said(draw(dead, `item:${second!.piece.id}`)).includes(second!.title));
   assert.ok(said(draw(dead, "item:nothing_of_the_kind")).includes(first!.title));
+});
+
+test("folded, the details say no more than why the item under the cursor", () => {
+  const dead = situations.find(([name]) => name === "dead")![1];
+  const [first, second] = dead.panel!.why;
+  const folded = (hovered: string | null) => {
+    const page = said(draw(dead, hovered, false));
+    return [first!.title, second!.title, dead.panel!.against!.faces[0]!.piece.name].map((text) => page.includes(text));
+  };
+  assert.deepEqual(folded(null), [false, false, false]);
+  assert.deepEqual(folded(`item:${second!.piece.id}`), [false, true, false]);
 });
 
 test("a card that could not be read says so and never takes the focus", () => {

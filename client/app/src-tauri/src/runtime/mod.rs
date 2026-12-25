@@ -69,7 +69,7 @@ pub trait Overlay: Send + Sync + 'static {
     /// Covers the game's client area (screen pixels) on top; `false` when it could not, to be
     /// tried again.
     fn place(&self, client: Rect) -> bool;
-    /// Takes the mouse (a click on the Build bar) or lets it through to the game; `false`
+    /// Takes the mouse (a click on a block of it) or lets it through to the game; `false`
     /// when the switch failed.
     fn interactive(&self, on: bool) -> bool;
     /// The cursor over a hover region, for hover cards; `None` outside them.

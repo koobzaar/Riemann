@@ -4,11 +4,11 @@
 
 use std::sync::mpsc::Receiver;
 
-use riemann_core::{engine::Command, view::DesignPoint};
+use riemann_core::engine::Command;
 use tauri::{AppHandle, Manager};
 
 use super::{App, controls, locale_of};
-use crate::settings::{Saver, Theme};
+use crate::settings::{Layout, Saver, Theme};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
@@ -17,7 +17,7 @@ pub enum Change {
     /// A known locale code, or empty to follow Windows.
     Locale(String),
     Theme(Theme),
-    Bar(DesignPoint),
+    Layout(Layout),
 }
 
 /// Runs for the life of the app.
@@ -34,7 +34,7 @@ impl App {
             Change::ToggleOverlay => settings.overlay = !settings.overlay,
             Change::Locale(code) => settings.locale.clone_from(code),
             Change::Theme(theme) => settings.theme = *theme,
-            Change::Bar(at) => settings.bar = Some(*at),
+            Change::Layout(layout) => settings.layout = *layout,
         });
         let Some(settings) = changed else { return };
         self.problems().settings = saver.save(&settings).err().map(|error| error.to_string());
@@ -49,7 +49,7 @@ impl App {
                 self.tray.relabel(locale);
             }
             Change::Theme(theme) => controls::wear(app, theme),
-            Change::Bar(_) => {}
+            Change::Layout(_) => {}
         }
         self.publish();
     }

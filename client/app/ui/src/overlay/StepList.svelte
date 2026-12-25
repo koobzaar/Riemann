@@ -2,7 +2,7 @@
   import { send } from "../lib/bridge";
   import type { Steps } from "../lib/types";
   import Piece from "./Piece.svelte";
-  import { clickable, hoverable } from "./regions.svelte";
+  import { hoverable } from "./regions.svelte";
 
   let { steps, focus }: { steps: Steps; focus: string | null } = $props();
 
@@ -22,7 +22,6 @@
       role={steps.pickable ? "button" : undefined}
       onclick={steps.pickable ? () => want(row.piece.id) : undefined}
       {@attach hoverable(`item:${row.piece.id}`)}
-      {@attach steps.pickable && clickable}
     >
       <Piece piece={row.piece} size={28} coin={row.coin} />
       <span class="strong fit">{row.piece.name}</span>

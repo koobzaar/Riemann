@@ -2,16 +2,12 @@
 
 use std::{collections::HashMap, sync::atomic::Ordering};
 
-use riemann_core::{
-    engine::Command,
-    i18n::Locale,
-    view::{DesignPoint, DesignRect},
-};
+use riemann_core::{engine::Command, i18n::Locale, view::DesignRect};
 use serde::Deserialize;
 use tauri::{AppHandle, State, WebviewWindow};
 
 use super::{App, Change, bridge::Snapshot, controls};
-use crate::settings::Theme;
+use crate::settings::{Layout, Theme};
 
 /// A script error with its stack, cut there.
 const MAX_MESSAGE: usize = 1000;
@@ -77,11 +73,7 @@ pub enum UiCommand {
     Theme {
         theme: Theme,
     },
-    /// The Build bar's new spot, in design px.
-    Bar {
-        x: f64,
-        y: f64,
-    },
+    Layout(Layout),
     Quit,
 }
 
@@ -104,7 +96,7 @@ pub fn send(handle: AppHandle, app: State<'_, App>, command: UiCommand) -> Resul
         }
         UiCommand::Locale { .. } => Err("error.locale"),
         UiCommand::Theme { theme } => app.apply(Change::Theme(theme)),
-        UiCommand::Bar { x, y } => app.apply(Change::Bar(DesignPoint { x, y }.on_stage().ok_or("error.bar")?)),
+        UiCommand::Layout(layout) => app.apply(Change::Layout(layout.usable())),
         UiCommand::Quit => {
             handle.exit(0);
             Ok(())
@@ -145,8 +137,7 @@ pub fn page_error(window: WebviewWindow, message: String) {
     log::warn!("{} page: {}", window.label(), message.chars().take(MAX_MESSAGE).collect::<String>());
 }
 
-/// A drag of the Build bar started or ended: while it lasts the overlay keeps the mouse, and a
-/// release outside the page ends it too.
+/// A drag of a block of the overlay started or ended: while it lasts the overlay keeps the mouse.
 #[tauri::command]
 pub fn drag(app: State<'_, App>, active: bool) {
     app.runtime.shared.dragging.store(active, Ordering::Release);

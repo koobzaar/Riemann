@@ -17,6 +17,7 @@
   "panel.switch_build": "更换出装",
   "panel.release_build": "放弃这套出装",
   "panel.restore_build": "恢复我的出装",
+  "panel.details": "详情",
   "panel.no_items": "暂时没有推荐",
   "panel.complete": "出装已完成",
   "panel.nothing_better": "商店里没有比你现有装备更好的选择",
@@ -369,6 +370,8 @@
   "controls.theme": "主题",
   "controls.theme_dark": "深色",
   "controls.theme_light": "浅色",
+  "controls.size": "游戏内大小",
+  "controls.layout_reset": "恢复默认",
   "controls.mode_aram_mayhem": "海克斯大乱斗",
   "controls.mode_arena": "斗魂竞技场",
   "controls.chosen": "你的强化符文",
@@ -410,7 +413,6 @@
   "error.locale": "未知语言",
   "error.busy": "Riemann 正忙，请稍后再试",
   "error.stopped": "Riemann 已停止工作，请重新启动",
-  "error.bar": "该位置超出屏幕",
   "error.card": "这张卡牌已不在选择中",
   "error.regions": "覆盖层页面发送的区域过多"
 }

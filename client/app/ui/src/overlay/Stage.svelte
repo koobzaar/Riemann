@@ -1,42 +1,46 @@
 <script lang="ts">
-  import type { DesignPoint, Theme, View } from "../lib/types";
+  import type { DesignPoint, Layout, Theme, View } from "../lib/types";
+  import Details from "./Details.svelte";
   import { SHOP, under } from "./focus";
   import Guard from "./Guard.svelte";
-  import { barUnder, panelAt, panelRoom, stripAt, type Stage } from "./layout";
+  import { inside, PANEL_WIDTH, type Stage, zoomOf } from "./layout";
   import OfferSides from "./OfferSides.svelte";
   import OpenPanel from "./OpenPanel.svelte";
   import Quiet from "./Quiet.svelte";
-  import ShopSide from "./ShopSide.svelte";
   import Strip from "./Strip.svelte";
 
   let {
     view,
     stage,
-    bar,
+    layout,
     hovered,
     theme,
-    onmove,
+    onplace,
     ondrop,
+    onfold,
   }: {
     view: View;
     stage: Stage;
-    /** The strip's top left corner, which the panel follows. */
-    bar: DesignPoint;
+    layout: Layout;
     /** The key of the region under the cursor. */
     hovered: string | null;
     theme: Theme;
-    onmove: (bar: DesignPoint) => void;
+    /** A drag brought something there; `ondrop` ends it. */
+    onplace: (part: Partial<Layout>) => void;
     ondrop: (keep: boolean) => void;
+    /** Folds the details, or keeps them open. */
+    onfold: () => void;
   } = $props();
 
   let height = $state(0);
+  const zoom = $derived(zoomOf(stage, layout.size));
   const panel = $derived(view.cards.length > 0 ? null : view.panel);
   const strip = $derived(panel?.body.layout === "strip" ? panel.body : null);
-  const at = $derived(strip ? stripAt(bar, height, stage) : panelAt(bar, height, stage));
-  const focus = $derived(under(hovered, "item"));
+  const spot = (bar: DesignPoint | null) => inside(bar, PANEL_WIDTH * zoom, height * zoom, stage);
+  const at = $derived(spot(layout.bar));
 
-  const moveStrip = (to: DesignPoint) => onmove(stripAt(to, height, stage));
-  const movePanel = (to: DesignPoint) => onmove(barUnder(panelAt(barUnder(to), height, stage)));
+  const onmove = (to: DesignPoint) => onplace({ bar: spot(to) });
+  const onsize = (size: number) => onplace({ size });
 </script>
 
 <div
@@ -48,30 +52,44 @@
   style:transform="scale({stage.scale})"
 >
   {#if view.cards.length > 0}
-    <OfferSides {view} {stage} hovered={under(hovered, "pick")} />
+    <OfferSides {view} {stage} zoom={Math.min(1, zoom)} hovered={under(hovered, "pick")} />
   {:else if strip}
     <Guard fresh={view}>
-      <Strip {strip} offline={view.offline} {at} scale={stage.scale} onmove={moveStrip} {ondrop} bind:height />
+      <Strip {strip} offline={view.offline} {at} {zoom} scale={stage.scale} {onmove} {ondrop} bind:height />
     </Guard>
   {:else if panel}
     <Guard fresh={view}>
       <OpenPanel
         {panel}
         offline={view.offline}
-        {focus}
+        focus={under(hovered, "item")}
         {at}
-        scale={stage.scale}
-        room={panelRoom(stage)}
-        onmove={movePanel}
+        {zoom}
+        {stage}
+        size={layout.size}
+        {onmove}
+        {onsize}
         {ondrop}
         bind:height
       />
     </Guard>
     <Guard fresh={view}>
-      <ShopSide {panel} {at} {stage} mode={view.mode} {focus} faded={hovered === SHOP} />
+      <Details
+        {panel}
+        build={at}
+        {zoom}
+        {stage}
+        {layout}
+        mode={view.mode}
+        focus={under(hovered, "item")}
+        faded={hovered === SHOP}
+        {onplace}
+        {ondrop}
+        {onfold}
+      />
     </Guard>
   {:else if view.offline}
-    <div class="alone" style:transform="translate({at.x}px, {at.y}px)"><Quiet offline={view.offline} /></div>
+    <div class="alone" style:transform="translate({at.x}px, {at.y}px) scale({zoom})"><Quiet offline={view.offline} /></div>
   {/if}
 </div>
 
@@ -86,5 +104,6 @@
     position: absolute;
     top: 0;
     left: 0;
+    transform-origin: 0 0;
   }
 </style>

@@ -73,7 +73,7 @@ impl<'a> Arena<'a> {
         let title = l.t(key).to_owned();
         if self.around.minimized {
             let body = Body::Strip(Box::new(self.strip()));
-            return PanelView { title, switch_build: None, body, why: Vec::new(), against: None };
+            return PanelView::folded(title, body);
         }
         let mut why: Vec<WhyCard> = Vec::new();
         let swap = decision.swap.iter();
@@ -86,6 +86,7 @@ impl<'a> Arena<'a> {
             title,
             switch_build: None,
             body: Body::Track(Box::new(self.track())),
+            details: l.t("panel.details").to_owned(),
             why,
             against: Some(self.against()),
         }

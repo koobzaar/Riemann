@@ -26,6 +26,39 @@ pub enum Theme {
     Dark,
 }
 
+/// Where the player put the blocks of the overlay, and how large they are.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Layout {
+    /// The top left corner of the build, open or folded; `None` keeps the default spot.
+    pub bar: Option<DesignPoint>,
+    /// That of the details; `None` keeps them beside the shop.
+    pub details: Option<DesignPoint>,
+    /// The details stay open. Folded they show only for the item under the cursor.
+    pub details_open: bool,
+    /// Times the default size.
+    pub size: f64,
+}
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self { bar: None, details: None, details_open: false, size: 1.0 }
+    }
+}
+
+impl Layout {
+    /// A smaller text cannot be read and a larger block leaves no game to see. `SIZES` in
+    /// ui/src/overlay/layout.ts has the same ends.
+    pub fn usable(self) -> Self {
+        Self {
+            bar: self.bar.and_then(DesignPoint::on_stage),
+            details: self.details.and_then(DesignPoint::on_stage),
+            size: self.size.clamp(0.7, 1.6),
+            ..self
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -34,13 +67,19 @@ pub struct Settings {
     pub game: GameInput,
     pub overlay: bool,
     pub theme: Theme,
-    /// Where the player dragged the Build bar; `None` keeps the default spot.
-    pub bar: Option<DesignPoint>,
+    #[serde(flatten)]
+    pub layout: Layout,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { locale: String::new(), game: GameInput::Live, overlay: true, theme: Theme::default(), bar: None }
+        Self {
+            locale: String::new(),
+            game: GameInput::Live,
+            overlay: true,
+            theme: Theme::default(),
+            layout: Layout::default(),
+        }
     }
 }
 
@@ -48,7 +87,7 @@ impl Settings {
     /// Values a hand-edited or damaged file can hold that the app cannot use go back to their
     /// defaults.
     fn usable(self) -> Self {
-        Self { bar: self.bar.and_then(DesignPoint::on_stage), ..self }
+        Self { layout: self.layout.usable(), ..self }
     }
 }
 
@@ -172,17 +211,20 @@ mod tests {
         let scratch = Scratch::new("restart");
         let (store, mut saver, error) = at(scratch.file());
         assert!(error.is_none(), "a missing file is the defaults");
-        let changed = store.change(|s| s.bar = Some(DesignPoint { x: 40.0, y: 300.0 })).expect("a change");
+        let layout = Layout { bar: Some(DesignPoint { x: 40.0, y: 300.0 }), size: 1.2, ..Layout::default() };
+        let changed = store.change(|s| s.layout = layout).expect("a change");
         saver.save(&changed).expect("saved");
-        assert!(store.change(|s| s.bar = Some(DesignPoint { x: 40.0, y: 300.0 })).is_none(), "nothing new");
-        assert_eq!(at(scratch.file()).0.get().bar, Some(DesignPoint { x: 40.0, y: 300.0 }));
+        assert!(store.change(|s| s.layout = layout).is_none(), "nothing new");
+        assert_eq!(at(scratch.file()).0.get().layout, layout);
 
         // A file from an older version: a setting since gone, and none of the newer ones.
-        fs::write(scratch.file(), r#"{ "backend": "http://127.0.0.1:8000", "overlay": false }"#).expect("written");
+        let old = r#"{ "backend": "http://127.0.0.1:8000", "overlay": false, "bar": { "x": 40.0, "y": 300.0 } }"#;
+        fs::write(scratch.file(), old).expect("written");
         let (store, _, error) = at(scratch.file());
         assert!(error.is_none());
         let settings = store.get();
         assert_eq!((settings.overlay, settings.game), (false, GameInput::Live));
+        assert_eq!(settings.layout, Layout { size: 1.0, ..layout });
     }
 
     #[test]
@@ -202,12 +244,14 @@ mod tests {
     fn unusable_values_in_the_file_fall_back_to_their_defaults() {
         let scratch = Scratch::new("unusable");
         fs::create_dir_all(&scratch.0).expect("folder");
-        let file = r#"{ "theme": "neon", "bar": { "x": -5.0, "y": 1e308 } }"#;
+        let file = r#"{ "theme": "neon", "bar": { "x": -5.0, "y": 1e308 }, "size": 40 }"#;
         fs::write(scratch.file(), file).expect("written");
         let (store, _, error) = at(scratch.file());
         assert!(error.is_none());
         let settings = store.get();
         assert_eq!(settings.theme, Theme::Dark);
-        assert_eq!(settings.bar, Some(DesignPoint { x: 0.0, y: 1e308 }), "the page knows where its stage ends");
+        let Layout { bar, size, .. } = settings.layout;
+        assert_eq!(bar, Some(DesignPoint { x: 0.0, y: 1e308 }), "the page knows where its stage ends");
+        assert_eq!(size, 1.6);
     }
 }

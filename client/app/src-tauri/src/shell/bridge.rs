@@ -60,7 +60,7 @@ impl Bridge {
         self.latest.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Both pages read the app's state (locale, theme, Build bar spot).
+    /// Both pages read the app's state (locale, theme, layout).
     pub fn set_info(&self, info: Info) {
         let info = self.keep(info, |latest| &mut latest.info);
         self.emit(OVERLAY, "info", &info);

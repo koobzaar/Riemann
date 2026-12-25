@@ -2,7 +2,7 @@
   import { send } from "../lib/bridge";
   import type { Rivals } from "../lib/types";
   import Piece from "./Piece.svelte";
-  import { clickable, hoverable } from "./regions.svelte";
+  import { hoverable } from "./regions.svelte";
   import Scale from "./Scale.svelte";
 
   let { list, focus }: { list: Rivals; focus: string | null } = $props();
@@ -37,7 +37,6 @@
         role={list.pickable ? "button" : undefined}
         onclick={list.pickable ? () => want(row.piece.id) : undefined}
         {@attach hoverable(key)}
-        {@attach list.pickable && clickable}
       >
         <Piece piece={row.piece} size={36} coin={row.coin} />
         <span class="said"><span class="strong">{row.piece.name}</span><span class="muted small">{row.detail}</span></span>

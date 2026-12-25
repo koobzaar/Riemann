@@ -2,7 +2,6 @@
   import { send } from "../lib/bridge";
   import type { Note } from "../lib/types";
   import Piece from "./Piece.svelte";
-  import { clickable } from "./regions.svelte";
 
   let { notes }: { notes: Note[] } = $props();
 
@@ -24,7 +23,7 @@
     <span class="said"><span class="strong">{note.title}</span><span class="muted">{note.text}</span></span>
     {#if note.action}
       {@const { label, item } = note.action}
-      <button class="act" onclick={() => act(item)} {@attach clickable}>{label}</button>
+      <button class="act" onclick={() => act(item)}>{label}</button>
     {/if}
   </div>
 {/each}

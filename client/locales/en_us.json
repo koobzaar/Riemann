@@ -17,6 +17,7 @@
   "panel.switch_build": "Change build",
   "panel.release_build": "Drop this build",
   "panel.restore_build": "Back to my build",
+  "panel.details": "Details",
   "panel.no_items": "No suggestion for now",
   "panel.complete": "Build complete",
   "panel.nothing_better": "Nothing in the shop beats what you have",
@@ -369,6 +370,8 @@
   "controls.theme": "Theme",
   "controls.theme_dark": "Dark",
   "controls.theme_light": "Light",
+  "controls.size": "Size in the game",
+  "controls.layout_reset": "Back to default",
   "controls.mode_aram_mayhem": "ARAM: Mayhem",
   "controls.mode_arena": "Arena",
   "controls.chosen": "Your augments",
@@ -410,7 +413,6 @@
   "error.locale": "Unknown language",
   "error.busy": "Riemann is busy; try again in a moment",
   "error.stopped": "Riemann stopped working; restart it",
-  "error.bar": "That spot is outside the screen",
   "error.card": "That card is no longer offered",
   "error.regions": "The overlay page sent more regions than it can have"
 }

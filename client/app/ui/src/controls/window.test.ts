@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { render } from "svelte/server";
 import type { Controls, Info, Ocr, Piece } from "../lib/types.ts";
+import { DEFAULT_LAYOUT } from "../overlay/layout.ts";
 import Window from "./Window.svelte";
 
 const strings = JSON.parse(
@@ -22,7 +23,15 @@ const waiting: Controls = {
   patch: null,
 };
 const playing: Controls = { ...waiting, champion: jinx, mode: "aram_mayhem", message: null, room: true, patch: "16.24" };
-const info: Info = { version: "1.2.3", locale: "pt_br", auto_locale: false, locales: [], theme: "dark", bar: null, problems: [] };
+const info: Info = {
+  version: "1.2.3",
+  locale: "pt_br",
+  auto_locale: false,
+  locales: [],
+  theme: "dark",
+  layout: DEFAULT_LAYOUT,
+  problems: [],
+};
 
 function draw(controls: Controls, ocr: Ocr | null = null, problems: string[] = []) {
   const props = { controls, info: { ...info, problems }, ocr, strings, choices: new Map(), send: async () => null };

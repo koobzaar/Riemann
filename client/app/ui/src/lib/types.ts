@@ -256,6 +256,8 @@ export interface PanelView {
   title: string;
   switch_build: string | null;
   body: Body;
+  /** On the tab of the reasons and the enemies. Empty in the strip. */
+  details: string;
   /** Why each item of the panel, the one it leads with first. Empty in the strip. */
   why: WhyCard[];
   against: Against | null;
@@ -351,6 +353,18 @@ export interface AskedCard {
 
 export type Theme = "dark" | "light";
 
+/** Where the player put the blocks of the overlay, and how large they are. */
+export interface Layout {
+  /** The top left corner of the build, open or folded; `null`: the default spot. */
+  bar: DesignPoint | null;
+  /** That of the details; `null`: beside the shop. */
+  details: DesignPoint | null;
+  /** They stay open. Folded they show only for the item under the cursor. */
+  details_open: boolean;
+  /** Times the default size. */
+  size: number;
+}
+
 export interface Info {
   version: string;
   locale: string;
@@ -358,7 +372,7 @@ export interface Info {
   auto_locale: boolean;
   locales: { code: string; name: string }[];
   theme: Theme;
-  bar: DesignPoint | null;
+  layout: Layout;
   problems: string[];
 }
 
@@ -386,5 +400,5 @@ export type UiCommand =
   | { kind: "want"; item: string | null }
   | { kind: "locale"; code: string }
   | { kind: "theme"; theme: Theme }
-  | { kind: "bar"; x: number; y: number }
+  | ({ kind: "layout" } & Layout)
   | { kind: "quit" };
