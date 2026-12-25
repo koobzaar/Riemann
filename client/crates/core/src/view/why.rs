@@ -73,10 +73,12 @@ impl WhyCard {
 
     pub(super) fn of(piece: Piece, scored: &Scored, tie: bool, pen: Pen<'_>) -> Self {
         let l = pen.l;
+        let end = if tie { l.t("text.next") } else { "" };
         let versus = scored.over.as_ref().map(|over| {
+            let chance = l.tf("why.chance", &[("chance", &pen.percent(over.chance)), ("name", &over.name)]);
             let scale = Scale::SHOP.holding([scored.gain, over.gain]);
             Versus {
-                text: l.tf("why.chance", &[("chance", &pen.percent(over.chance)), ("name", &over.name)]),
+                text: format!("{chance}{end}"),
                 tie: tie.then(|| l.t("why.tie").to_owned()),
                 zero: scale.at(0.0),
                 lines: [

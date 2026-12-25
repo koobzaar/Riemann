@@ -252,8 +252,8 @@ impl<'a> Arena<'a> {
                     unit: l.t(if buy.top4.is_some() { "arena.unit" } else { "arena.unit_power" }).to_owned(),
                     gold: gold::line(Some(buy.cost), gold, l),
                     reason: match self.record(buy) {
-                        Some(record) => format!("{reason}. {record}."),
-                        None => format!("{reason}."),
+                        Some(record) => format!("{reason}{}{record}{}", l.t("text.next"), l.t("text.end")),
+                        None => format!("{reason}{}", l.t("text.end")),
                     },
                     tie: None,
                 })

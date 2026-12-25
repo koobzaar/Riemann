@@ -19,6 +19,9 @@ const TOLERANT_BACKOFF_S: f64 = 60.0;
 /// An open scoreboard is read this often.
 const BOARD_EVERY_S: f64 = 0.25;
 
+/// The screen goes black for less than this between scenes.
+const BLACK_S: f64 = 5.0;
+
 /// The game window, as the sampler checks it around each grab.
 pub trait GameScreen {
     /// The client area in screen pixels; `None` once the window is gone.
@@ -36,6 +39,7 @@ pub struct Sampler {
     /// A panel was seen: grab the card area directly and probe its band tolerantly.
     panel_mode: bool,
     tolerant_after: f64,
+    black_since: Option<f64>,
     band: Pixels,
     cards: Pixels,
     top: Pixels,
@@ -51,6 +55,7 @@ impl Default for Sampler {
         Self {
             panel_mode: false,
             tolerant_after: f64::NEG_INFINITY,
+            black_since: None,
             band: Pixels::default(),
             cards: Pixels::default(),
             top: Pixels::default(),
@@ -68,6 +73,7 @@ impl Sampler {
     pub fn reset(&mut self) {
         self.panel_mode = false;
         self.tolerant_after = f64::NEG_INFINITY;
+        self.black_since = None;
         self.hud_after = f64::NEG_INFINITY;
         self.board_after = f64::NEG_INFINITY;
     }
@@ -173,6 +179,12 @@ impl Sampler {
             Ok(frame) => frame,
             Err(failed) => return failed,
         };
+        if strip.is_black() {
+            let since = *self.black_since.get_or_insert(now);
+            let hidden = now - since >= BLACK_S;
+            return seen(if hidden { Panel::Blocked(Blocked::UnsupportedLayout) } else { Panel::None });
+        }
+        self.black_since = None;
         let strict = probe(&strip, profiles, false);
         if !strict && !(now >= self.tolerant_after && probe(&strip, profiles, true)) {
             return seen(Panel::None);
@@ -306,6 +318,16 @@ mod tests {
             sampler.sample(&small, &mut tape, MAYHEM, 0.0),
             Capture::Seen { panel: Panel::Blocked(Blocked::UnsupportedLayout), .. }
         ));
+    }
+
+    #[test]
+    fn a_screen_that_stays_black_is_a_game_that_cannot_be_seen() {
+        let (mut sampler, window, mut black) = (Sampler::default(), Window::shown(), tape("13-45"));
+        black.image.rgb.fill(0);
+        let unseen =
+            |capture| matches!(capture, Capture::Seen { panel: Panel::Blocked(Blocked::UnsupportedLayout), .. });
+        assert!(!unseen(sampler.sample(&window, &mut black, MAYHEM, 0.0)), "it may be between two scenes");
+        assert!(unseen(sampler.sample(&window, &mut black, MAYHEM, BLACK_S)));
     }
 
     /// Answers every grab with a frame of another size than asked.

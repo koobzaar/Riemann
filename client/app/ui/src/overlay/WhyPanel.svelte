@@ -48,7 +48,7 @@
         {/each}
       </div>
     </div>
-    <p class="muted small said">{text}{#if tie}{". "}<span class="tone-tie">{tie}</span>{/if}</p>
+    <p class="muted small said">{text}{#if tie}<span class="tone-tie">{tie}</span>{/if}</p>
   {/if}
   {#if why.facts.length > 0}
     <div class="spare-4">

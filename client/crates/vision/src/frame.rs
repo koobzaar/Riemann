@@ -74,6 +74,11 @@ impl<'a> Frame<'a> {
         Ok(Self { data, width, height, layout, client, origin })
     }
 
+    /// Nothing is lit: what a screen grab gives of a game in exclusive full screen.
+    pub fn is_black(&self) -> bool {
+        self.pixels(Area { x: 0, y: 0, width: self.width, height: self.height }).all(|pixel| brightest(pixel) <= 2)
+    }
+
     pub fn client(&self) -> Size {
         self.client
     }

@@ -6,6 +6,9 @@
     "decimal": ".",
     "group": ","
   },
+  "text.comma": ", ",
+  "text.next": ". ",
+  "text.end": ".",
   "panel.title.pick": "Pick a build",
   "panel.title.suggested": "Suggested build",
   "panel.title.yours": "Your build",
@@ -24,7 +27,6 @@
   "panel.missing": "{gold} gold to go",
   "panel.ready": "you can buy it",
   "panel.price": "{gold} gold",
-  "panel.costs": "{gold} gold.",
   "panel.or": "Or",
   "panel.rest": "The rest of your build",
   "panel.later": "Later",

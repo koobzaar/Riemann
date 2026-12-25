@@ -6,6 +6,9 @@
     "decimal": ".",
     "group": ","
   },
+  "text.comma": "、",
+  "text.next": "。",
+  "text.end": "。",
   "panel.title.pick": "选择出装",
   "panel.title.suggested": "推荐出装",
   "panel.title.yours": "你的出装",
@@ -24,7 +27,6 @@
   "panel.missing": "还差 {gold} 金币",
   "panel.ready": "现在就能买",
   "panel.price": "{gold} 金币",
-  "panel.costs": "{gold} 金币。",
   "panel.or": "或者",
   "panel.rest": "你的其余出装",
   "panel.later": "之后",

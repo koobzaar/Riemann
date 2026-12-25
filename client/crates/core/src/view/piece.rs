@@ -145,7 +145,7 @@ impl<'a> Pen<'a> {
         match names {
             [] => String::new(),
             [only] => only.clone(),
-            [first @ .., last] => self.l.tf("panel.and", &[("a", &first.join(", ")), ("b", last)]),
+            [first @ .., last] => self.l.tf("panel.and", &[("a", &first.join(self.l.t("text.comma"))), ("b", last)]),
         }
     }
 }

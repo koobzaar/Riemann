@@ -54,7 +54,11 @@ impl Arena<'_> {
         };
         Foe {
             piece: self.pen.champion(&player.champion, &player.champion),
-            detail: if names.is_empty() { self.pen.l.t("arena.none_seen").to_owned() } else { names.join(", ") },
+            detail: if names.is_empty() {
+                self.pen.l.t("arena.none_seen").to_owned()
+            } else {
+                names.join(self.pen.l.t("text.comma"))
+            },
             items: player
                 .items
                 .iter()

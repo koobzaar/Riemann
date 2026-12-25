@@ -33,7 +33,7 @@
   const about = $derived.by(() => {
     if (!controls.overlay) return s(champion ? "controls.off" : "controls.off_hint");
     if (!champion) return message?.text ?? "";
-    return [mode && s(`controls.mode_${mode}`), patched].filter(Boolean).join(", ");
+    return [mode && s(`controls.mode_${mode}`), patched].filter(Boolean).join(s("text.comma"));
   });
   // Before a match the game's language is a guess, and so would be what is missing to read it.
   const reader = $derived.by(() => {
@@ -111,7 +111,7 @@
   <button onclick={() => act({ kind: "quit" })}>{s("controls.quit")}</button>
 </footer>
 <p class="origin">
-  {[s("controls.version", { version: info.version }), champion ? null : patched].filter(Boolean).join(", ")}<br />{s("controls.sources")}
+  {[s("controls.version", { version: info.version }), champion ? null : patched].filter(Boolean).join(s("text.comma"))}<br />{s("controls.sources")}
 </p>
 
 <style>
