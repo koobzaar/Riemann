@@ -33,6 +33,21 @@ struct Game {
     language: Option<Locale>,
 }
 
+/// Whether the drag of a block goes on. Windows tells of a release the page never hears of, but
+/// only if it told of the press: under some anti-cheats it tells of no button in the game, and
+/// then the page alone ends the drag.
+#[derive(Debug, Default)]
+struct Drag {
+    told: bool,
+}
+
+impl Drag {
+    fn goes_on(&mut self, dragging: bool, button_down: bool) -> bool {
+        self.told = dragging && (self.told || button_down);
+        dragging && (button_down || !self.told)
+    }
+}
+
 #[derive(Debug, Default)]
 struct Tracker {
     game: Option<Game>,
@@ -43,6 +58,7 @@ struct Tracker {
     sent: Option<Option<Window>>,
     placed: Option<Rect>,
     interactive: bool,
+    drag: Drag,
     /// The hover region under the cursor.
     hovered: Option<DesignRect>,
     pressed: bool,
@@ -126,7 +142,7 @@ impl Tracker {
         })
     }
 
-    /// Takes the mouse only over a clickable region (or while the panel is dragged), and tells the
+    /// Takes the mouse only over a clickable region (or while a block is dragged), and tells the
     /// page of the hover region under the cursor, so hovering never takes input from the game.
     fn point(&mut self, shared: &Shared, overlay: &dyn Overlay, client: Option<Rect>) -> Option<Event> {
         self.clicks = self.clicks || client.is_some() && win::any_button_down();
@@ -138,8 +154,10 @@ impl Tracker {
             let size = riemann_vision::Size::new(client.width().unsigned_abs(), client.height().unsigned_abs());
             inside.then(|| DesignPoint::of(x - client.left, y - client.top, size))
         });
-        // A drag released outside the page never tells the page.
-        if shared.dragging.load(Ordering::Acquire) && !win::primary_button_down() {
+        // A page that loads again forgot its drag, and would keep the player's mouse.
+        let asked = shared.dragging.load(Ordering::Acquire);
+        let dragging = self.drag.goes_on(asked && overlay.ready(), asked && win::primary_button_down());
+        if asked && !dragging {
             shared.dragging.store(false, Ordering::Release);
         }
         let (over_click, hover) = at.map_or((false, None), |point| {
@@ -147,7 +165,7 @@ impl Tracker {
             let over = |rects: &[DesignRect]| rects.iter().copied().find(|r| r.contains(point));
             (over(&regions.clicks).is_some(), over(&regions.hovers).filter(|_| shown).map(|region| (region, point)))
         });
-        let interactive = shown && (over_click || shared.dragging.load(Ordering::Acquire));
+        let interactive = shown && (over_click || dragging);
         if interactive != self.interactive && overlay.interactive(interactive) {
             self.interactive = interactive;
         }
@@ -250,6 +268,18 @@ mod tests {
         }
         let told = [Some(at(5.0)), Some(at(55.0)), None, Some(at(60.0)), Some(at(60.0))];
         assert_eq!(*page.cursors.lock().expect("unpoisoned"), told);
+    }
+
+    #[test]
+    fn a_drag_goes_on_where_windows_tells_of_no_button_and_ends_with_the_release_it_tells_of() {
+        let mut drag = Drag::default();
+        assert!((0..90).all(|_| drag.goes_on(true, false)), "an anti-cheat hides the button from Windows");
+        assert!(!drag.goes_on(false, false), "the page heard the release");
+
+        assert!(drag.goes_on(true, true) && drag.goes_on(true, true));
+        assert!(!drag.goes_on(true, false), "released outside the page");
+        drag.goes_on(false, false);
+        assert!(drag.goes_on(true, false), "the next drag starts afresh");
     }
 
     #[test]

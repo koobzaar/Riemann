@@ -87,7 +87,7 @@ pub struct Shared {
     offer: AtomicBool,
     in_match: AtomicBool,
     regions: Mutex<Regions>,
-    /// The Build bar is being dragged: the page keeps the mouse until the button is released.
+    /// A block of the overlay is being dragged: the page keeps the mouse until the button is released.
     pub dragging: AtomicBool,
 }
 
