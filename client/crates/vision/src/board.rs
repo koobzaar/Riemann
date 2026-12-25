@@ -6,8 +6,9 @@ use crate::{
     frame::{Area, brightest},
 };
 
-/// The flat strip between the first player's two rows of augments, in reference pixels.
-pub const PROBE: Rect = Rect::new(225, 145, 263, 146);
+/// The flat strip between the first player's two rows of augments, with the second row, in reference pixels.
+pub const PROBE: Rect = Rect::new(225, 145, 263, 158);
+const STRIP: Rect = Rect::new(225, 145, 263, 146);
 /// Both columns of augments, with the champion names and the tooltip over them.
 pub const REGION: Rect = Rect::new(200, 103, 440, 316);
 
@@ -19,6 +20,8 @@ const PLAYER_PITCH: f64 = 245.0;
 const SLOT_PITCH: (f64, f64) = (51.6, 52.6);
 pub const SLOTS: usize = 6;
 const CELL: [u8; 3] = [12, 28, 35];
+/// A slot with nothing in it is a hole in the panel. Other windows of the game, such as the shop, are as flat as the panel.
+const HOLE: [u8; 3] = [5, 12, 11];
 const TOOLTIP_EDGE: [u8; 3] = [165, 138, 82];
 const TOOLTIP_BODY: [u8; 3] = [8, 12, 16];
 
@@ -38,10 +41,17 @@ fn near(a: [u8; 3], b: [u8; 3], tolerance: u8) -> bool {
     a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= tolerance)
 }
 
-/// Whether the scoreboard is open. Cheap: the strip is a few thousand pixels.
+/// Whether nearly all of an area has one color.
+fn plain(frame: &Frame<'_>, area: Area, color: [u8; 3]) -> bool {
+    area.count() > 0 && frame.pixels(area).filter(|p| near(*p, color, 8)).count() * 20 >= area.count() * 19
+}
+
+/// Whether the scoreboard is open. Cheap: a few thousand pixels.
 pub fn probe(frame: &Frame<'_>) -> bool {
-    let Some(area) = frame.area(PROBE).filter(|a| a.count() > 0) else { return false };
-    frame.pixels(area).filter(|p| near(*p, CELL, 8)).count() * 20 >= area.count() * 19
+    let first = Place { scale: f64::from(frame.client().height) / MEASURED_HEIGHT, side: 0, player: 0 };
+    frame.area(STRIP).is_some_and(|strip| plain(frame, strip, CELL))
+        // Nobody holds six augments: the second row always has a hole.
+        && (SLOTS / 2..SLOTS).any(|slot| first.inside(frame, slot).is_some_and(|area| plain(frame, area, HOLE)))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +187,13 @@ impl Place {
         (x * self.scale, y * self.scale)
     }
 
+    /// The part of a slot that its icon fills, above the stars.
+    fn inside(self, frame: &Frame<'_>, slot: usize) -> Option<Area> {
+        let ((x, y), s) = (self.slot(slot), self.scale);
+        let at = |v: f64| v.round() as i32;
+        frame.client_area(Rect::new(at(x - 14.0 * s), at(y - 14.0 * s), at(x + 14.0 * s), at(y + 8.0 * s)))
+    }
+
     /// A box given by its offsets from the first slot's center.
     fn area(self, frame: &Frame<'_>, left: f64, top: f64, right: f64, bottom: f64) -> Option<Area> {
         let (x, y) = self.slot(0);
@@ -196,9 +213,9 @@ pub fn inspect(frame: &Frame<'_>, icons: &[Icon], cursor: Option<(i32, i32)>) ->
         if !uncovered(frame, place) {
             continue;
         }
-        // The player's name is looked at for its color alone.
+        // The player's name is looked at for its color alone. Those of the dead are red.
         let own = place.area(frame, -18.0, -140.0, 280.0, -120.0).is_some_and(|area| {
-            frame.pixels(area).filter(|[r, _, b]| *r > 150 && r.saturating_sub(*b) > 80).count() >= 12
+            frame.pixels(area).filter(|[r, g, b]| *r > 150 && *g > 100 && r.saturating_sub(*b) > 80).count() >= 12
         });
         let champion = place
             .area(frame, -22.0, -118.0, 250.0, -96.0)
@@ -219,6 +236,10 @@ pub fn inspect(frame: &Frame<'_>, icons: &[Icon], cursor: Option<(i32, i32)>) ->
     if rows.is_empty() {
         return None;
     }
+    // The cursor is golden too: over another name, neither one can be told to be the player's.
+    if rows.iter().filter(|row| row.own).count() > 1 {
+        rows.iter_mut().for_each(|row| row.own = false);
+    }
     let hovered = under.and_then(|(row, slot)| Some((row, slot, tooltip(frame, scale)?)));
     Some(Board { rows, hovered })
 }
@@ -234,18 +255,16 @@ fn uncovered(frame: &Frame<'_>, place: Place) -> bool {
     between && [0.0, 51.6, 103.2].into_iter().all(|x| gap(x, 26.3))
 }
 
+/// What a slot holds. None when it is no slot at all.
 fn read(frame: &Frame<'_>, place: Place, slot: usize, icons: &[Icon]) -> Option<Slot> {
     let (x, y) = place.slot(slot);
     let s = place.scale;
-    let around = |half: f64, up: f64, down: f64| {
-        let at = |v: f64| v.round() as i32;
-        Rect::new(at(x - half * s), at(y - up * s), at(x + half * s), at(y + down * s))
-    };
-    let glyph = frame.client_area(around(14.0, 14.0, 8.0))?;
+    let glyph = place.inside(frame, slot)?;
     if frame.pixels(glyph).map(brightest).max()? < 60 {
-        return Some(Slot::Empty);
+        return plain(frame, glyph, HOLE).then_some(Slot::Empty);
     }
-    let light = Light::of(frame, around(24.0, 24.0, 24.0))?;
+    let at = |v: f64| v.round() as i32;
+    let light = Light::of(frame, Rect::new(at(x - 24.0 * s), at(y - 24.0 * s), at(x + 24.0 * s), at(y + 24.0 * s)))?;
     let stars = stars(&light, x, y, s);
     let color = color(frame, glyph)?;
     // Where the icon sits on average; the few best there are then aligned to half a pixel.

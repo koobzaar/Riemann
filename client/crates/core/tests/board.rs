@@ -94,3 +94,31 @@ fn the_arena_without_the_scoreboard_is_not_one() {
     assert!(!riemann_vision::board::probe(&frame));
     assert!(board::observe(&frame, None).is_none());
 }
+
+#[test]
+fn an_open_shop_is_not_a_scoreboard_with_nothing_picked() {
+    // The empty side of the shop is as flat and nearly as dark as the panel of the scoreboard.
+    let (width, height) = (960, 852);
+    let image = Image { width, height, rgb: [10, 27, 39].repeat(width * height) };
+    let frame = frame(&image, QHD, ORIGIN);
+    assert!(!riemann_vision::board::probe(&frame));
+    assert!(board::observe(&frame, None).is_none());
+}
+
+#[test]
+fn no_opponent_is_taken_for_the_player_when_dead_or_under_the_cursor() {
+    let red_of_the_dead = ([235, 10, 10], Some(0));
+    let gold_of_the_cursor = ([224, 178, 66], None);
+    for (color, own) in [red_of_the_dead, gold_of_the_cursor] {
+        let mut image = recorded_frame("arena_board.png");
+        // Where the first opponent's name is.
+        for y in 6..20 {
+            for x in (640..760).step_by(3) {
+                let at = (y * image.width + x) * 3;
+                image.rgb[at..at + 3].copy_from_slice(&color);
+            }
+        }
+        let board = board::observe(&frame(&image, QHD, ORIGIN), None).expect("board");
+        assert_eq!(board.rows.iter().position(|row| row.own), own);
+    }
+}
