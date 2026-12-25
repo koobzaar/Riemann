@@ -37,7 +37,7 @@ impl Engine {
     pub(super) fn arena_result(&mut self, result: &ResultData, now: f64) {
         let Some(game) = &mut self.session.game else { return };
         let Some(req) = &mut game.arena else { return };
-        let paid = self.session.arena.learn(result, req, game.clock);
+        let learned = self.session.arena.learn(result, req, game.clock);
         self.session.picks.chosen = req.augments.keys().cloned().collect();
         self.status = Status::Recommendations;
         let screen = &mut self.session.screen;
@@ -74,7 +74,7 @@ impl Engine {
             self.retry_unreadable(now);
         }
         self.refresh_display(false);
-        if paid {
+        if learned {
             self.invalidate(false);
         }
     }

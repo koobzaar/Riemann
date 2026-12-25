@@ -47,6 +47,8 @@ pub struct Recorded {
     pub resynced: bool,
     /// What an Arena offer says about rerolling the cards that lose.
     pub reroll_others: Option<f64>,
+    /// The level that the first Arena card is offered at.
+    pub level: Option<u8>,
 }
 
 impl Recorded {
@@ -77,6 +79,9 @@ impl Backend for Recorded {
             None => "arena_preparation",
         });
         decision.reroll_others = self.reroll_others;
+        if let Some(first) = decision.ranked.iter_mut().find(|choice| choice.index == Some(0)) {
+            first.level = self.level.or(first.level);
+        }
         decision.unreadable = (0..cards.len()).filter(|index| cards[*index].title == "?").collect();
         decision.ranked.retain(|choice| choice.index.is_none_or(|index| !decision.unreadable.contains(&index)));
         Ok(decision)

@@ -147,6 +147,7 @@ impl Tracker {
         })
     }
 
+    /// Whether the answer says something of the match that the question did not have.
     pub fn learn(&mut self, result: &ResultData, current: &mut Request, clock: f64) -> bool {
         self.knowledge.clone_from(&result.knowledge);
         self.dirty = false;
@@ -158,7 +159,8 @@ impl Tracker {
             self.last_stat = Some(clock);
             self.payment(current, clock);
         }
-        current.history.purchased_anvils != result.request.history.purchased_anvils
+        let levels = levels_offered(&result.decision, current);
+        levels || current.history.purchased_anvils != result.request.history.purchased_anvils
     }
 
     /// Other cards are on screen, or none.
@@ -200,6 +202,18 @@ impl Tracker {
         self.board_dirty = false;
         self.board_due = false;
     }
+}
+
+/// Only an augment that is held is offered at a level: the card says which one the player has.
+fn levels_offered(decision: &Decision, req: &mut Request) -> bool {
+    let mut learned = false;
+    for choice in decision.ranked.iter().filter(|choice| matches!(choice.action, Action::New | Action::Upgrade)) {
+        let held = choice.level.map_or(0, |level| level.saturating_sub(1));
+        if held > req.augments.get(&choice.id).copied().unwrap_or(0) {
+            learned |= hold(req, choice.id.clone(), held);
+        }
+    }
+    learned
 }
 
 fn hold(req: &mut Request, id: String, level: u8) -> bool {

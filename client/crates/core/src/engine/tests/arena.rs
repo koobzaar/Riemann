@@ -188,6 +188,17 @@ fn only_a_confirmed_card_consumes_a_slot_and_manual_corrections_keep_the_level()
 }
 
 #[test]
+fn a_card_offered_at_its_second_level_is_one_that_the_player_holds() {
+    let backend = Arc::new(Recorded { level: Some(2), ..Recorded::default() });
+    let mut h = harness(&backend, ["ADAPt", "Gamba Anvil", "Matryoshka"]);
+    let effects = h.grab(modal());
+    let effects = h.settle(effects);
+    assert_eq!(rendered(&effects).expect("ranked again").badges.len(), 3);
+    let held: Vec<_> = backend.requests().iter().map(|request| request["augments"].clone()).collect();
+    assert_eq!(held, [json!({}), json!({ "adapt": 1 })]);
+}
+
+#[test]
 fn the_weaker_cards_are_worth_a_reroll_first_only_from_one_point_on() {
     let notice = |gain| {
         let backend = Arc::new(Recorded { reroll_others: Some(gain), ..Recorded::default() });
