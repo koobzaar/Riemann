@@ -493,7 +493,7 @@ fn a_catalog_without_the_match_s_items_is_downloaded_again_once_the_backend_sync
     });
     let analyzer = analyzer(Arc::clone(&backend));
     let missing = |analyzer: &Analyzer| {
-        matches!(analyzer.run(&work(ryze(vec![6657]))), Err(AnalysisError::Match(MatchError::CatalogMissing)))
+        matches!(analyzer.run(&work(ryze(vec![6657]))), Err(AnalysisError::Match(MatchError::CatalogMissing, _)))
     };
     assert!(missing(&analyzer) && missing(&analyzer));
     assert_eq!(backend.recorded.mapping_calls.load(Ordering::SeqCst), 1, "not synced yet: the same catalog");

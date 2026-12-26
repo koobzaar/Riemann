@@ -5,13 +5,11 @@ use serde_json::Value;
 use super::{CLOCK_REWIND_S, DISCONNECT_GRACE_S, Engine, FirstLegendary, Outage, Status, locked};
 use crate::{
     api::GameMode,
-    game::{Match, MatchError, parse_match},
+    game::{Match, MatchError, parse_match, parse_moment},
     rules::{AnalysisInputs, DisplayState, auto_open, display_state},
     source::SourceError,
 };
 
-/// Neeko disguises as other champions; her alias holds through them.
-pub(super) const NEEKO: &str = "neeko";
 const WEAPON_OF_DESTINY: &str = "weapon_of_destiny";
 
 impl Engine {
@@ -22,7 +20,10 @@ impl Engine {
         }
         self.port_taken = matches!(read, Err(SourceError::Invalid(_)));
         let parsed = match read {
-            Ok(data) => parse_match(&data, self.crit_unit).map_err(Some),
+            Ok(mut data) => {
+                self.recognize(&mut data, now);
+                parse_match(&data, self.crit_unit).map_err(Some)
+            }
             Err(_) => Err(None),
         };
         match parsed {
@@ -43,6 +44,17 @@ impl Engine {
         }
     }
 
+    /// Puts back who each player is in a reading of a match.
+    fn recognize(&mut self, data: &mut Value, now: f64) {
+        let Ok((mode, clock)) = parse_moment(data) else { return };
+        // The next match can have the same players, with other champions.
+        if self.session.game.as_ref().is_some_and(|last| mode != last.mode || clock < last.clock - CLOCK_REWIND_S) {
+            self.reset();
+        }
+        let played = self.kept.as_ref().and_then(|kept| kept.champion_of(mode, now - clock));
+        self.session.roster.restore(data, clock, self.catalog.as_deref(), played);
+    }
+
     pub(super) fn apply_match(&mut self, game: Option<Match>, now: f64) {
         let Some(mut game) = game else {
             if self.session.game.is_some() {
@@ -50,9 +62,6 @@ impl Engine {
             }
             return;
         };
-        if self.session.game.as_ref().is_some_and(|p| game.mode != p.mode || game.clock < p.clock - CLOCK_REWIND_S) {
-            self.reset();
-        }
         let previous = self.session.game.take();
         self.session.began = now - game.clock;
         if previous.is_none() {
@@ -67,10 +76,6 @@ impl Engine {
                 self.invalidate(previous.is_none());
             }
             return;
-        }
-        if let Some(previous) = previous.as_ref().filter(|p| p.alias == NEEKO) {
-            game.alias.clone_from(&previous.alias);
-            game.champion.clone_from(&previous.champion);
         }
         self.see_legendaries(&game);
         let bound = self.bind_first_legendary_in(&game);
@@ -93,7 +98,10 @@ impl Engine {
         if game.mode != GameMode::AramMayhem || self.session.picks.first_legendary != FirstLegendary::Unseen {
             return;
         }
-        let Some(catalog) = &self.catalog else { return };
+        // An item the catalog lacks could be the first one.
+        let Some(catalog) = self.catalog.as_ref().filter(|catalog| game.scoring_context(catalog).is_ok()) else {
+            return;
+        };
         let mut legendaries = game.legendaries(catalog);
         self.session.picks.first_legendary = match legendaries.len() {
             0 => return,

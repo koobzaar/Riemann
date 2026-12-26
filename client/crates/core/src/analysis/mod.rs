@@ -141,8 +141,9 @@ impl Analysis {
 pub enum AnalysisError {
     #[error(transparent)]
     Source(#[from] SourceError),
-    #[error(transparent)]
-    Match(#[from] MatchError),
+    /// With the catalog that lacks something of the match.
+    #[error("{0}")]
+    Match(MatchError, Arc<crate::api::LiveMapping>),
     #[error("the backend answered for another catalog snapshot")]
     SnapshotChanged,
     #[error("superseded by a newer state")]
@@ -237,7 +238,7 @@ impl Analyzer {
             Err(MatchError::CatalogMissing) if self.synced_since(mapping) => {
                 return Err(AnalysisError::SnapshotChanged);
             }
-            context => context?,
+            context => context.map_err(|error| AnalysisError::Match(error, Arc::clone(mapping)))?,
         };
         let rows = rows::RowMaker::new(mapping, work.locale, &context.current_items);
         let backend = self.backend.as_ref();

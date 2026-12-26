@@ -34,6 +34,7 @@ use crate::{
     api::{AugmentBindings, Health, LiveMapping, Unnamed},
     game::{CritUnit, Match},
     i18n::Locale,
+    roster::Roster,
     rules::DisplayState,
 };
 
@@ -111,6 +112,7 @@ struct Screen {
 #[derive(Debug, Default)]
 struct Session {
     arena: crate::arena::Tracker,
+    roster: Roster,
     game: Option<Match>,
     /// When the game's clock read zero.
     began: f64,
@@ -337,7 +339,12 @@ impl Engine {
         let analysis = match result {
             Ok(analysis) => analysis,
             Err(E::Stale) => return,
-            Err(E::Match(error)) => return self.failed(Status::Match(error), now),
+            Err(E::Match(error, catalog)) => {
+                // With it the roster learns the champion once the form it was first seen in ends.
+                self.catalog = Some(catalog);
+                self.awaited = None;
+                return self.failed(Status::Match(error), now);
+            }
             Err(E::Panicked) => {
                 self.status = Status::BackendUnavailable;
                 self.session.retry_at = Some(now + BROKEN_RETRY_S);

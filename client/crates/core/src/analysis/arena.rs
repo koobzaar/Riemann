@@ -45,7 +45,8 @@ impl Analyzer {
         mapping: &Arc<LiveMapping>,
         current: Current<'_>,
     ) -> Result<Analysis, AnalysisError> {
-        let input = work.arena.as_ref().ok_or(MatchError::Invalid)?;
+        let input =
+            work.arena.as_ref().ok_or_else(|| AnalysisError::Match(MatchError::Invalid, Arc::clone(mapping)))?;
         let mut request = state.clone();
         request.locale = mapping.language(work.locale);
         let mut knowledge = input.knowledge.clone();

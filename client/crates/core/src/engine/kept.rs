@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Effect, Engine, FirstLegendary, game::NEEKO};
+use super::{Effect, Engine, FirstLegendary};
 use crate::{
-    api::{AugmentBindings, GameMode, readable_id},
+    api::{AugmentBindings, GameMode},
     arena::History,
     game::Match,
 };
@@ -53,10 +53,13 @@ struct ArenaPicks {
 }
 
 impl Kept {
-    fn is_of(&self, game: &Match, began: f64) -> bool {
-        self.mode == game.mode
-            && (self.champion == game.alias || self.champion == NEEKO)
-            && (self.began - began).abs() <= SAME_START_S
+    fn is_of(&self, mode: GameMode, began: f64) -> bool {
+        self.mode == mode && (self.began - began).abs() <= SAME_START_S
+    }
+
+    /// The champion played, if it tells of the match that began then.
+    pub(super) fn champion_of(&self, mode: GameMode, began: f64) -> Option<&str> {
+        self.is_of(mode, began).then_some(&self.champion)
     }
 
     fn holds(&self, game: &Match, began: f64, picks: &Picks) -> bool {
@@ -65,7 +68,11 @@ impl Kept {
             (None, None) => true,
             (Some(_), None) | (None, Some(_)) => false,
         };
-        arena && self.is_of(game, began) && (self.began - began).abs() <= START_DRIFT_S && self.picks == *picks
+        arena
+            && self.mode == game.mode
+            && self.champion == game.alias
+            && (self.began - began).abs() <= START_DRIFT_S
+            && self.picks == *picks
     }
 }
 
@@ -77,13 +84,9 @@ impl Engine {
 
     /// The first reading of a match brings back what was picked in it before.
     pub(super) fn resume(&mut self, game: &mut Match) {
-        let Some(kept) = self.kept.as_ref().filter(|kept| kept.is_of(game, self.session.began)) else {
+        let Some(kept) = self.kept.as_ref().filter(|kept| kept.is_of(game.mode, self.session.began)) else {
             return;
         };
-        if game.alias != kept.champion {
-            game.champion = readable_id(&kept.champion);
-            game.alias.clone_from(&kept.champion);
-        }
         self.session.picks.clone_from(&kept.picks);
         if let (Some(arena), Some(now)) = (&kept.arena, game.arena.as_deref_mut()) {
             now.augments.clone_from(&arena.augments);

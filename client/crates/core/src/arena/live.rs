@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use super::{History, Phase, Player, Request, Stats};
-use crate::game::{MatchError, alias_of, lenient_items};
+use crate::game::{MatchError, alias_shown, lenient_items};
 
 fn id(value: &Value) -> Option<String> {
     if let Some(n) = value.as_u64() {
@@ -68,9 +68,7 @@ fn stats(raw: &Value) -> Result<Stats, MatchError> {
 
 fn participant(p: &Value, active: Option<&Value>, events: &[&Value]) -> Player {
     let score = |key: &str| p["scores"][key].as_u64().filter(|v| *v <= 10000);
-    let champion = p["rawChampionName"]
-        .as_str()
-        .and_then(alias_of)
+    let champion = alias_shown(p)
         .or_else(|| p["championName"].as_str().map(|s| s.to_lowercase().replace([' ', '.', '\''], "")))
         .filter(|s| !s.is_empty() && s.len() <= 80)
         .unwrap_or_else(|| "unknown".into());

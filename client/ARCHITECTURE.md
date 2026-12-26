@@ -147,14 +147,29 @@ click shows its result at once, from the rows already on screen, and the analysi
 With no answer from the backend the panel stays usable, and its bar says so once it has failed
 for 3 s or kept an answer waiting for 5 s.
 
+### Who each player is
+
+The Live Client names a player after the character on screen: `GnarBig` for Mega Gnar, an ally or a
+minion for Neeko in disguise, the victim, with the victim's items and stats, while Viego possesses
+one. `roster` corrects every reading before it is parsed, for all the players of both modes, so
+nothing after it knows of a change. The first reading of a match says who each player is. From
+then on another character changes nothing, and items that come with it are not the player's for as
+long as a possession can last. Past that they were bought in the second a disguise began.
+
+An app opened in the middle of a change sees the wrong character first. What corrects it is a
+champion of the catalog shown later that nobody else in the match plays, or any champion when the
+first character is none. An analysis that fails because the catalog lacks the champion still hands
+the catalog over for this. One case is left: in Arena, a Viego or a Neeko first seen as another
+champion stays that one if a second player has the same champion.
+
 ### A match survives the app
 
 `engine::kept` hands out what was picked (`Effect::Keep`) each time it changes, and the app saves
 it in `%LOCALAPPDATA%\Riemann\match.json`, without any player's name. The first reading of a match
-brings it back when the mode, the champion and the start of the match (the time of day minus the
-game's clock, within 30 s) are the same: after a restart or an update of the app, a new game
-window, or a long outage. The engine's time is the time of day for this, read once at the start
-and then only counted up.
+brings it back, with the champion played, when the mode and the start of the match (the time of
+day minus the game's clock, within 30 s) are the same: after a restart or an update of the app, a
+new game window, or a long outage. The champion on screen is not compared: it can be another one's.
+The engine's time is the time of day for this, read once at the start and then only counted up.
 
 The catalog (`/v1/catalog/live-mapping`, ~120 KB) is cached per game mode and dropped when
 `/health` reports another snapshot or a ranking names one.

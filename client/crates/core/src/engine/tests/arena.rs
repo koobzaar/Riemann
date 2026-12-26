@@ -9,7 +9,7 @@ use std::{collections::VecDeque, sync::Mutex};
 
 const CLIENT: Size = Size::new(1920, 1080);
 
-fn lobby(gold: f64) -> Value {
+pub(super) fn lobby(gold: f64) -> Value {
     let example: Value =
         serde_json::from_str(include_str!("../../../tests/fixtures/arena_request.json")).expect("fixture");
     let players=example["players"].as_array().expect("players").iter().enumerate().map(|(i,p)|

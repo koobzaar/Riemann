@@ -18,10 +18,19 @@ fn restarted(kept: Option<Kept>, now: f64) -> Harness {
     h
 }
 
-/// An augment and a build picked in a match read at `clock`, and what was saved of them.
-fn picked(clock: f64) -> (Harness, Kept) {
+/// The match's reading at `clock`, with the player dead and shown as `character`.
+fn shown(character: &str, clock: f64) -> Event {
+    let mut data = recorded(&[NEEDLESSLY_LARGE_ROD]);
+    data["gameData"]["gameTime"] = json!(clock);
+    data["allPlayers"][PLAYER]["isDead"] = json!(true);
+    data["allPlayers"][PLAYER]["rawChampionName"] = json!(format!("game_character_displayname_{character}"));
+    Event::Game(Ok(data))
+}
+
+/// An augment and a build picked with `champion` in a match read at `clock`, and what was saved.
+fn picked(champion: &str, clock: f64) -> (Harness, Kept) {
     let mut h = restarted(None, 5000.0);
-    h.send(holding(&[NEEDLESSLY_LARGE_ROD], clock, true));
+    h.send(shown(champion, clock));
     let asked = h.grab(shows(Panel::None));
     h.settle(asked);
     let chosen = h.send(add("Goliath"));
@@ -35,9 +44,9 @@ fn picked(clock: f64) -> (Harness, Kept) {
 
 #[test]
 fn a_restart_in_the_middle_of_a_match_brings_back_what_was_picked() {
-    let (before, kept) = picked(748.0);
+    let (before, kept) = picked("LeeSin", 748.0);
     let mut h = restarted(Some(kept), 5020.0);
-    let effects = h.send(holding(&[NEEDLESSLY_LARGE_ROD], 766.0, true));
+    let effects = h.send(shown("LeeSin", 766.0));
     assert_eq!(h.engine.session.picks, before.engine.session.picks);
     assert!(saved(&effects).is_none(), "nothing new to save");
     let asked = h.grab(shows(Panel::None));
@@ -49,47 +58,49 @@ fn a_restart_in_the_middle_of_a_match_brings_back_what_was_picked() {
 }
 
 #[test]
-fn what_was_picked_does_not_reach_another_match() {
-    let (_, kept) = picked(748.0);
-    let other_champion = {
-        let mut data = recorded(&[NEEDLESSLY_LARGE_ROD]);
-        data["gameData"]["gameTime"] = json!(766.0);
-        data["allPlayers"][PLAYER]["rawChampionName"] = json!("game_character_displayname_Jinx");
-        Event::Game(Ok(data))
-    };
-    for (what, first) in
-        [("a later match", holding(&[NEEDLESSLY_LARGE_ROD], 100.0, false)), ("another champion", other_champion)]
-    {
-        let mut h = restarted(Some(kept.clone()), 5020.0);
-        let effects = h.send(first);
-        assert_eq!(h.engine.session.picks, Picks::default(), "{what}");
-        assert!(saved(&effects).is_some(), "{what} takes the file over");
-    }
+fn what_was_picked_does_not_reach_a_later_match() {
+    let (_, kept) = picked("LeeSin", 748.0);
+    let mut h = restarted(Some(kept), 5020.0);
+    let effects = h.send(shown("Jinx", 100.0));
+    assert_eq!(h.engine.session.game.as_ref().map(|game| game.alias.as_str()), Some("jinx"));
+    assert_eq!(h.engine.session.picks, Picks::default());
+    assert!(saved(&effects).is_some(), "it takes the file over");
 }
 
 #[test]
 fn a_window_the_game_opens_again_keeps_the_picks() {
-    let (mut h, _) = picked(748.0);
+    let (mut h, _) = picked("LeeSin", 748.0);
     let before = h.engine.session.picks.clone();
     h.send(Event::Window(None));
     assert!(h.engine.session.game.is_none());
     h.send(Event::Window(Some(Window { id: 2, focused: true, language: None })));
     h.now += 1.0;
-    h.send(holding(&[NEEDLESSLY_LARGE_ROD], 749.0, true));
+    h.send(shown("LeeSin", 749.0));
     assert_eq!(h.engine.session.picks, before);
 }
 
 #[test]
-fn neeko_is_still_neeko_when_the_app_restarts_during_a_disguise() {
-    let as_champion = |name: &str, clock: f64| {
-        let mut data = recorded(&[NEEDLESSLY_LARGE_ROD]);
-        data["gameData"]["gameTime"] = json!(clock);
-        data["allPlayers"][PLAYER]["rawChampionName"] = json!(format!("game_character_displayname_{name}"));
-        Event::Game(Ok(data))
-    };
+fn a_restart_while_the_game_shows_another_character_goes_on_with_the_champion() {
+    for (champion, character) in [("Neeko", "Jinx"), ("Gnar", "GnarBig"), ("Viego", "Caitlyn")] {
+        let (before, kept) = picked(champion, 748.0);
+        let mut h = restarted(Some(kept), 5010.0);
+        for clock in [758.0, 759.0] {
+            h.send(shown(character, clock));
+            let game = h.engine.session.game.clone().map(|game| Match { clock: 748.0, ..game });
+            assert_eq!(game, before.engine.session.game, "{champion} shown as {character}");
+            assert_eq!(h.engine.session.picks, before.engine.session.picks);
+        }
+    }
+}
+
+#[test]
+fn a_champion_learned_when_a_change_ends_is_the_one_saved() {
     let mut h = restarted(None, 5000.0);
-    let kept = saved(&h.send(as_champion("Neeko", 748.0)));
-    let mut h = restarted(kept, 5010.0);
-    h.send(as_champion("Jinx", 758.0));
-    assert_eq!(h.engine.session.game.as_ref().map(|game| game.alias.as_str()), Some("neeko"));
+    h.send(shown("Caitlyn", 748.0));
+    let asked = h.grab(shows(Panel::None));
+    h.settle(asked);
+    let effects = h.send(shown("Viego", 749.0));
+    let mut h = restarted(saved(&effects), 5002.0);
+    h.send(shown("Caitlyn", 750.0));
+    assert_eq!(h.engine.session.game.as_ref().map(|game| game.alias.as_str()), Some("viego"));
 }

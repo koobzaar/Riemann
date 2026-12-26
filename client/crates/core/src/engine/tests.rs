@@ -14,6 +14,7 @@ use super::*;
 use crate::{
     analysis::{AnalysisError, Analyzer, BackendFailure, Catalog, WorkCard},
     api::{BuildFilter, GameMode, Health, ItemPool, ItemsResponse},
+    game::MatchError,
     source::SourceError,
     testing::{Reader, Recorded, Rewritten, by_win_rate, fixture},
     view::{Body, DesignRect, PanelView, Place, Slot, View},
@@ -31,6 +32,7 @@ const SHADOWFLAME: u32 = 4645;
 
 mod arena;
 mod build;
+mod champion;
 mod course;
 mod damaged;
 mod kept;
@@ -431,6 +433,17 @@ fn weapon_of_destiny_binds_to_the_first_legendary_bought() {
 }
 
 #[test]
+fn a_legendary_is_not_the_first_one_while_the_catalog_lacks_an_item_held() {
+    let mut h = Harness::with(Arc::new(Recorded::default()));
+    h.send(reading(&[1, HEXTECH_GUNBLADE]));
+    let asked = h.grab(shows(Panel::None));
+    h.settle(asked);
+    assert_eq!(h.engine.status(), Status::Match(MatchError::CatalogMissing));
+    h.send(reading(&[1, HEXTECH_GUNBLADE]));
+    assert_eq!(h.engine.session.picks.first_legendary, FirstLegendary::Unseen);
+}
+
+#[test]
 fn titles_are_read_in_the_game_language_and_written_in_the_player_language() {
     let mut h = Harness::in_match();
     let english = Locale::get("en_us");
@@ -534,21 +547,14 @@ fn a_click_on_the_panel_holds_until_the_buy_window_changes() {
 }
 
 #[test]
-fn neeko_stays_neeko_in_disguise_and_a_rewound_clock_is_a_new_match() {
+fn a_clock_far_behind_is_a_new_match() {
     let mut h = Harness::in_match();
-    let mut data = recorded(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]);
-    data["allPlayers"][PLAYER]["rawChampionName"] = json!("game_character_displayname_Neeko");
-    h.send(Event::Game(Ok(data.clone())));
-    data["gameData"]["gameTime"] = json!(748.0);
-    data["allPlayers"][PLAYER]["rawChampionName"] = json!("game_character_displayname_Jinx");
-    h.send(Event::Game(Ok(data)));
-    assert_eq!(h.engine.session.game.as_ref().map(|g| g.alias.as_str()), Some("neeko"));
-
+    h.send(moment(748.0, false));
     h.engine.session.picks.chosen = vec!["goliath".into()];
     h.send(moment(744.0, false));
     assert_eq!(h.engine.session.picks.chosen, ["goliath"], "a reading a moment late is the same match");
     h.send(moment(700.0, false));
-    assert!(h.engine.session.picks.chosen.is_empty(), "a clock far behind is a new match");
+    assert!(h.engine.session.picks.chosen.is_empty());
 }
 
 #[test]

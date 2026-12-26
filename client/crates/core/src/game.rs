@@ -134,8 +134,8 @@ impl Match {
     }
 }
 
-/// Parses one `allgamedata` reading.
-pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, MatchError> {
+/// The mode and the clock of a reading, when it is of a match being played.
+pub(crate) fn parse_moment(data: &Value) -> Result<(GameMode, f64), MatchError> {
     let game = data.get("gameData").ok_or(MatchError::Invalid)?;
     let mode_name = game.get("gameMode").and_then(Value::as_str).ok_or(MatchError::Invalid)?.to_uppercase();
     let map = game.get("mapNumber").and_then(Value::as_f64);
@@ -154,22 +154,29 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
         .pointer("/events/Events")
         .and_then(Value::as_array)
         .is_some_and(|events| events.iter().any(|e| e.get("EventName").and_then(Value::as_str) == Some("GameEnd")));
-    if ended {
-        return Err(MatchError::Ended);
-    }
+    if ended { Err(MatchError::Ended) } else { Ok((mode, clock)) }
+}
 
+/// The active player's place in `allPlayers`: the only one with their name.
+pub(crate) fn own_row(data: &Value) -> Option<usize> {
+    let active = data.get("activePlayer")?;
+    let named = |field: &'static str| {
+        active.get(field).and_then(Value::as_str).filter(|name| !name.is_empty()).map(|name| (field, name))
+    };
+    let (field, name) = named("riotId").or_else(|| named("summonerName"))?;
+    let is_named = |player: &Value| player.get(field).and_then(Value::as_str) == Some(name);
+    let mut mine = data.get("allPlayers")?.as_array()?.iter().enumerate().filter(|(_, player)| is_named(player));
+    let (index, _) = mine.next()?;
+    mine.next().is_none().then_some(index)
+}
+
+/// Parses one `allgamedata` reading.
+pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, MatchError> {
+    let (mode, clock) = parse_moment(data)?;
     let active = data.get("activePlayer").ok_or(MatchError::Invalid)?;
     let all = data.get("allPlayers").and_then(Value::as_array).ok_or(MatchError::Invalid)?;
-    let named = |field: &str| active.get(field).and_then(Value::as_str).filter(|name| !name.is_empty());
-    let (identity_field, identity) = named("riotId")
-        .map(|id| ("riotId", id))
-        .or_else(|| named("summonerName").map(|id| ("summonerName", id)))
-        .ok_or(MatchError::Invalid)?;
-    let identifies = |other: &Value| other.get(identity_field).and_then(Value::as_str) == Some(identity);
-    let mut mine = all.iter().enumerate().filter(|(_, p)| identifies(p));
-    let (Some((active_index, player)), None) = (mine.next(), mine.next()) else {
-        return Err(MatchError::Invalid);
-    };
+    let active_index = own_row(data).ok_or(MatchError::Invalid)?;
+    let player = &all[active_index];
 
     let names: BTreeMap<String, String> = all.iter().filter_map(champion_name).collect();
     let called = |alias: &str| names.get(alias).cloned().unwrap_or_else(|| readable_id(alias));
@@ -239,7 +246,7 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
             stats: None,
         });
     }
-    let alias = player.get("rawChampionName").and_then(Value::as_str).and_then(alias_of).ok_or(MatchError::Invalid)?;
+    let alias = alias_shown(player).ok_or(MatchError::Invalid)?;
     let items = player_items(player).ok_or(MatchError::Invalid)?;
     let team = player.get("team").and_then(Value::as_str);
     Ok(Match {
@@ -254,20 +261,30 @@ pub fn parse_match(data: &Value, crit_unit: Option<CritUnit>) -> Result<Match, M
         is_dead,
         gold,
         enemies: side(all, team, |same_team, _| !same_team),
-        allies: side(all, team, |same_team, other| same_team && !identifies(other)),
+        allies: side(all, team, |same_team, index| same_team && index != active_index),
         stats,
     })
 }
 
 /// A champion's alias and its name in the game's language.
 fn champion_name(player: &Value) -> Option<(String, String)> {
-    let text = |field: &str| player.get(field).and_then(Value::as_str);
-    let name = text("championName").filter(|name| !name.is_empty() && name.len() <= 80)?;
-    Some((text("rawChampionName").and_then(alias_of)?, name.to_owned()))
+    let name = player.get("championName")?.as_str().filter(|name| !name.is_empty() && name.len() <= 80)?;
+    Some((alias_shown(player)?, name.to_owned()))
 }
 
-pub(crate) fn alias_of(raw: &str) -> Option<String> {
-    raw.strip_prefix(ALIAS_PREFIX).filter(|rest| !rest.is_empty()).map(str::to_lowercase)
+/// The alias of the character shown for a player. The game files name most champions
+/// `game_character_displayname_Jinx`, and Aatrox and Seraphine `Character_Aatrox_Name`.
+pub(crate) fn alias_shown(player: &Value) -> Option<String> {
+    let raw = player.get("rawChampionName")?.as_str()?.to_lowercase();
+    let alias = raw
+        .strip_prefix(ALIAS_PREFIX)
+        .or_else(|| raw.strip_prefix("character_").and_then(|rest| rest.strip_suffix("_name")))?;
+    (!alias.is_empty()).then(|| alias.to_owned())
+}
+
+/// The name `alias_shown` reads `alias` from.
+pub(crate) fn raw_name(alias: &str) -> String {
+    format!("{ALIAS_PREFIX}{alias}")
 }
 
 fn player_items(player: &Value) -> Option<Vec<u32>> {
@@ -285,19 +302,16 @@ fn positive_id(value: &Value) -> Option<u32> {
     value.as_u64().filter(|id| *id > 0).and_then(|id| u32::try_from(id).ok())
 }
 
-/// The players `keep(same team as me, player)` selects. `None` when any team is unreadable:
+/// The players `keep(same team as me, place)` selects. `None` when any team is unreadable:
 /// a half-known team would give a wrong matchup.
-fn side(all: &[Value], team: Option<&str>, keep: impl Fn(bool, &Value) -> bool) -> Option<Vec<Other>> {
+fn side(all: &[Value], team: Option<&str>, keep: impl Fn(bool, usize) -> bool) -> Option<Vec<Other>> {
     let known = |t: &&str| matches!(*t, "ORDER" | "CHAOS");
     let team = team.filter(known)?;
     let mut members = Vec::new();
-    for other in all {
+    for (index, other) in all.iter().enumerate() {
         let other_team = other.get("team").and_then(Value::as_str).filter(known)?;
-        if keep(other_team == team, other) {
-            members.push(Other {
-                alias: other.get("rawChampionName").and_then(Value::as_str).and_then(alias_of).unwrap_or_default(),
-                items: lenient_items(other),
-            });
+        if keep(other_team == team, index) {
+            members.push(Other { alias: alias_shown(other).unwrap_or_default(), items: lenient_items(other) });
         }
     }
     Some(members)
@@ -347,6 +361,18 @@ mod tests {
         assert!(enemies.iter().any(|e| e.alias == "jayce" && e.items.contains(&126697)));
         let stats = m.stats.expect("real stats");
         assert!((stats.armor - 134.69).abs() < 0.01);
+    }
+
+    #[test]
+    fn champions_the_game_names_the_newer_way_are_read_too() {
+        let mut data = kiwi();
+        data["allPlayers"][4]["rawChampionName"] = json!("Character_Aatrox_Name");
+        data["allPlayers"][0]["rawChampionName"] = json!("Character_Seraphine_Name");
+        let m = parse_match(&data, None).expect("a valid reading");
+        assert_eq!(
+            (m.alias.as_str(), m.allies.expect("both teams readable")[0].alias.as_str()),
+            ("aatrox", "seraphine")
+        );
     }
 
     #[test]
