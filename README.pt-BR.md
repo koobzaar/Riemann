@@ -6,70 +6,42 @@
   <img src="assets/readme/header-pt-BR-light.svg" alt="Riemann. Feito pelos nerds, para os nerds." width="760" />
 </picture>
 
-<h3>Sua tier list não sabe o que você comprou. O Riemann sabe.</h3>
-
-<p>Ele mostra qual augment pegar e o que comprar em seguida na partida que você está jogando, em cima do jogo.<br />
-Para <b>ARAM: Caos</b> (Mayhem) e <b>Arena</b> do League of Legends, no Windows.</p>
+<p>Um overlay para o <b>ARAM: Caos</b> (Mayhem) e a <b>Arena</b> do League of Legends.<br />
+Ele lê a partida que você está jogando e mostra qual augment pegar e o que comprar em seguida.</p>
 
 <p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><img src="assets/readme/download-pt-BR.svg" alt="Baixar para Windows" height="54" /></a></p>
 
-<p><sub>Grátis · Sem conta e sem chave de API · 6 MB · Patch 16.24 · <a href="#como-instalar">Como instalar</a> · <a href="MATH.md">A matemática (em inglês)</a> · <a href="https://github.com/koobzaar/Riemann/releases/latest">Todas as versões</a></sub></p>
+<p><sub>Windows · Grátis · Sem conta · Patch 16.24 · <a href="#como-instalar">Como instalar</a> · <a href="MATH.md">Matemática (em inglês)</a> · <a href="https://github.com/koobzaar/Riemann/releases/latest">Versões</a></sub></p>
 
 <p><sub><a href="README.md">English</a> · <b>Português</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a></sub></p>
 
 </div>
 
-## Mesmo campeão, mesmas três cartas, três respostas certas
+## Augments
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/overlay/pt-BR/pick-narrow.webp" />
-    <img src="assets/overlay/pt-BR/pick.webp" alt="A mesma oferta na Kai'Sa em três partidas. Só pela taxa de vitória: ADAPte-se +0,8, Incremento +0,5, Iluminando! −0,1. Com build on-hit, Incremento é a melhor, +4,0. Com build de AP, ADAPte-se é a melhor, +2,6. Com a build de AP e outros dois augments, Iluminando! é a melhor, +7,6." width="1062" />
+    <img src="assets/overlay/pt-BR/pick.webp" alt="A mesma oferta na Ashe com três builds. O histórico de cada carta com ela: Projétil Mágico 0,0, ABELHAS!!! +1,5, Ritmo Crítico +2,2. Com poder de habilidade, Projétil Mágico é a melhor, +3,0. Com itens on-hit, ABELHAS!!! é a melhor, +5,4. Com crítico, Ritmo Crítico é a melhor, +5,7." width="1062" />
   </picture>
 </p>
 
-Você está de Kai'Sa e aparecem estes três augments prateados. Olhando só a taxa de vitória, você pega ADAPte-se em toda partida. O Riemann olha antes o que você tem, e cada carta acaba sendo a certa em uma partida diferente.
-
-**Iluminando!** tem o pior histórico das três, −0,1. Se você já tem Arma Etérea e Recursão, ela passa a valer **+7,6**.
-
-<sub>As partidas desta página são exemplos. Os números vieram do servidor no ar em 26 de dezembro de 2026, patch 16.24, e quem desenhou os painéis foi o próprio overlay. No Caos, são pontos de taxa de vitória.</sub>
-
-## O Riemann ao lado de uma tier list
-
-| | Uma tier list | Riemann |
-| :-- | :-- | :-- |
-| Seus itens, ouro e augments | Não enxerga | Lê da partida |
-| A resposta | Uma por campeão | Muda com a sua build |
-| De onde ela vem | Uma letra ou uma taxa de vitória | Uma linha por motivo, e as linhas somam o total |
-| Quanta certeza tem | Raramente diz | Uma margem e a chance de ganhar da segunda opção |
-| Duas opções parecidas | Põe uma na frente mesmo assim | Diz que é quase empate |
-| Armadura, resistência mágica ou vida | Você decide | Quanto cada uma protege por ouro contra este time |
-| Rolar de novo na Arena | Você decide | Sua melhor carta contra a média de uma nova rolagem |
-| Onde você lê | Quase sempre em outra janela | Em cima do jogo |
-
-## Todo número mostra a conta
+Ashe com três builds e a mesma oferta de três cartas. A linha de cima é o histórico de cada carta com ela. As outras são o que o Riemann mostra depois de ler os itens e os augments que ela tem.
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/overlay/pt-BR/offer-narrow.webp" />
-    <img src="assets/overlay/pt-BR/offer.webp" alt="Iluminando! marcada como a melhor opção, +7,6. Ao lado, as linhas que somam esse número, a margem de erro, o que acontece com a build e a comparação com as outras duas cartas." width="968" />
+    <img src="assets/overlay/pt-BR/offer.webp" alt="ABELHAS!!! marcada como a melhor opção, +5,4. Ao lado, as linhas que somam esse número, a margem de erro e a comparação com Ritmo Crítico." width="657" />
   </picture>
 </p>
 
-Em cima de cada carta tem um número e um motivo. Os painéis ao lado mostram a conta, e as linhas somam o total. Iluminando! começa em −0,1, com 4.893 jogos. Arma Etérea soma 4,5, Recursão soma 4,0 e o dano a mais soma 0,9. Depois saem 1,7, porque esses jogos já tinham contado uma parte disso. No fim dá +7,6.
+O painel ao lado das cartas abre a conta da melhor opção, ou da carta em que o mouse estiver. ABELHAS!!! começa em +1,5, com 26.105 jogos de Ashe. As abelhas aplicam efeitos on-hit, então Espada do Rei Destruído e Mata-Cráquens somam. Aqueles jogos já incluem o que as abelhas somam nas builds comuns dela, por isso sai 0,9.
 
-Toda estimativa também tem uma margem: esta pode ser só +3,5 ou chegar a +11,6. Quando duas opções estão perto demais para separar, o Riemann diz que é quase empate.
+A coluna de dano é quanto a mais ela causa antes de morrer, em relação à Ashe sem nenhum item. Quando a melhor carta tem menos de 60% de chance de ser melhor que a segunda, o aviso diz que é quase empate.
 
-<details>
-<summary><b>O que +7,6 muda na minha chance de ganhar?</b></summary>
+<sub>Os números são pontos de taxa de vitória. As partidas desta página são inventadas. Os números delas vieram do servidor no ar em 26 de dezembro de 2026, patch 16.24.</sub>
 
-O Riemann começa toda escolha em 50%, para você comparar tudo na mesma régua. Um augment que vale +7,6 pontos percentuais fica em **57,6%** nessa régua. Sua chance real também depende dos jogadores, dos times e de como a partida está.
-
-[Veja como o modelo junta o histórico e a sua build (em inglês)](MATH.md#mayhem).
-
-</details>
-
-## Saiba o que comprar antes de renascer
+## Itens
 
 <p align="center">
   <picture>
@@ -78,15 +50,15 @@ O Riemann começa toda escolha em 50%, para você comparar tudo na mesma régua.
   </picture>
 </p>
 
-O painel abre sozinho quando você morre e vira uma faixa pequena quando você volta para a luta. O anel em volta do próximo item enche com o seu ouro e fica verde quando já dá para comprar.
+O painel abre quando você morre e vira uma faixa pequena quando você volta para a luta. O anel em volta do próximo item enche com o seu ouro e fica verde quando já dá para comprar.
 
-- **A build acompanha a partida.** Incremento, o augment que você acabou de pegar, soma 3,7 pontos ao Terminus. Quando um augment deixa outro item melhor, o Riemann troca o item e diz por quê. **Desfazer** traz o antigo de volta. Ele também avisa quando comprar a Lágrima da Deusa cedo e qual item trocar com a build completa.
-- **Disputa apertada aparece apertada.** As barras mostram quanto cada estimativa pode errar. O Terminus tem 75% de chance de ser melhor que o Dente de Na'Shor. Abaixo de 60%, o Riemann chama de quase empate.
-- **A defesa é medida contra este time.** Com a letalidade do Zed e a penetração mágica da Lux, seus 62 de armadura valem 53 e seus 41 de resistência mágica valem 37. Aqui, vida protege mais por ouro.
+Esta Kai'Sa acabou de pegar Incremento, que soma 3,7 ao Terminus. Quando um augment põe outro item na frente, o painel troca, diz por quê e deixa um **Desfazer**. As barras são margens de erro: o Terminus tem 75% de chance de ser melhor que o Dente de Na'Shor.
 
-Arraste a aba para mover um painel e puxe o canto para mudar o tamanho. O Riemann lembra como você deixou.
+A defesa é calculada contra o time inimigo. Com a letalidade do Zed e a penetração mágica da Lux, 62 de armadura valem 53 e 41 de resistência mágica valem 37. Aqui, vida protege mais por ouro.
 
-## Na Arena, jogue pelo top 4
+Ele também avisa quando comprar a Lágrima da Deusa cedo e qual item trocar com a build completa. Arraste a aba para mover um painel, ou o canto para mudar o tamanho.
+
+## Arena
 
 <p align="center">
   <picture>
@@ -95,9 +67,9 @@ Arraste a aba para mover um painel e puxe o canto para mudar o tamanho. O Rieman
   </picture>
 </p>
 
-O número é quanto uma escolha soma na sua chance de **terminar entre os quatro primeiros**. O Riemann ordena augments, itens lendários e prismáticos e bigornas de atributo, e dá mais peso ao próximo time que você vai enfrentar.
+Na Arena, o número é quanto uma escolha soma na chance de terminar entre os quatro primeiros. Vale para augments, itens lendários e prismáticos e bigornas de atributo. O próximo time que você enfrenta pesa mais que os outros.
 
-Times que sobrevivem mais compram mais itens, então as compras tardias parecem mais fortes do que são. O Riemann mostra o histórico do item e estima à parte quanto você ganha comprando **agora**.
+Times que duram mais compram mais itens, então as compras tardias parecem melhores no histórico do que são. O painel mostra o histórico e calcula à parte quanto o item vale se você comprar agora.
 
 <p align="center">
   <picture>
@@ -106,65 +78,50 @@ Times que sobrevivem mais compram mais itens, então as compras tardias parecem 
   </picture>
 </p>
 
-Nas **bigornas de atributo**, você vê o que cada atributo faz no seu campeão com os itens e augments que já tem. Esta Jinx está com 100% de acerto crítico, então outro fragmento de crítico não soma nada, e o aviso em cima da carta diz isso.
+As bigornas de atributo são calculadas no seu campeão do jeito que ele está. Esta Jinx já tem 100% de acerto crítico, então o fragmento de crítico vale 0%.
 
 Aperte <kbd>Tab</kbd> para atualizar os augments e os níveis que aparecem no placar.
 
 <details>
-<summary><b>Vale a pena rolar de novo?</b></summary>
+<summary>Rolar de novo</summary>
 
-Cada carta tem a própria rolagem. O Riemann compara o melhor augment da tela com o que você teria depois de rolar essa carta: **uma carta nova ou a segunda melhor da tela, a que for melhor**. Imagine que a segunda melhor vale 1 ponto e restam quatro cartas, com 0, 1, 2 e 3 pontos.
+Cada carta tem a própria rolagem. O Riemann compara o melhor augment da tela com o que você teria depois de rolar essa carta: uma carta nova ou a segunda melhor da tela, a que for melhor. Digamos que a segunda melhor vale 1 ponto e restam quatro cartas, com 0, 1, 2 e 3 pontos.
 
 ```math
 \text{Depois de rolar}=\frac{1+1+2+3}{4}=1{,}75\ \text{pp}
 ```
 
-Se a melhor carta vale 1,5 ponto, o Riemann sugere rolar. Se vale 2, sugere ficar com ela. Dá para rolar as outras duas sem perder a melhor, então ele lembra você de fazer isso primeiro quando soma pelo menos 1 ponto em média. [Veja a conta com todas as cartas possíveis (em inglês)](MATH.md#offers-and-rerolls).
+Se a melhor carta vale 1,5 ponto, ele sugere rolar. Se vale 2, sugere ficar com ela. As outras duas podem ser roladas sem perder a melhor, então ele sugere fazer isso primeiro quando soma pelo menos 1 ponto em média. [A conta com todas as cartas possíveis](MATH.md#offers-and-rerolls) está no MATH.md, em inglês.
 
 </details>
 
-## Para os nerds
+## Matemática
 
-ARAM quer dizer All Random, All Mid. A gente levou o *Random* para o lado pessoal.
-
-A nota de uma escolha soma o que as partidas passadas dizem dela ($A$) com o que a sua build muda ($M$). Toda escolha começa em ½, a reta onde Bernhard Riemann esperava encontrar todos os zeros interessantes da função dele. A nossa é mais fácil de conferir.
+Toda escolha começa em ½, que também é onde Riemann esperava encontrar os zeros dele. A nota é o que as partidas passadas dizem dela ($A$) mais o que a sua build muda ($M$).
 
 ```math
 S=A+M,\qquad \Delta=100\left(\sigma(S)-\tfrac{1}{2}\right)
 ```
 
-Para Iluminando!, no fim da primeira imagem, $A=-0{,}004$ e $M=0{,}311$.
+Para ABELHAS!!! na build on-hit, $A=0{,}061$ e $M=0{,}154$.
 
 ```math
-\Delta=100\left(\sigma(0{,}307)-\tfrac{1}{2}\right)=7{,}6
+\Delta=100\left(\sigma(0{,}215)-\tfrac{1}{2}\right)=5{,}4
 ```
 
+Nessa régua, +5,4 é 55,4%. A chance em uma partida de verdade também depende dos jogadores, dos times e de como ela está.
+
 O resto está em [MATH.md](MATH.md), em inglês: priors de mistura para os augments, correção de seleção para itens que pouca gente compra, valores de Shapley para dividir o crédito e o valor esperado de rolar de novo. Se achar um erro, [abra uma issue](https://github.com/koobzaar/Riemann/issues).
-
-<details>
-<summary><b>O que é a logo?</b></summary>
-
-<br />
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/logo.svg" />
-  <img src="assets/logo.svg" alt="A logo do Riemann: três cartas presas em anel, uma delas verde" width="96" />
-</picture>
-
-Três cartas que seguram umas às outras, porque não dá para julgar uma sem as outras. A verde é a sua escolha.
-
-</details>
 
 ## Como instalar
 
 Você precisa do **Windows 10 ou 11** e do League no modo **Sem Bordas**, em **1920×1080** ou **2560×1440**.
 
-1. [Baixe o Riemann](https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe) e rode o instalador. Ele instala só para o seu usuário. O Windows pode mostrar um aviso do SmartScreen, porque o instalador não tem certificado de editor do Windows.
+1. [Baixe o instalador](https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe) e rode. Ele instala só para o seu usuário. O Windows pode mostrar um aviso do SmartScreen, porque o instalador não tem certificado de editor do Windows.
 2. Abra o Riemann. A janela diz se o overlay está ligado, e ele continua na bandeja do sistema depois que você fecha a janela. O idioma, o tema e o tamanho do overlay também ficam ali.
 3. Entre na fila de **ARAM: Caos** ou **Arena**. O overlay aparece quando a partida carrega.
 
-O Riemann fala **português**, **inglês** e **chinês simplificado**. Ele procura atualizações no GitHub ao abrir e a cada 30 minutos, confere a assinatura e instala com o League fechado. Se a sua versão for anterior à v0.2.1, instale a atual uma vez.
+O Riemann está em português, inglês e chinês simplificado. Ele procura atualizações no GitHub ao abrir e a cada 30 minutos, confere a assinatura e instala com o League fechado. Se a sua versão for anterior à v0.2.1, instale a atual uma vez.
 
 <details>
 <summary>Os nomes das cartas não estão sendo lidos</summary>
@@ -183,9 +140,9 @@ Se uma carta ainda não for lida, digite o nome dela na janela do Riemann.
 
 ## Como funciona
 
-1. **Lê a partida.** O cliente para Windows, de código aberto, lê seu campeão, inventário, ouro, atributos e os dois times pela Live Client Data API local da Riot. O reconhecimento de texto do Windows lê os nomes das cartas. Na Arena, o cliente também lê a rodada, a vida dos times e o placar.
-2. **Ordena as escolhas.** O cliente manda o estado da partida para o backend, que junta os resultados do patch 16.24 com a mecânica da sua build. Ele acompanha conversões de atributo, como mana em vida, e confere quais trios de augments funcionaram juntos em jogos reais.
-3. **Mostra os motivos.** Todo número na tela vem com os motivos, o tamanho da amostra e a margem de erro.
+1. O cliente para Windows, de código aberto, lê seu campeão, itens, ouro, atributos e os dois times pela Live Client Data API local da Riot. O reconhecimento de texto do Windows lê os nomes das cartas. Na Arena, o cliente também lê a rodada, a vida dos times e o placar.
+2. Ele manda o estado da partida para o backend, que junta os resultados do patch 16.24 com a mecânica da sua build, como mana que vira vida ou três augments que já funcionaram juntos em jogos reais.
+3. A resposta volta com os motivos, o tamanho das amostras e as margens, e o overlay desenha tudo em cima do jogo.
 
 O cliente fala com o backend, com a API local da Riot, com o CommunityDragon para os ícones e com o GitHub para as atualizações. Ele nunca lê nem altera a memória do jogo. Os nomes dos jogadores ficam no seu PC. O overlay pede ao Windows para ficar fora das capturas de tela.
 
