@@ -1,88 +1,112 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo.svg" />
-    <img src="assets/logo.svg" alt="Riemann logo" width="88" />
-  </picture>
 
-  <h1>Riemann</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/header-en-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/header-en-light.svg" />
+  <img src="assets/readme/header-en-light.svg" alt="Riemann. Made by the nerds, for the nerds." width="760" />
+</picture>
 
-  <p><b>See which augment fits your build and what to buy next.</b><br />
-  A live Windows overlay for League of Legends</p>
+<h3>Your tier list doesn't know what you've built. Riemann does.</h3>
 
-  <p>
-    <a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><b>⬇ Download for Windows (v0.3.1)</b></a>
-    ·
-    <a href="#quick-start">Quick start</a>
-    ·
-    <a href="MATH.md">The math</a>
-    ·
-    <a href="https://github.com/koobzaar/Riemann/releases/latest">All releases</a>
-  </p>
+<p>It shows which augment to take and what to buy next in the match you're playing, right over the game.<br />
+For League of Legends <b>ARAM: Mayhem</b> and <b>Arena</b>, on Windows.</p>
 
-  <p><sub>ARAM: Mayhem and Arena · Free · No account · Patch 16.24 · <i>made by the math nerds</i></sub></p>
+<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><img src="assets/readme/download-en.svg" alt="Download for Windows" height="54" /></a></p>
 
-  <p><sub><b>English</b> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a></sub></p>
+<p><sub>Free · No account, no API key · 6 MB · Patch 16.24 · <a href="#quick-start">Quick start</a> · <a href="MATH.md">The math</a> · <a href="https://github.com/koobzaar/Riemann/releases/latest">All releases</a></sub></p>
+
+<p><sub><b>English</b> · <a href="README.pt-BR.md">Português</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a></sub></p>
+
 </div>
 
+## Same champion, same three cards, three right answers
+
 <p align="center">
-  <img src="assets/overlay/offer.png" alt="Three augment cards with a verdict above each one. Upgrade Collector is the best option at +6.1, Goliath is a popular trap at −2.5. Side panels show the effect on the build and where the number comes from." width="960" />
-  <br /><sub>The overlay on an augment offer. All pictures here use sample numbers.</sub>
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/overlay/pick-narrow.webp" />
+    <img src="assets/overlay/pick.webp" alt="The same offer on Kai'Sa in three matches. By win rate alone: ADAPt +0.8, Juiced +0.5, Light 'Em Up! −0.1. On an on-hit build Juiced is best at +4.0. On a mage build ADAPt is best at +2.6. On the mage build with two other augments, Light 'Em Up! is best at +7.6." width="1062" />
+  </picture>
 </p>
 
-## Pick the right augment
+You're Kai'Sa and these three silver augments come up. Go by win rate alone and you take ADAPt in every match. Riemann reads what you're holding first, and each card turns out to be right in a different match.
 
-The answer sits above each card: one number, one reason. Here **Upgrade Collector** is worth **+6.1** points of win rate because it works with the Yun Tal Wildarrows you already own. **Goliath** gets picked a lot and still loses you 2.5.
+**Light 'Em Up!** has the worst record of the three, −0.1. Once you hold Ethereal Weapon and Recursion, it's worth **+7.6**.
 
-The side panels answer the next two questions.
+<sub>The matches on this page are examples. The numbers came from the live server on December 26, 2026, patch 16.24, and the overlay drew the panels. In Mayhem, they're points of win rate.</sub>
 
-- **What happens to my build?** The Collector moves ahead of Infinity Edge, and Soul Siphon would complete a trio that wins 58% of its games.
-- **Why this one?** Match results, your items and the augment itself, each with its share of the total.
+## Riemann next to a tier list
+
+| | A tier list | Riemann |
+| :-- | :-- | :-- |
+| Your items and augments | Can't see them | Reads them from the match |
+| The answer | One per champion | Changes with your build |
+| Where it comes from | A letter or a win rate | One row per cause, and the rows add up |
+| How sure it is | Rarely says | A margin, and the chance of beating the runner-up |
+| Two close picks | Ranks them anyway | Calls it a tie |
+| Armor, magic resist or health | Up to you | What each one protects per gold against this team |
+| A reroll in Arena | Up to you | Your best card against the average reroll |
+| Where you read it | Often another window | Over the game |
+
+## Every number shows its work
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/overlay/offer-narrow.webp" />
+    <img src="assets/overlay/offer.webp" alt="Light 'Em Up! marked as the best option at +7.6. Beside it, the rows that add up to that number, its margin of error, what happens to the build and the comparison with the other two cards." width="968" />
+  </picture>
+</p>
+
+Above each card there's one number and one reason. The panels beside them show the calculation, and the rows add up. Light 'Em Up! starts at −0.1 from 4,893 games. Ethereal Weapon adds 4.5, Recursion adds 4.0 and the extra damage adds 0.9. Then 1.7 comes off, because those games had already counted part of it. That leaves +7.6.
+
+Each estimate has a margin too: this one could be as low as +3.5 or as high as +11.6. When two picks are too close to separate, Riemann calls it a tie.
 
 <details>
-<summary><b>What does +6.1 mean for my chances?</b></summary>
+<summary><b>What does +7.6 mean for my chances?</b></summary>
 
-Riemann starts every pick at 50% so you can compare them on the same scale. An augment worth +6.1 percentage points lands at **56.1%** on that scale. Your actual odds also depend on the players, the teams and how the game is going.
+Riemann starts every pick at 50% so you can compare them on the same scale. An augment worth +7.6 percentage points lands at **57.6%** on that scale. Your actual odds also depend on the players, the teams and how the game is going.
 
 [See how the model combines match history and your build](MATH.md#mayhem).
 
 </details>
 
-## Know what to buy when you die
+## Know what to buy before you respawn
 
 <p align="center">
-  <img src="assets/overlay/build.png" alt="The build panel. Infinity Edge is next at +6.3 with 620 gold to go, followed by three alternatives, boots and defense. Beside it, the reasons for Infinity Edge and the enemy team's damage." width="720" />
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/overlay/build-narrow.webp" />
+    <img src="assets/overlay/build.webp" alt="The build panel. Terminus is next at +7.5 with 790 gold to go, followed by three alternatives and what protects more per gold. Beside it, the reasons for Terminus and the enemy team's damage. Below, the small strip that stays during fights." width="812" />
+  </picture>
 </p>
 
-The panel opens by itself when you die and folds into a small strip when you're back in the fight. The ring around the next item fills with your gold and turns green when you can buy it.
+The panel opens by itself when you die and folds into a strip when you're back in the fight. The ring around the next item fills with your gold and turns green when you can buy it.
 
-Drag the tab to move the panel, pull its corner to make it bigger or smaller, and open **Details** when you want the reasons. Riemann remembers how you left it.
+- **The build follows the match.** Juiced, the augment you just took, adds 3.7 points to Terminus. When an augment makes another item better, Riemann swaps it and says why. **Undo** brings the old one back. It also says when to buy Tear of the Goddess early and which item to swap once the build is full.
+- **Close calls look close.** The bars show how far off each estimate could be. Terminus has a 75% chance of beating Nashor's Tooth. Under 60%, Riemann calls it a tie.
+- **Defense is measured against this team.** After Zed's lethality and Lux's magic penetration, your 62 armor works like 53 and your 41 magic resist like 37. Here, health protects more per gold.
 
-- **The build follows the match.** When an augment makes another item better, Riemann swaps it and says why. **Undo** brings the old one back. Having more or less gold never changes the plan.
-- **Close calls look close.** The bars show how far each estimate could be off. A 64% chance of beating The Collector is a slight edge, and under 60% Riemann calls it a tie.
-- **Defense is measured against this team.** After the enemy's penetration, 78 armor is worth 61 here, and it still protects 1.6 times as much per gold as health.
+Drag the tab to move a panel and pull its corner to resize it. Riemann remembers how you left it.
+
+## In Arena, play for the top four
 
 <p align="center">
-  <img src="assets/overlay/moments.png" alt="Three more moments. Tear of the Goddess comes before Rod of Ages, a complete build sells Yun Tal Wildarrows for Runaan's Hurricane, and the small strip shows Infinity Edge can be bought." width="680" />
-  <br /><sub>Buy the Tear early. Swap an item once the build is full. Keep only the strip while you fight.</sub>
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/overlay/arena-narrow.webp" />
+    <img src="assets/overlay/arena.webp" alt="Jax's Arena panel. Trinity Force is next at +9.3 top-4 points and can be bought. Beside it, its record and the next team with its items, augments and damage types." width="746" />
+  </picture>
 </p>
 
-## Play Arena for the top four
-
-<p align="center">
-  <img src="assets/overlay/arena.png" alt="Jax's Arena panel. Trinity Force is next at +5.4 top-4 points and can be bought. Beside it, its record and the next team with its items, augments and damage types." width="680" />
-</p>
-
-In Arena, the number is what a pick adds to your chance of a **top-four finish**. Riemann ranks augments, legendary and prismatic items and stat anvils, and gives extra weight to the team you face next.
+The number is what a pick adds to your chance of a **top-four finish**. Riemann ranks augments, legendary and prismatic items and stat anvils, and gives extra weight to the team you face next.
 
 Teams that survive longer buy more items, so late purchases look stronger than they are. Riemann shows an item's record and estimates separately what it gains you if you buy it **now**.
 
 <p align="center">
-  <img src="assets/overlay/stats.png" alt="Three stat shards. Attack speed is the best option, from 1.10 to 1.34 for 17% more damage. Health adds 14%. Critical strike adds nothing because the chance is already at 100%." width="860" />
-  <br /><sub>A stat anvil: what each shard changes on your champion right now.</sub>
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/overlay/stats-narrow.webp" />
+    <img src="assets/overlay/stats.webp" alt="Three stat shards on Jinx. Health is the best option, from 2,380 to 2,755 for 16% more. Attack speed goes from 1.42 to 1.64 for 12% more damage. Critical strike adds nothing because the chance is already at 100%." width="920" />
+  </picture>
 </p>
 
-**Stat anvils** show what the stat does to your champion with the items and augments you have: here attack speed goes from 1.10 to 1.34, which is 17% more damage. When a stat is already at its limit, the badge says so.
+**Stat anvils** show what each stat does to your champion with the items and augments you have. This Jinx already has 100% critical chance, so another crit shard would add nothing, and the badge says so.
 
 Press <kbd>Tab</kbd> to update the augments and levels visible on the scoreboard.
 
@@ -96,6 +120,39 @@ Each card has its own reroll. Riemann compares the best augment on screen with w
 ```
 
 With a best card worth 1.5 points, Riemann would suggest rerolling it. With 2, it would keep it. You can reroll the other two cards without losing the best one, so Riemann reminds you to do that first when it adds at least 1 point on average. [See the calculation for a full pool](MATH.md#offers-and-rerolls).
+
+</details>
+
+## For the nerds
+
+All Random, All Mid. We took the *random* personally.
+
+A pick's score adds what past matches say about it ($A$) to what your build changes ($M$). Every pick starts at ½, the line where Bernhard Riemann expected to find all the interesting zeros of his function. Ours is easier to check.
+
+```math
+S=A+M,\qquad \Delta=100\left(\sigma(S)-\tfrac{1}{2}\right)
+```
+
+For Light 'Em Up! at the end of the first picture, $A=-0.004$ and $M=0.311$.
+
+```math
+\Delta=100\left(\sigma(0.307)-\tfrac{1}{2}\right)=7.6
+```
+
+[MATH.md](MATH.md) has everything else: mixture priors for augments, a selection correction for items few players buy, Shapley values to split the credit, and the expected value of a reroll. If you find a mistake in it, [open an issue](https://github.com/koobzaar/Riemann/issues).
+
+<details>
+<summary><b>What's the logo?</b></summary>
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/logo.svg" />
+  <img src="assets/logo.svg" alt="The Riemann logo: three cards locked in a ring, one of them green" width="96" />
+</picture>
+
+Three cards that hold each other in place, because you can't judge one without the others. The green one is your pick.
 
 </details>
 
