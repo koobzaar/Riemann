@@ -35,15 +35,24 @@ impl TitleIndex {
     /// The ids whose name in `locale` is exactly `text`. None when a longer name starts with
     /// it: a two-line title whose second line was not read.
     pub fn exact(&self, locale: &str, text: &str) -> &[String] {
-        let Some(names) = self.by_locale.get(locale) else { return &[] };
+        if self.begins(locale, text) { &[] } else { self.named(locale, text) }
+    }
+
+    /// The ids whose name in `locale` is `text`, be it also the beginning of a longer name.
+    pub fn named(&self, locale: &str, text: &str) -> &[String] {
+        let ids = self.by_locale.get(locale).and_then(|names| names.get(&title_key(text)));
+        ids.map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether a longer name in `locale` starts with `text` and goes on with another word.
+    pub fn begins(&self, locale: &str, text: &str) -> bool {
+        let Some(names) = self.by_locale.get(locale) else { return false };
         let key = title_key(text);
-        let Some(ids) = names.get(&key) else { return &[] };
         let after = (Bound::Excluded(key.as_str()), Bound::Unbounded);
-        let longer = names
+        names
             .range::<str, _>(after)
             .map_while(|(name, _)| name.strip_prefix(key.as_str()))
-            .any(|rest| rest.starts_with(' ') || unspaced(&key, rest));
-        if longer { &[] } else { ids }
+            .any(|rest| rest.starts_with(' ') || unspaced(&key, rest))
     }
 }
 

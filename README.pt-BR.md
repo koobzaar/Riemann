@@ -115,7 +115,7 @@ O resto está em [MATH.md](MATH.md), em inglês: priors de mistura para os augme
 
 ## Como instalar
 
-Você precisa do **Windows 10 ou 11** e do League no modo **Sem Bordas**, em **1920×1080** ou **2560×1440**.
+Você precisa do **Windows 10 ou 11** e do League no modo **Sem Bordas**, em **1024×768** ou mais. O Riemann foi medido em **1920×1080** e **2560×1440**. Em qualquer outro tamanho ou formato ele acha as cartas onde o layout do próprio jogo as coloca, e na Arena não lê a rodada, a vida dos times nem o placar.
 
 1. [Baixe o instalador](https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe) e rode. Ele instala só para o seu usuário. O Windows pode mostrar um aviso do SmartScreen, porque o instalador não tem certificado de editor do Windows.
 2. Abra o Riemann. A janela diz se o overlay está ligado, e ele continua na bandeja do sistema depois que você fecha a janela. O idioma, o tema e o tamanho do overlay também ficam ali.

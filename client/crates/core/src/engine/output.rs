@@ -321,7 +321,8 @@ impl Engine {
     /// enough.
     fn nameless(&self, card: u64) -> Option<Asked> {
         let screen = &self.session.screen;
-        if screen.titles.contains_key(&card) || screen.readings.contains_key(&card) {
+        if screen.titles.contains_key(&card) || screen.readings.contains_key(&card) || screen.shards.contains_key(&card)
+        {
             return None;
         }
         if let Some(typed) = screen.corrections.get(&card) {

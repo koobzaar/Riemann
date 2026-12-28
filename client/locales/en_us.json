@@ -434,7 +434,7 @@
   "status.unsupported_mode": "No advice for this mode: only ARAM: Mayhem and Arena",
   "status.backend_unavailable": "Riemann's server does not answer. Trying again.",
   "status.live_unavailable": "The match does not answer. Trying again.",
-  "status.unsupported_layout": "League must be Borderless at 1920×1080 or 2560×1440",
+  "status.unsupported_layout": "League must be Borderless, at 1024×768 or larger",
   "status.invalid_match": "The game sent something Riemann cannot read",
   "status.catalog_missing": "Champion or item missing from the server's catalog",
   "status.no_augment": "No such augment: {text}",

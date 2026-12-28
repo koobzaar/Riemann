@@ -86,6 +86,10 @@ on the network.
    writes over some names. A title that came to nothing is read again after 0.25 s, then at
    growing intervals up to 4 s. The first reading often catches the cards moving, so a ranking
    that misses one of them is not shown before the second.
+   A title proposes every augment it may name, and what else is seen decides between them: the
+   color of the card's frame, the augments held and the other cards of the offer
+   (`analysis/cards.rs`). No name is treated apart. A card of a stat anvil of Mayhem names a stat
+   shard, which the catalog lists and nothing ranks: it gets no badge and the player is not asked.
 4. `engine::shown` keeps what is on the overlay and the cards it ranked. Only those cards have a
    badge, so a reroll takes one away and leaves the others. See "Badges hold".
 5. The engine composes a `View`: where the offered cards are, their badges and what stands beside
@@ -247,6 +251,12 @@ language is one file.
   beyond the OCR pack of the game's language. One engine runs one read at a time
   (`RecognizeAsync` refuses a second), so reads take turns; a read that timed out keeps the
   turn until Windows finishes it.
+- **Cards are placed, not searched for.** The game's own layout files say where the panel is in
+  a client of any size or shape (`vision::Placement`, `crates/testdata/recorded/geometry.md`), so
+  only a band and the card area are ever grabbed. Text from a client smaller or larger than the
+  two measured ones is resized to the nearest of them before it is read (`vision/src/text.rs`).
+  Reading the whole area or the whole screen, a reader shipped with the client and the picture of
+  the card were measured: [docs/ocr-alternatives.md](docs/ocr-alternatives.md).
 - **GDI capture.** Windows Graphics Capture cost ~64 ms a grab here; DXGI duplication gives no
   frame while the screen is still and needs raw D3D calls. The band is small (20–36 k pixels, 80–140 KB), so
   GDI stays until a measurement in a match says otherwise.

@@ -30,7 +30,7 @@ use self::{
     shown::{Closed, Course, Shown},
 };
 use crate::{
-    analysis::{Analysis, BackendFailure, Items, Work, WorkOffer},
+    analysis::{Analysis, BackendFailure, Items, MAX_CHOSEN, Work, WorkOffer},
     api::{AugmentBindings, Health, LiveMapping, Unnamed},
     game::{CritUnit, Match},
     i18n::Locale,
@@ -70,7 +70,6 @@ const NEWS_S: f64 = 15.0;
 const GIVE_UP_AFTER: u32 = 4;
 /// A new reading this far behind the last one is a new match.
 const CLOCK_REWIND_S: f64 = 5.0;
-const MAX_CHOSEN: usize = 4;
 /// A new state starts its analysis while a stale one still waits on the network, instead of
 /// queueing behind it; the stale one stops at its next check.
 const MAX_IN_FLIGHT: usize = 2;
@@ -96,6 +95,9 @@ struct Screen {
     seen_at: Option<f64>,
     /// Card titles by fingerprint: resolved ones are not read again.
     titles: HashMap<u64, (String, String)>,
+    /// The cards that are a stat shard, and the name read on each: not read again, and nothing
+    /// to name or to pick an augment from.
+    shards: HashMap<u64, String>,
     /// What was read on each Arena card the evaluator understood: not read again either.
     readings: HashMap<u64, crate::arena::Card>,
     corrections: HashMap<u64, String>,

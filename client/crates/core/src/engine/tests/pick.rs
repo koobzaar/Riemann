@@ -133,12 +133,16 @@ fn picks_the_player_typed_stand() {
     assert_eq!(chosen(&h), ["apex_inventor"]);
 }
 
+/// Four by level, and the one more a season of the mode gives: a level past the last, a card of
+/// an event.
 #[test]
-fn a_match_takes_four_picks_and_none_twice() {
-    for (typed, held) in [
-        (vec!["Goliath", TITLES[1]], ["goliath", "apex_inventor"].as_slice()),
-        (vec!["Goliath", "Dual Wield", "Donation"], &["goliath", "dual_wield", "donation", "apex_inventor"]),
-        (vec!["Goliath", "Dual Wield", "Donation", "Firefox"], &["goliath", "dual_wield", "donation", "firefox"]),
+fn a_match_takes_five_picks_and_none_twice() {
+    let four = ["Goliath", "Dual Wield", "Donation", "Firefox"];
+    let held = ["goliath", "dual_wield", "donation", "firefox"];
+    for (typed, held, room) in [
+        (vec!["Goliath", TITLES[1]], ["goliath", "apex_inventor"].to_vec(), true),
+        (four.to_vec(), [&held[..], &["apex_inventor"]].concat(), false),
+        ([&four[..], &["Eureka"]].concat(), [&held[..], &["eureka"]].concat(), false),
     ] {
         let mut h = ranked();
         for text in typed {
@@ -148,7 +152,56 @@ fn a_match_takes_four_picks_and_none_twice() {
         press(&mut h, 1);
         closes(&mut h);
         assert_eq!(chosen(&h), held);
+        assert_eq!(h.window.as_ref().map(|controls| controls.room), Some(room), "room for one more");
     }
+}
+
+/// The backend keeps its statistics by when an augment was taken only up to the fourth, and
+/// refuses a later one.
+#[test]
+fn the_offer_of_a_fifth_augment_is_ranked_as_the_fourth_was() {
+    let backend = Arc::new(Recorded::default());
+    let mut h = Harness::with(Arc::clone(&backend) as Arc<dyn crate::source::Backend>);
+    h.send(reading(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]));
+    let mut h = ranked_in(h);
+    let mut effects = Vec::new();
+    for text in ["Goliath", "Dual Wield", "Donation", "Firefox"] {
+        let typed = h.send(add(text));
+        effects = h.settle(typed);
+    }
+    assert_eq!(chosen(&h).len(), 4);
+    assert_eq!(rendered(&effects).expect("ranked with the four").badges.len(), 3);
+    let offers = backend.offers.lock().expect("unpoisoned");
+    let last = offers.last().expect("a ranking asked for");
+    assert_eq!((last["slot_index"].as_u64(), last["chosen_augments"].as_array().map(Vec::len)), (Some(4), Some(4)));
+}
+
+/// A stat anvil shows its stat shards on cards like an augment's.
+#[test]
+fn the_shards_of_a_stat_anvil_are_read_once_and_are_no_augment_to_name_or_to_pick() {
+    let mapping = crate::testing::with_shards;
+    let backend = Arc::new(Rewritten { mapping, ..Rewritten::items(Box::new(|_| None)) });
+    let mut h = Harness::with(backend);
+    let reader = Arc::new(Reader { text: "Fragmento de Poder".into(), ..Reader::default() });
+    h.analyzer.reader = Arc::clone(&reader) as Arc<dyn crate::source::TitleReader>;
+    h.send(reading(&[NEEDLESSLY_LARGE_ROD, HEXTECH_GUNBLADE]));
+    let first = h.grab(seen("05-29"));
+    h.settle(first);
+    assert_eq!(h.engine.status(), Status::Offer(crate::analysis::OfferStatus::NoAugments));
+    for _ in 0..=GIVE_UP_AFTER {
+        let later = h.after(60.0);
+        let again = h.settle(later);
+        assert!(rendered(&again).is_none_or(|view| view.badges.is_empty()));
+    }
+    assert_eq!(reader.reads(), 3, "each card once");
+    assert!(asked(&h).is_empty(), "nothing for the player to name");
+    let cards = h.engine.session.screen.offer.as_ref().expect("an offer").cards.clone();
+    let known = cards.iter().map(|card| h.engine.session.screen.work(card));
+    assert!(known.into_iter().all(|card| card == WorkCard::Shard("Fragmento de Poder".into())));
+
+    press(&mut h, 1);
+    closes(&mut h);
+    assert!(chosen(&h).is_empty(), "a shard is no augment held");
 }
 
 #[test]

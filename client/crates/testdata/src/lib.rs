@@ -34,6 +34,53 @@ impl Image {
     }
 }
 
+impl Image {
+    /// The same picture at another size, each pixel the mean of what it covers: what a client of
+    /// another size would show, as far as a recording of one size can tell.
+    pub fn resized(&self, width: usize, height: usize) -> Self {
+        // Columns first, then rows.
+        let mut wide = vec![0.0f32; width * self.height * 3];
+        let columns = covered(self.width, width);
+        for (row, out) in self.rgb.chunks_exact(self.width * 3).zip(wide.chunks_exact_mut(width * 3)) {
+            for (out, column) in out.as_chunks_mut::<3>().0.iter_mut().zip(&columns) {
+                for (pixel, share) in column {
+                    for (channel, sum) in out.iter_mut().enumerate() {
+                        *sum += f32::from(row[pixel * 3 + channel]) * share;
+                    }
+                }
+            }
+        }
+        let mut rgb = Vec::with_capacity(width * height * 3);
+        let mut sums = vec![0.0f32; width * 3];
+        for rows in covered(self.height, height) {
+            sums.fill(0.0);
+            for (row, share) in rows {
+                let row = &wide[row * width * 3..][..width * 3];
+                for at in 0..sums.len() {
+                    sums[at] += row[at] * share;
+                }
+            }
+            // Means of bytes.
+            rgb.extend(sums.iter().map(|sum| sum.round() as u8));
+        }
+        Self { width, height, rgb }
+    }
+}
+
+/// The pixels of a row of `from` under each pixel of one of `to`, and the share of each in it.
+fn covered(from: usize, to: usize) -> Vec<Vec<(usize, f32)>> {
+    let step = from as f32 / to as f32;
+    (0..to)
+        .map(|at| {
+            let (start, end) = (at as f32 * step, (at + 1) as f32 * step);
+            let last = (end.ceil() as usize).clamp(1, from);
+            ((start.floor() as usize).min(last - 1)..last)
+                .map(|pixel| (pixel, (end.min((pixel + 1) as f32) - start.max(pixel as f32)).max(0.0) / step))
+                .collect()
+        })
+        .collect()
+}
+
 /// A recorded frame by file name. Panics with the path when it is missing or not a PNG:
 /// a test without its data must fail, not pass.
 pub fn recorded_frame(name: &str) -> Image {
@@ -61,4 +108,24 @@ fn read(name: &str, pixel: impl Fn(&[u8]) -> [u8; 3]) -> Image {
     let channels = info.color_type.samples();
     let rgb = buffer.chunks_exact(channels).flat_map(pixel).collect();
     Image { width: info.width as usize, height: info.height as usize, rgb }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_resized_picture_keeps_what_it_shows() {
+        // Left half black, right half of 200.
+        let rgb: Vec<u8> = (0..4).flat_map(|_| (0..8).flat_map(|x| [if x < 4 { 0 } else { 200 }; 3])).collect();
+        let picture = Image { width: 8, height: 4, rgb };
+        assert_eq!(picture.resized(8, 4).rgb, picture.rgb);
+        let reds = |image: &Image| image.rgb.as_chunks::<3>().0.iter().map(|pixel| pixel[0]).collect::<Vec<_>>();
+        let small = picture.resized(4, 2);
+        assert_eq!((small.width, small.height), (4, 2));
+        assert_eq!(reds(&small), [0, 0, 200, 200, 0, 0, 200, 200]);
+        assert_eq!(reds(&picture.resized(3, 1)), [0, 100, 200], "the middle covers both halves");
+        let large = picture.resized(16, 8);
+        assert!(large.rgb.as_chunks::<48>().0.iter().all(|row| row[..24] == [0; 24] && row[24..] == [200; 24]));
+    }
 }

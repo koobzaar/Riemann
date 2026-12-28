@@ -1,10 +1,11 @@
 //! The selection panel detector: the probe of the cards' top band, then the cards.
 
 use crate::{
-    card::{Card, FrameColor, Mask, Offer, Title},
+    card::{Card, FrameColor, Mask, Offer},
     frame::{Area, Frame, brightest, gray},
     geometry::{Profile, Rect, top_strip},
     resample::resize_rgb,
+    text::{for_reading, text_crop},
 };
 
 /// Why a panel on screen gives no rankable offer.
@@ -14,7 +15,7 @@ pub enum Blocked {
     Incomplete,
     /// An item choice (an event pick) instead of augment cards.
     ItemSelection,
-    /// The client size has no measured profile.
+    /// The client is too small to read, or what is grabbed of it stays black.
     UnsupportedLayout,
 }
 
@@ -132,7 +133,7 @@ fn title_unobscured(frame: &Frame<'_>, card: Rect, area: Area) -> bool {
         return false;
     }
     // Skip 3 reference pixels on each side, where a hovered card's frame starts.
-    let margin = (3.0 * f64::from(frame.client().width) / 640.0).round_ties_even() as usize;
+    let margin = (3.0 * frame.placement().scale()).round_ties_even() as usize;
     if width <= 2 * margin {
         return false;
     }
@@ -228,19 +229,19 @@ fn read_card(frame: &Frame<'_>, card: Rect, arena: bool, leaves: bool) -> Option
     if !title_unobscured(frame, card, area) {
         return None;
     }
-    let mask = Mask::from_fn(area.width, area.height, |x, y| gray(frame.rgb(area.x + x, area.y + y)) >= TITLE_TEXT);
+    let title = text_crop(frame, area)?;
+    let width = title.width();
+    let mask = Mask::from_fn(width, title.height(), |x, y| gray(pixel(title.rgb(), width, x, y)) >= TITLE_TEXT);
     if mask.is_empty() {
         return None;
     }
-    let title = Title::new(area.width, area.height, frame.copy_rgb(area)).ok()?;
-    let bounds = crate::geometry::scaled(card, frame.client());
-    let reading = Card::new(bounds, title, mask, frame_color(frame, card), leaves);
+    let bounds = frame.placement().rect(card);
+    let reading = Card::new(bounds, for_reading(title, frame)?, mask, frame_color(frame, card), leaves);
     if !arena {
         return Some(reading);
     }
     let body = frame.area(Rect::new(card.left + 11, card.top + 96, card.right - 11, card.bottom - 12))?;
-    let description = Title::new(body.width, body.height, frame.copy_rgb(body)).ok()?;
-    Some(reading.with_description(description))
+    Some(reading.with_description(for_reading(text_crop(frame, body)?, frame)?))
 }
 
 /// Inspects the card area. Profiles are tried in order: the first complete one wins, else the

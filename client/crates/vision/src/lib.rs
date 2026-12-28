@@ -15,6 +15,7 @@ pub mod hud;
 mod ocr;
 mod panel;
 mod resample;
+mod text;
 
 pub use card::{Card, Followed, FrameColor, Mask, Offer, OfferKey, SAME_TITLE_DISTANCE, Title, stabilize};
 pub use frame::{Frame, FrameError, Layout};

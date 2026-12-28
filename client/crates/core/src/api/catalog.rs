@@ -69,9 +69,15 @@ pub struct LiveMapping {
     pub augment_levels: HashMap<String, u8>,
     #[serde(default, deserialize_with = "lenient")]
     pub augment_rarities: HashMap<String, Rarity>,
+    /// The stat shards of an anvil, which the game shows on cards like an augment's. A backend
+    /// that does not send them leaves those cards unread.
+    #[serde(default, deserialize_with = "lenient")]
+    pub shard_names: LocalizedNames,
     /// Built on the first title resolved against this catalog.
     #[serde(skip)]
     augment_titles: OnceLock<TitleIndex>,
+    #[serde(skip)]
+    shard_titles: OnceLock<TitleIndex>,
 }
 
 impl LiveMapping {
@@ -106,19 +112,24 @@ impl LiveMapping {
         if self.locales.iter().any(|known| known == wanted) { wanted } else { Locale::default().backend() }
     }
 
-    /// `(id, name)` of the one augment whose name in `locale` is exactly `text`. Two of one name
-    /// are told apart by the color of the card's frame, else by a mark only one of them has.
-    pub fn augment_titled(&self, locale: &str, text: &str, color: Option<FrameColor>) -> Option<(String, String)> {
+    /// `(id, name)` of every augment whose name in `locale` is exactly `text`: more than one when
+    /// they share it, which only what else the card shows can tell apart.
+    pub fn augments_titled(&self, locale: &str, text: &str) -> Vec<(String, String)> {
         let ids = self.augment_titles().exact(locale, text);
-        let one = |test: &dyn Fn(&str) -> bool| match ids.iter().filter(|id| test(id)).collect::<Vec<_>>()[..] {
-            [id] => Some(id),
-            _ => None,
-        };
-        let read = marks(text);
-        let id = one(&|_| true)
-            .or_else(|| one(&|id| color.is_some() && self.augment_rarities.get(id).and_then(|r| r.color()) == color))
-            .or_else(|| one(&|id| !read.is_empty() && marks(&self.augment_name(id, locale)) == read))?;
-        Some((id.clone(), self.augment_name(id, locale)))
+        ids.iter().map(|id| (id.clone(), self.augment_name(id, locale))).collect()
+    }
+
+    /// Whether `text` is exactly the name of a stat shard in `locale`. A name that begins
+    /// another shard's is a shard whichever of the two the card is. One that begins an
+    /// augment's may be that augment with a line not read, and is not taken for a shard.
+    pub fn shard_titled(&self, locale: &str, text: &str) -> bool {
+        let shards = self.shard_titles.get_or_init(|| TitleIndex::new(&self.shard_names));
+        !shards.named(locale, text).is_empty() && !self.augment_titles().begins(locale, text)
+    }
+
+    /// The color of the frame the game draws around an augment's card.
+    pub fn augment_color(&self, id: &str) -> Option<FrameColor> {
+        self.augment_rarities.get(id).and_then(|rarity| rarity.color())
     }
 
     /// Every augment as `(id, name)`, by name, for the player to pick from. Two of one name also
@@ -154,24 +165,29 @@ fn first_locales() -> Vec<String> {
     ["en_us", "pt_br"].map(str::to_owned).to_vec()
 }
 
-/// What is neither a letter, a digit nor a space, with the full-width forms made plain.
-fn marks(text: &str) -> String {
-    text.chars()
-        .filter(|c| !c.is_alphanumeric() && !c.is_whitespace())
-        .map(|c| match c {
-            '\u{ff01}'..='\u{ff5e}' => char::from_u32(u32::from(c) - 0xfee0).unwrap_or(c),
-            _ => c,
-        })
-        .collect()
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
 pub enum Rarity {
     Silver,
     Gold,
     Prismatic,
-    #[serde(other)]
     Other,
+}
+
+impl From<String> for Rarity {
+    /// The backend writes them in lowercase.
+    fn from(name: String) -> Self {
+        let named = |rarity: &str| name.eq_ignore_ascii_case(rarity);
+        if named("silver") {
+            Self::Silver
+        } else if named("gold") {
+            Self::Gold
+        } else if named("prismatic") {
+            Self::Prismatic
+        } else {
+            Self::Other
+        }
+    }
 }
 
 impl Rarity {
@@ -243,19 +259,34 @@ mod tests {
     }
 
     #[test]
-    fn a_card_of_a_shared_name_is_told_by_its_frame_or_by_a_mark_of_its_own() {
+    fn a_title_names_every_augment_that_shares_it_and_a_shard_is_no_augment() {
         let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
-        mapping.augment_rarities =
-            HashMap::from([("dual_wield".into(), Rarity::Prismatic), ("double_strike".into(), Rarity::Silver)]);
-        for (id, name) in [("get_excited", "罪恶快感"), ("get_jinxed", "罪恶快感！")] {
-            mapping.augment_names.insert(id.into(), HashMap::from([("zh_cn".into(), name.into())]));
-        }
-        let told = |locale: &str, text: &str, color| mapping.augment_titled(locale, text, color).map(|(id, _)| id);
-        assert_eq!(told("pt_br", "Ataque Duplo", Some(FrameColor::Silver)).as_deref(), Some("double_strike"));
-        assert_eq!(told("pt_br", "Ataque Duplo", Some(FrameColor::Prismatic)).as_deref(), Some("dual_wield"));
-        assert_eq!(told("pt_br", "Ataque Duplo", None), None);
-        assert_eq!(told("zh_cn", "罪恶快感!", Some(FrameColor::Gold)).as_deref(), Some("get_jinxed"));
-        assert_eq!(told("zh_cn", "罪恶快感", Some(FrameColor::Gold)), None, "the mark may have been missed");
+        let ids = |text: &str| {
+            let mut ids: Vec<String> = mapping.augments_titled("pt_br", text).into_iter().map(|(id, _)| id).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(ids("ataque  DUPLO"), ["double_strike", "dual_wield"]);
+        assert_eq!(ids("Golias"), ["goliath"]);
+        assert!(ids("Fragmento de Poder").is_empty());
+        assert!(!mapping.shard_titled("pt_br", "Fragmento de Poder"), "a backend that names no shard");
+        let might = HashMap::from([("pt_br".to_owned(), "Fragmento de Poder".to_owned())]);
+        mapping.shard_names.insert("statanvil_hybrid2".into(), might);
+        mapping.shard_titles = OnceLock::new();
+        assert!(mapping.shard_titled("pt_br", "FRAGMENTO DE PODER"));
+        assert!(!mapping.shard_titled("en_us", "Fragmento de Poder"), "only the language read");
+        assert!(!mapping.shard_titled("pt_br", "Golias"));
+    }
+
+    #[test]
+    fn a_shard_named_as_an_augment_begins_is_not_taken_for_a_shard() {
+        let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
+        let named = |name: &str| HashMap::from([("pt_br".to_owned(), name.to_owned())]);
+        mapping.augment_names.insert("long".into(), named("Fragmento de Vida Eterna"));
+        mapping.shard_names.insert("statanvil_hp".into(), named("Fragmento de Vida"));
+        mapping.shard_names.insert("statanvil_ad".into(), named("Fragmento de Dano de Ataque"));
+        assert!(!mapping.shard_titled("pt_br", "Fragmento de Vida"), "the second line of the augment may be missing");
+        assert!(mapping.shard_titled("pt_br", "Fragmento de Dano de Ataque"));
     }
 
     #[test]

@@ -158,3 +158,26 @@ fn a_glow_over_the_cards_keeps_the_offer() {
     let [_, second, third] = first.cards.as_slice() else { panic!("three cards") };
     assert!(second.title_distance(third) > SAME_TITLE_DISTANCE * 1.5, "two titles stay apart");
 }
+
+/// No Arena frame of another size was recorded: these are the recorded ones resized, and where
+/// the game puts its panel in a client of that size.
+#[test]
+fn an_arena_offer_is_found_in_a_client_of_another_size_or_shape() {
+    for (name, removal) in [("arena_gold.png", false), ("arena_headings.png", false), ("arena_removal.png", true)] {
+        let recorded = recorded_frame(name);
+        let measured = offer(inspected(&recorded, QHD, ORIGIN));
+        for (width, height) in [(1280, 720), (1024, 768), (3840, 2160)] {
+            let client = Size::new(width, height);
+            let cards = riemann_vision::card_region(ARENA, client).expect("cards");
+            let image = recorded.resized(cards.width().unsigned_abs() as usize, cards.height().unsigned_abs() as usize);
+            let seen = offer(inspected(&image, client, (cards.left, cards.top)));
+            assert_eq!(seen.removal(), removal, "{name} at {width} x {height}");
+            for (card, measured) in seen.cards.iter().zip(&measured.cards) {
+                assert!(card.color.is_none_or(|color| Some(color) == measured.color), "{name} at {width} x {height}");
+                let (body, title) = (card.description.as_ref().expect("a description"), &card.title);
+                assert!((63..=84).contains(&title.height()), "{name} at {width} x {height}");
+                assert!(body.height() > title.height(), "{name} at {width} x {height}");
+            }
+        }
+    }
+}

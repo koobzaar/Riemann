@@ -12,12 +12,14 @@ impl Screen {
     /// refused may resolve now.
     pub(super) fn forget_titles(&mut self) {
         self.titles.clear();
+        self.shards.clear();
         self.refused.clear();
     }
 
     /// What is known of any other card goes.
     pub(super) fn keep_only(&mut self, cards: &[u64]) {
         self.titles.retain(|card, _| cards.contains(card));
+        self.shards.retain(|card, _| cards.contains(card));
         self.readings.retain(|card, _| cards.contains(card));
         self.corrections.retain(|card, _| cards.contains(card));
         self.read.retain(|card, _| cards.contains(card));
@@ -37,6 +39,8 @@ impl Screen {
             WorkCard::Read(reading.clone())
         } else if let Some((id, name)) = self.titles.get(&fingerprint) {
             WorkCard::Known(id.clone(), name.clone())
+        } else if let Some(name) = self.shards.get(&fingerprint) {
+            WorkCard::Shard(name.clone())
         } else if let Some(text) = self.refused.get(&fingerprint) {
             return WorkCard::Refused(text.clone());
         } else if let Some(text) = self.corrections.get(&fingerprint) {
@@ -184,10 +188,16 @@ impl Engine {
         match &analysis.offered {
             Some(offered) if offered.titles.len() == cards.len() => {
                 screen.unreadable.clear();
+                screen.shards.clear();
                 for (index, (card, title)) in cards.iter().zip(&offered.titles).enumerate() {
                     let fingerprint = card.fingerprint();
+                    let shard = offered.shards.iter().find(|(shard, _)| *shard == index);
                     if let Some(title) = title {
                         screen.titles.insert(fingerprint, title.clone());
+                    } else if let Some((_, name)) = shard {
+                        screen.shards.insert(fingerprint, name.clone());
+                    }
+                    if title.is_some() || shard.is_some() {
                         screen.read.remove(&fingerprint);
                         screen.refused.remove(&fingerprint);
                         continue;
@@ -228,6 +238,7 @@ impl Engine {
         }
         let text = text.trim().to_owned();
         screen.titles.remove(&card);
+        screen.shards.remove(&card);
         screen.readings.remove(&card);
         screen.refused.remove(&card);
         if text.is_empty() {

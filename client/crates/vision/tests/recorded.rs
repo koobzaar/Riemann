@@ -4,7 +4,7 @@
 
 use riemann_vision::{
     Blocked, Card, Frame, FrameColor, Layout, MAYHEM, MAYHEM_THREE, Offer, Panel, Rect, SAME_TITLE_DISTANCE, Size,
-    band_region, card_region, inspect, probe, scaled, stabilize,
+    band_region, card_region, inspect, ocr_input, probe, scaled, stabilize,
 };
 
 use riemann_testdata::{Image, recorded_frame as load};
@@ -134,6 +134,15 @@ fn hostile_sizes_are_refused_not_panicked_on() {
     assert_eq!(inspect(&far, MAYHEM), Panel::None);
     assert!(!probe(&far, MAYHEM, true));
     assert_eq!(inspect(&far, &[&[]]), Panel::Blocked(Blocked::UnsupportedLayout));
+    // A window of no size, or of more than any screen: the cards are looked for nowhere, or anywhere.
+    for (width, height) in [(0, 0), (1, 1), (u32::MAX, 1), (1, u32::MAX), (u32::MAX, u32::MAX)] {
+        let client = Size::new(width, height);
+        let frame = Frame::new(&pixels, 4, 4, Layout::Rgb, client, (0, 0)).expect("sized");
+        let none = if client.is_supported() { Panel::None } else { Panel::Blocked(Blocked::UnsupportedLayout) };
+        assert_eq!(inspect(&frame, MAYHEM), none, "{client:?}");
+        assert!(!probe(&frame, MAYHEM, true), "{client:?}");
+        assert!(card_region(MAYHEM, client).is_some(), "{client:?}");
+    }
 }
 
 #[test]
@@ -282,5 +291,83 @@ fn a_mayhem_frame_tells_its_rarity_or_nothing_under_a_glow() {
     ] {
         let seen: Vec<_> = offer(mayhem(name).1).cards.iter().map(|card| card.color).collect();
         assert_eq!(seen, colors, "{name}");
+    }
+}
+
+/// A recorded card area as a client of another size would show it: resized, and where the game
+/// puts its selection panel in that client.
+fn mayhem_in(recorded: &Image, client: Size) -> Panel {
+    let cards = card_region(MAYHEM, client).expect("cards");
+    let image = recorded.resized(cards.width().unsigned_abs() as usize, cards.height().unsigned_abs() as usize);
+    let origin = (cards.left, cards.top);
+    let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("sized");
+    inspect(&frame, MAYHEM)
+}
+
+/// How much of a title's crop is text to a reader: of every crop by the same factor.
+fn ink(card: &Card) -> f64 {
+    let text = ocr_input(&card.title).pixels().iter().filter(|pixel| **pixel == 0).count();
+    text as f64 / (card.title.width() * card.title.height()) as f64
+}
+
+/// No frame of another size was recorded: these are the recorded ones resized, which tells that
+/// nothing in the detector depends on the two sizes it was measured at, not what the game draws.
+#[test]
+fn a_client_of_another_size_or_shape_shows_the_same_cards_with_text_as_large_as_measured() {
+    // The smallest windows of the game, where the text is thinnest, for every frame.
+    let small = [(1280, 720), (1024, 768)];
+    let others = [(1600, 900), (1920, 1200), (3840, 2160)];
+    for (name, clients) in
+        [("05-29", &[small.as_slice(), &others].concat()[..]), ("silver", &small), ("two_lines", &small)]
+    {
+        let recorded = load(&format!("mayhem_{name}.png"));
+        let measured = offer(mayhem(name).1);
+        for &(width, height) in clients {
+            let seen = offer(mayhem_in(&recorded, Size::new(width, height)));
+            assert_eq!(seen.cards.len(), measured.cards.len(), "{name} at {width} x {height}");
+            for (card, measured) in seen.cards.iter().zip(&measured.cards) {
+                // A frame blurred by the resizing may say nothing, never another rarity.
+                assert!(card.color.is_none_or(|color| Some(color) == measured.color), "{name} at {width} x {height}");
+                let rows = card.title.height();
+                assert!((63..=84).contains(&rows), "{rows} rows at {width} x {height}: between 1080p and 1440p");
+                // Thinner strokes are what an OCR misreads: at 720p a title would keep 0.8 of them.
+                let heavier = ink(card) / ink(measured);
+                assert!((0.85..1.3).contains(&heavier), "{name} at {width} x {height}: {heavier:.2} of the ink");
+            }
+        }
+    }
+}
+
+/// What tells a card from another holds in the smallest window: a title under the light of its
+/// reveal is the same card once it settles, and the titles of another offer are other cards.
+/// The thinner text may ask for one more reading of it, which is not checked here.
+#[test]
+fn the_smallest_client_follows_an_offer_as_a_measured_one_does() {
+    let seen = |name: &str| offer(mayhem_in(&load(&format!("mayhem_{name}.png")), Size::new(1280, 720)));
+    let (first, other) = (seen("13-45"), seen("silver"));
+    for old in &first.cards {
+        for new in &other.cards {
+            assert!(old.title_distance(new) > SAME_TITLE_DISTANCE * 1.5);
+        }
+    }
+    for (revealed, settled) in [("sweep", "sweep_settled"), ("entrance", "entrance_settled")] {
+        let (first, next) = (seen(revealed), seen(settled));
+        let followed = stabilize(Some(&first), all_seen(next), |_| false).expect("every card shows");
+        assert_eq!(followed.offer.key(), first.key(), "{revealed}");
+    }
+}
+
+#[test]
+fn the_same_pixels_further_from_the_left_edge_are_the_same_cards() {
+    let image = load("mayhem_05-29.png");
+    let measured = offer(mayhem("05-29").1);
+    for (width, shift) in [(3440, 440), (2304, -128), (1920, -320)] {
+        let origin = (MAYHEM_ORIGIN.0 + shift, MAYHEM_ORIGIN.1);
+        let client = Size::new(width, 1440);
+        let frame = Frame::new(&image.rgb, image.width, image.height, Layout::Rgb, client, origin).expect("sized");
+        let seen = offer(inspect(&frame, MAYHEM));
+        for (card, measured) in seen.cards.iter().zip(&measured.cards) {
+            assert_eq!((card.mask(), card.bounds), (measured.mask(), measured.bounds.offset(shift, 0)), "{width} wide");
+        }
     }
 }
