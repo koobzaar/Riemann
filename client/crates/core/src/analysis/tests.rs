@@ -10,7 +10,7 @@ use riemann_vision::{FrameColor, Title};
 use super::*;
 use crate::{
     api::{BuildSource, GameMode, ItemPool, ItemsResponse, LiveMapping, Rarity},
-    testing::{ItemsAnswer, Reader, Recorded, Rewritten, fixture},
+    testing::{ItemsAnswer, Reader, Recorded, Rewritten, fixture, with_shards},
 };
 
 fn ryze(items: Vec<u32>) -> Match {
@@ -185,16 +185,11 @@ fn two_augments_of_one_name_are_each_the_one_of_its_frame() {
     assert_eq!(neither.read[0].as_deref(), Some("ADAPte-se"), "for the player to say which");
 }
 
-fn shards(mapping: &mut LiveMapping) {
-    for (id, name) in [("statanvil_hybrid", "Fragmento de Poder"), ("statanvil_haste", "Fragmento de Rapidez")] {
-        mapping.shard_names.insert(id.into(), [("pt_br".to_owned(), name.to_owned())].into());
-    }
-}
-
 #[test]
 fn the_shards_of_a_stat_anvil_are_read_and_are_no_augments() {
-    let backend = Arc::new(Rewritten { mapping: shards, ..Rewritten::items(Box::new(|_| None)) });
+    let backend = Arc::new(Rewritten { mapping: with_shards, ..Rewritten::items(Box::new(|_| None)) });
     let w = offer_of(vec![unread(), unread(), unread()], &[]);
+    // Another shard's name begins with this one, Fragmento de Poder de Habilidade: both are shards.
     let offered =
         reading(Arc::clone(&backend), "FRAGMENTO DE PODER").run(&w).expect("recorded").offered.expect("cards");
     assert_eq!(offered.status, OfferStatus::NoAugments);

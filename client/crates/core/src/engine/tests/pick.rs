@@ -179,10 +179,8 @@ fn the_offer_of_a_fifth_augment_is_ranked_as_the_fourth_was() {
 /// A stat anvil shows its stat shards on cards like an augment's.
 #[test]
 fn the_shards_of_a_stat_anvil_are_read_once_and_are_no_augment_to_name_or_to_pick() {
-    fn shards(mapping: &mut crate::api::LiveMapping) {
-        mapping.shard_names.insert("might".into(), [("pt_br".to_owned(), "Fragmento de Poder".to_owned())].into());
-    }
-    let backend = Arc::new(Rewritten { mapping: shards, ..Rewritten::items(Box::new(|_| None)) });
+    let mapping = crate::testing::with_shards;
+    let backend = Arc::new(Rewritten { mapping, ..Rewritten::items(Box::new(|_| None)) });
     let mut h = Harness::with(backend);
     let reader = Arc::new(Reader { text: "Fragmento de Poder".into(), ..Reader::default() });
     h.analyzer.reader = Arc::clone(&reader) as Arc<dyn crate::source::TitleReader>;

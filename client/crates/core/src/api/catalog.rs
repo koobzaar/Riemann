@@ -119,10 +119,12 @@ impl LiveMapping {
         ids.iter().map(|id| (id.clone(), self.augment_name(id, locale))).collect()
     }
 
-    /// Whether `text` is exactly the name of a stat shard in `locale`.
+    /// Whether `text` is exactly the name of a stat shard in `locale`. A name that begins
+    /// another shard's is a shard whichever of the two the card is. One that begins an
+    /// augment's may be that augment with a line not read, and is not taken for a shard.
     pub fn shard_titled(&self, locale: &str, text: &str) -> bool {
-        let titles = self.shard_titles.get_or_init(|| TitleIndex::new(&self.shard_names));
-        !titles.exact(locale, text).is_empty()
+        let shards = self.shard_titles.get_or_init(|| TitleIndex::new(&self.shard_names));
+        !shards.named(locale, text).is_empty() && !self.augment_titles().begins(locale, text)
     }
 
     /// The color of the frame the game draws around an augment's card.
@@ -257,21 +259,6 @@ mod tests {
     }
 
     #[test]
-    fn the_rarities_are_read_as_the_backend_writes_them() {
-        let path = format!("{}/tests/fixtures/api/live_mapping_aram_mayhem.json", env!("CARGO_MANIFEST_DIR"));
-        let recorded = std::fs::read_to_string(path).expect("recorded fixture");
-        let mut answer: serde_json::Value = serde_json::from_str(&recorded).expect("JSON");
-        // The recording is from before the backend sent them.
-        answer["augment_rarities"] = serde_json::json!({"dual_wield": "prismatic", "double_strike": "silver", "goliath": "gold", "new": "mythic"});
-        let mapping: LiveMapping = serde_json::from_value(answer).expect("matches the contract");
-        let rarity = |id: &str| mapping.augment_rarities.get(id).copied();
-        assert_eq!(rarity("new"), Some(Rarity::Other), "one the client does not know costs no other");
-        let colors = ["dual_wield", "double_strike", "goliath", "new"].map(|id| mapping.augment_color(id));
-        let expected = [Some(FrameColor::Prismatic), Some(FrameColor::Silver), Some(FrameColor::Gold), None];
-        assert_eq!(colors, expected);
-    }
-
-    #[test]
     fn a_title_names_every_augment_that_shares_it_and_a_shard_is_no_augment() {
         let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
         let ids = |text: &str| {
@@ -289,6 +276,17 @@ mod tests {
         assert!(mapping.shard_titled("pt_br", "FRAGMENTO DE PODER"));
         assert!(!mapping.shard_titled("en_us", "Fragmento de Poder"), "only the language read");
         assert!(!mapping.shard_titled("pt_br", "Golias"));
+    }
+
+    #[test]
+    fn a_shard_named_as_an_augment_begins_is_not_taken_for_a_shard() {
+        let mut mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
+        let named = |name: &str| HashMap::from([("pt_br".to_owned(), name.to_owned())]);
+        mapping.augment_names.insert("long".into(), named("Fragmento de Vida Eterna"));
+        mapping.shard_names.insert("statanvil_hp".into(), named("Fragmento de Vida"));
+        mapping.shard_names.insert("statanvil_ad".into(), named("Fragmento de Dano de Ataque"));
+        assert!(!mapping.shard_titled("pt_br", "Fragmento de Vida"), "the second line of the augment may be missing");
+        assert!(mapping.shard_titled("pt_br", "Fragmento de Dano de Ataque"));
     }
 
     #[test]

@@ -23,6 +23,12 @@ pub fn fixture<T: serde::de::DeserializeOwned>(name: &str) -> T {
     serde_json::from_str(&std::fs::read_to_string(path).expect("recorded fixture")).expect("matches the contract")
 }
 
+/// Gives the catalog of Mayhem the stat shards as the backend names them: the ones of Arena, whose
+/// recording has them. The recording of Mayhem is from before the backend sent any.
+pub fn with_shards(mapping: &mut LiveMapping) {
+    mapping.shard_names = fixture::<LiveMapping>("live_mapping_arena").shard_names;
+}
+
 /// The answers were recorded ranked by power. By win rate, as the client asks, the backend sorts
 /// them so.
 pub fn by_win_rate<T>(ranked: &mut [T], score: impl Fn(&T) -> &Score) {
