@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Coin, Piece } from "../lib/types";
   import Itself from "./Piece.svelte";
-  import { outline, ringOf } from "./ring";
+  import { type Holding, justFilled, outline, ringOf } from "./ring";
 
   let {
     piece,
@@ -27,13 +27,22 @@
   /** The address that failed to load: the letter stands in until there is another. */
   let failed = $state<string | null>(null);
   const icon = $derived(piece?.icon && piece.icon !== failed ? piece.icon : null);
+  /** The gold was reached while this piece was up: it celebrates once. */
+  let filled = $state(false);
+  let before: Holding | null = null;
+  $effect(() => {
+    const now = { item: piece?.id ?? null, ring };
+    if (justFilled(before, now)) filled = true;
+    else if (before?.item !== now.item || (now.ring ?? 0) < 100) filled = false;
+    before = now;
+  });
   const { gap, stroke } = $derived(ringOf(size));
   const box = $derived(size + gap * 2);
   const path = $derived(outline(box, piece?.shape === "square" ? size * 0.24 + gap - 1.5 : box / 2));
   const coinSize = $derived(size >= 70 ? 28 : size >= 40 ? 21 : 17);
 </script>
 
-<span class="piece {piece?.shape ?? 'empty'} {look}" class:lead style:--side="{size}px">
+<span class="piece {piece?.shape ?? 'empty'} {look}" class:lead class:filled style:--side="{size}px">
   {#if piece}
     {#if icon}
       <img src={icon} alt={piece.name} draggable="false" onerror={() => (failed = icon)} />
@@ -45,7 +54,9 @@
     <svg class="ring" class:full={ring >= 100} style:--gap="{gap}px" viewBox="0 0 {box} {box}" stroke-width={stroke} aria-hidden="true">
       <path class="track" d={path} />
       {#if ring > 0}<path class="held" d={path} pathLength="100" stroke-dasharray="{Math.min(ring, 100)} 200" />{/if}
+      {#if filled}<path class="wave" d={path} /><path class="wave second" d={path} />{/if}
     </svg>
+    {#if filled}<span class="gleam" aria-hidden="true"></span>{/if}
   {/if}
   {#if mark}
     <svg class="mark {mark}" viewBox="0 0 19 19" aria-hidden="true">
@@ -135,6 +146,58 @@
   }
   .full .held {
     stroke: var(--up);
+  }
+
+  /* The ring closes first (0.6 s), then the piece answers. */
+  .filled > :is(img, .letter) {
+    animation: pop 0.6s 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .wave {
+    stroke: var(--up);
+    transform-origin: center;
+    opacity: 0;
+    animation: wave 0.9s 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  .wave.second {
+    animation-delay: 0.68s;
+  }
+  .gleam {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 24%;
+    pointer-events: none;
+  }
+  .round > .gleam,
+  .glyph > .gleam {
+    border-radius: 50%;
+  }
+  .gleam::after {
+    content: "";
+    position: absolute;
+    inset: -20% 0;
+    background: linear-gradient(100deg, transparent 30%, #ffffffb0 50%, transparent 70%);
+    transform: translateX(-110%);
+    animation: gleam 0.7s 0.6s ease-in-out;
+  }
+  @keyframes pop {
+    40% {
+      transform: scale(1.1);
+    }
+  }
+  @keyframes wave {
+    from {
+      opacity: 0.9;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.22);
+    }
+  }
+  @keyframes gleam {
+    to {
+      transform: translateX(110%);
+    }
   }
 
   .mark {

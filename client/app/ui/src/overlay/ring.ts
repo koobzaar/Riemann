@@ -1,7 +1,14 @@
-// The ring around a piece: the gold held, against its price.
+// The ring around a piece: what the player holds of its price, in components and gold.
 
 /** The room between a piece of `side` and its ring, and the ring's stroke, in design px. */
 export const ringOf = (side: number) => (side >= 70 ? { gap: 6, stroke: 3.5 } : { gap: 5, stroke: 2.5 });
+
+export type Holding = { item: string | null; ring: number | null };
+
+/** Whether the gold for the same item was short a moment ago and is there now. An item that
+ *  arrives already paid for, or a panel that opens on one, is no news. */
+export const justFilled = (before: Holding | null, now: Holding) =>
+  before !== null && before.item === now.item && before.ring !== null && before.ring < 100 && (now.ring ?? 0) >= 100;
 
 const EDGE = 1.5;
 
