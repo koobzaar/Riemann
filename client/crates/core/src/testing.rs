@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use crate::{
     api::{
-        AugmentsRequest, AugmentsResponse, GameMode, Health, ItemPool, ItemsRequest, ItemsResponse, LiveMapping,
-        ResolveRequest, Resolved, Score,
+        AugmentsRequest, AugmentsResponse, Candidate, GameMode, Health, ItemPool, ItemsRequest, ItemsResponse,
+        LiveMapping, ResolveRequest, Resolved, Score,
     },
     source::{Backend, SourceError, TitleReader},
 };
@@ -89,22 +89,9 @@ impl Backend for Recorded {
         Ok(decision)
     }
 
-    /// An augment named exactly as in the recorded catalog, in the request's language only
-    /// (every language for `auto`), as the backend filters.
     fn resolve_augment(&self, request: &ResolveRequest<'_>) -> Result<Resolved, SourceError> {
         self.resolve_calls.fetch_add(1, Ordering::SeqCst);
-        let mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
-        let found = match request.locale {
-            "auto" => mapping.augment_named(request.text).ok().map(|id| (id, request.text.to_owned())),
-            locale => mapping.augment_titled(locale, request.text, None),
-        };
-        let mut resolved: Resolved = fixture("resolve_augment_unresolved");
-        if let Some((id, name)) = found {
-            resolved.display_name = Some(name);
-            resolved.canonical_id = Some(id);
-            resolved.resolved = true;
-        }
-        Ok(resolved)
+        Ok(resolved_in(&fixture("live_mapping_aram_mayhem"), request))
     }
 
     fn items(&self, request: &ItemsRequest<'_>) -> Result<ItemsResponse, SourceError> {
@@ -132,6 +119,34 @@ impl Backend for Recorded {
         by_win_rate(&mut response.recommendations, |rec| &rec.score);
         Ok(response)
     }
+}
+
+/// What the backend answers with `mapping` for a catalog: an augment named exactly, in the
+/// request's language only (every language for `auto`). Of augments that share the name it says
+/// that it cannot tell which, and names them all as close as each other.
+fn resolved_in(mapping: &LiveMapping, request: &ResolveRequest<'_>) -> Resolved {
+    let named = match request.locale {
+        "auto" => {
+            let id = mapping.augment_named(request.text).ok();
+            id.map(|id| (id, request.text.to_owned())).into_iter().collect()
+        }
+        locale => mapping.augments_titled(locale, request.text),
+    };
+    let mut resolved: Resolved = fixture("resolve_augment_unresolved");
+    match <[_; 1]>::try_from(named) {
+        Ok([(id, name)]) => {
+            resolved.display_name = Some(name);
+            resolved.canonical_id = Some(id);
+            resolved.resolved = true;
+        }
+        Err(named) if named.is_empty() => {}
+        Err(named) => {
+            let candidate = |(canonical_id, display_name)| Candidate { canonical_id, display_name, confidence: 1.0 };
+            resolved.reason = "ambiguous_match".into();
+            resolved.candidates = named.into_iter().map(candidate).collect();
+        }
+    }
+    resolved
 }
 
 pub type ItemsAnswer = Box<dyn Fn(&ItemsRequest<'_>) -> Option<Result<ItemsResponse, SourceError>> + Send + Sync>;
@@ -188,7 +203,8 @@ impl Backend for Rewritten {
         if self.resolve_down {
             return Err(SourceError::Timeout);
         }
-        self.recorded.resolve_augment(request)
+        self.recorded.resolve_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(resolved_in(&self.mapping(request.mode)?, request))
     }
 
     fn items(&self, request: &ItemsRequest<'_>) -> Result<ItemsResponse, SourceError> {

@@ -101,7 +101,10 @@ impl Analyzer {
                 WorkCard::Corrected(id) if mapping.augment_names.contains_key(id) => {
                     return Ok(Card { title: mapping.augment_name(id, reading), ..Card::default() });
                 }
-                WorkCard::Corrected(text) | WorkCard::Refused(text) | WorkCard::Known(_, text) => {
+                WorkCard::Corrected(text)
+                | WorkCard::Refused(text)
+                | WorkCard::Known(_, text)
+                | WorkCard::Shard(text) => {
                     return Ok(Card { title: text.clone(), ..Card::default() });
                 }
                 WorkCard::Unread(face) | WorkCard::Changed(face, _) => face,

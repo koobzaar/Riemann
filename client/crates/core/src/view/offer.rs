@@ -162,7 +162,9 @@ pub(super) fn offer(
         there.iter().filter_map(|badge| Some(ranked.badge(badge, at(badge.position)?))).collect();
     // A first reading often fails while the card is still moving: not worth a word yet.
     if around.given_up {
-        let untitled = offered.titles.iter().enumerate().filter(|(_, title)| title.is_none());
+        let shard = |position: usize| offered.shards.iter().any(|(shard, _)| *shard == position);
+        let untitled =
+            offered.titles.iter().enumerate().filter(|(position, title)| title.is_none() && !shard(*position));
         badges.extend(untitled.filter_map(|(position, _)| Some(asked(at(position)?, "offer.unread", pen))));
     }
     badges.extend(offered.doubts.iter().filter_map(|(position, doubt)| {

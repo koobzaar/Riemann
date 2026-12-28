@@ -5,11 +5,11 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use riemann_vision::Title;
+use riemann_vision::{FrameColor, Title};
 
 use super::*;
 use crate::{
-    api::{BuildSource, GameMode, ItemPool, ItemsResponse},
+    api::{BuildSource, GameMode, ItemPool, ItemsResponse, LiveMapping, Rarity},
     testing::{ItemsAnswer, Reader, Recorded, Rewritten, fixture},
 };
 
@@ -133,8 +133,81 @@ fn typed(text: &str) -> WorkCard {
 }
 
 fn unread() -> WorkCard {
+    framed(None)
+}
+
+/// A card still to read, in a frame of `color`.
+fn framed(color: Option<FrameColor>) -> WorkCard {
     let title = Arc::new(Title::new(1, 1, vec![255; 3]).expect("sized"));
-    WorkCard::Unread(Face { title, description: None, color: None })
+    WorkCard::Unread(Face { title, description: None, color })
+}
+
+/// ADAPt and Apex Inventor under one name, as Dual Wield and Double Strike are in Portuguese: the
+/// recorded ranking is of these.
+fn namesakes(mapping: &mut LiveMapping) {
+    let shared = mapping.augment_name("adapt", "pt_br");
+    mapping.augment_names.entry("apex_inventor".into()).or_default().insert("pt_br".into(), shared);
+    let rarities = [("adapt", Rarity::Silver), ("apex_inventor", Rarity::Prismatic)];
+    mapping.augment_rarities = rarities.into_iter().map(|(id, rarity)| (id.to_owned(), rarity)).collect();
+}
+
+fn offer_of(cards: Vec<WorkCard>, chosen: &[&str]) -> Work {
+    let mut w = work(ryze(vec![6657]));
+    w.display = DisplayState::Hidden;
+    w.chosen = chosen.iter().map(|id| (*id).to_owned()).collect();
+    w.offer = Some(WorkOffer { cards, removal: false });
+    w
+}
+
+fn ids(offered: &Offered) -> Vec<Option<&str>> {
+    offered.titles.iter().map(|title| title.as_ref().map(|(id, _)| id.as_str())).collect()
+}
+
+#[test]
+fn two_augments_of_one_name_are_each_the_one_of_its_frame() {
+    let backend = Arc::new(Rewritten { mapping: namesakes, ..Rewritten::items(Box::new(|_| None)) });
+    let brain = || known("big_brain", "Inteligência Essencial");
+    let cards = vec![framed(Some(FrameColor::Prismatic)), framed(Some(FrameColor::Silver)), brain()];
+    let analyzer = reading(Arc::clone(&backend), "ADAPte-se");
+    let offered = analyzer.run(&offer_of(cards, &[])).expect("recorded").offered.expect("an offer");
+    assert_eq!(ids(&offered), [Some("apex_inventor"), Some("adapt"), Some("big_brain")]);
+    assert_eq!((offered.status, offered.badges.len()), (OfferStatus::Ready, 3));
+
+    // Without a frame that was seen, the augments held and the other cards still say which.
+    let held = analyzer.run(&offer_of(vec![unread(), brain()], &["apex_inventor"])).expect("recorded");
+    assert_eq!(ids(&held.offered.expect("an offer")), [Some("adapt"), Some("big_brain")]);
+    let beside = vec![unread(), known("adapt", "ADAPte-se"), brain()];
+    let beside = analyzer.run(&offer_of(beside, &[])).expect("recorded").offered.expect("an offer");
+    assert_eq!(ids(&beside), [Some("apex_inventor"), Some("adapt"), Some("big_brain")]);
+
+    let neither = analyzer.run(&offer_of(vec![unread(), brain()], &[])).expect("recorded").offered.expect("an offer");
+    assert_eq!((ids(&neither), neither.status), (vec![None, Some("big_brain")], OfferStatus::CheckTitles));
+    assert_eq!(neither.read[0].as_deref(), Some("ADAPte-se"), "for the player to say which");
+}
+
+fn shards(mapping: &mut LiveMapping) {
+    for (id, name) in [("statanvil_hybrid", "Fragmento de Poder"), ("statanvil_haste", "Fragmento de Rapidez")] {
+        mapping.shard_names.insert(id.into(), [("pt_br".to_owned(), name.to_owned())].into());
+    }
+}
+
+#[test]
+fn the_shards_of_a_stat_anvil_are_read_and_are_no_augments() {
+    let backend = Arc::new(Rewritten { mapping: shards, ..Rewritten::items(Box::new(|_| None)) });
+    let w = offer_of(vec![unread(), unread(), unread()], &[]);
+    let offered =
+        reading(Arc::clone(&backend), "FRAGMENTO DE PODER").run(&w).expect("recorded").offered.expect("cards");
+    assert_eq!(offered.status, OfferStatus::NoAugments);
+    assert_eq!(offered.shards.iter().map(|(index, _)| *index).collect::<Vec<_>>(), [0, 1, 2]);
+    assert!(!offered.partial && offered.titles.iter().all(Option::is_none));
+    assert!(offered.read.iter().all(Option::is_none), "nothing for the player to correct");
+    assert_eq!(backend.recorded.resolve_calls.load(Ordering::SeqCst), 0);
+    assert!(backend.recorded.offers.lock().expect("unpoisoned").is_empty(), "no ranking asked");
+
+    // A backend that names no shard leaves them as cards that could not be read.
+    let old = Arc::new(Recorded::default());
+    let offered = reading(Arc::clone(&old), "Fragmento de Poder").run(&w).expect("recorded").offered.expect("cards");
+    assert_eq!((offered.status, offered.shards.len(), offered.partial), (OfferStatus::CheckTitles, 0, true));
 }
 
 #[test]

@@ -1,27 +1,26 @@
-//! The cards on screen: their titles (known, corrected or read) resolved to catalog entries,
-//! then ranked by `/v1/recommend/augments`.
+//! The cards on screen, once each is known for what it is (see `cards`): ranked by
+//! `/v1/recommend/augments`.
 
 use std::collections::{HashMap, HashSet};
 
 use super::{
-    AnalysisError, Current, Work, WorkCard, WorkOffer,
+    AnalysisError, Current, Work, WorkOffer,
+    cards::{CardTitle, Resolver, Settled},
     rows::{ItemRow, RowMaker},
     same_snapshot,
     scored::Scored,
 };
 use crate::{
-    api::{AugmentRecommendation, AugmentsRequest, Context, LiveMapping, ResolveRequest, gain_of},
+    api::{AugmentRecommendation, AugmentsRequest, Context, gain_of},
     source::{Backend, SourceError, TitleReader},
     why::{Points, augment_notes},
 };
 
-/// What a card resolved to: `(canonical id, display name)`; `None` when unreadable.
-pub type CardTitle = Option<(String, String)>;
-
-/// The overlay's longest title is far below this; a longer read is noise.
-const MAX_TITLE_CHARS: usize = 160;
-/// Augments a match takes.
-const MAX_AUGMENTS: usize = 4;
+/// The most augments a match of Mayhem gives: four by level, and one more from what the mode
+/// adds for a season (a level past the last, a card of an event).
+pub const MAX_CHOSEN: usize = 5;
+/// The backend has the statistics of an augment by when it was taken, up to the fourth.
+const LAST_SLOT: usize = 4;
 
 /// Items asked for beside each card: the shop as it would rank with that augment. The backend ranks
 /// all of it whatever the number.
@@ -70,6 +69,8 @@ pub enum OfferStatus {
     Ready,
     SomeUnreadable,
     CheckTitles,
+    /// Stat shards, which nothing ranks.
+    NoAugments,
 }
 
 /// Why a title that was read cannot be right.
@@ -96,51 +97,11 @@ pub struct Offered {
     pub failed: Vec<(usize, BackendFailure)>,
     /// What was read or typed on each card left without a title: the player corrects it.
     pub read: Vec<Option<String>>,
-}
-
-/// One card's outcome: the text read or typed on it, and what that came to.
-struct Resolved {
-    text: Option<String>,
-    outcome: Result<Outcome, AnalysisError>,
-}
-
-enum Outcome {
-    /// Its title; `None` when unreadable.
-    Title(CardTitle),
-    /// The backend failed on its text.
-    Failed(BackendFailure),
-}
-
-/// Every card's outcome, each on its own: one card the backend failed on leaves the others'
-/// titles, and its own text, for the player to correct.
-struct Settled {
-    cards: Vec<(Option<String>, CardTitle)>,
-    failure: Option<BackendFailure>,
-    failed: Vec<(usize, BackendFailure)>,
+    /// Cards that are a stat shard, by index, and the name read on each: no augment to rank.
+    pub shards: Vec<(usize, String)>,
 }
 
 impl Settled {
-    /// A newer state or catalog is a new analysis, not a failed card.
-    fn of(resolved: Vec<Resolved>) -> Result<Self, AnalysisError> {
-        let mut settled = Self { cards: Vec::with_capacity(resolved.len()), failure: None, failed: Vec::new() };
-        for (index, Resolved { text, outcome }) in resolved.into_iter().enumerate() {
-            let title = match outcome? {
-                Outcome::Title(title) => title,
-                Outcome::Failed(failure) => {
-                    settled.failure = worst(settled.failure, failure);
-                    settled.failed.push((index, failure));
-                    None
-                }
-            };
-            settled.cards.push((text, title));
-        }
-        Ok(settled)
-    }
-
-    fn ids(&self) -> Vec<String> {
-        self.cards.iter().filter_map(|(_, title)| title.as_ref()).map(|(id, _)| id.clone()).collect()
-    }
-
     /// No offer has an augment twice, nor one the player holds.
     fn doubts(&self, chosen: &[String]) -> Vec<(usize, Doubt)> {
         let ids = self.ids();
@@ -155,7 +116,9 @@ impl Settled {
     }
 
     fn offered(self, partial: bool, status: OfferStatus, doubts: Vec<(usize, Doubt)>) -> Offered {
-        let read = self.cards.iter().map(|(text, title)| text.clone().filter(|_| title.is_none())).collect();
+        let left = |index: usize, title: &CardTitle| title.is_none() && !self.shard(index);
+        let cards = self.cards.iter().enumerate();
+        let read = cards.map(|(index, (text, title))| text.clone().filter(|_| left(index, title))).collect();
         let titles = self.cards.into_iter().map(|(_, title)| title).collect();
         Offered {
             titles,
@@ -166,6 +129,7 @@ impl Settled {
             backend: self.failure,
             failed: self.failed,
             read,
+            shards: self.shards,
         }
     }
 }
@@ -190,122 +154,6 @@ impl BackendFailure {
     }
 }
 
-/// Turns the cards' titles into catalog entries for one analysis.
-#[derive(Clone, Copy)]
-struct Resolver<'a> {
-    work: &'a Work,
-    backend: &'a dyn Backend,
-    reader: &'a dyn TitleReader,
-    mapping: &'a LiveMapping,
-    current: Current<'a>,
-}
-
-impl Resolver<'_> {
-    /// Every card at once: each card still to read gets its own thread but the last, which
-    /// runs on this one; known cards need none.
-    fn each(self, cards: &[WorkCard]) -> Vec<Resolved> {
-        let last = cards.iter().rposition(|card| !matches!(card, WorkCard::Known(..)));
-        std::thread::scope(|scope| {
-            let running: Vec<_> = cards
-                .iter()
-                .enumerate()
-                .map(|(index, card)| match card {
-                    WorkCard::Known(..) => None,
-                    _ if Some(index) == last => None,
-                    _ => Some(super::spawn(scope, "card", move || self.resolve(card))),
-                })
-                .collect();
-            let mut here = last.map(|index| self.resolve(&cards[index]));
-            cards
-                .iter()
-                .zip(running)
-                .map(|(card, job)| match job {
-                    Some(Ok(job)) => super::join(job),
-                    Some(Err(error)) => Resolved { text: None, outcome: Err(error) },
-                    None if matches!(card, WorkCard::Known(..)) => self.resolve(card),
-                    None => here.take().unwrap_or_else(|| unreachable!("one card runs here")),
-                })
-                .collect()
-        })
-    }
-
-    fn resolve(self, card: &WorkCard) -> Resolved {
-        let (text, typed, color) = match card {
-            WorkCard::Known(id, name) => {
-                return Resolved { text: None, outcome: Ok(Outcome::Title(Some((id.clone(), name.clone())))) };
-            }
-            WorkCard::Refused(text) => {
-                return Resolved { text: Some(text.clone()), outcome: Ok(Outcome::Failed(BackendFailure::Broken)) };
-            }
-            WorkCard::Changed(face, before) => {
-                let read = self.resolve(&WorkCard::Unread(face.clone()));
-                return match read.outcome {
-                    Ok(Outcome::Title(Some(_))) | Err(_) => read,
-                    Ok(Outcome::Title(None) | Outcome::Failed(_)) => self.resolve(before),
-                };
-            }
-            WorkCard::Corrected(text) => (text.clone(), true, None),
-            WorkCard::Read(card) => (card.title.clone(), false, None),
-            // An unreadable card is read again from a later frame; the controls window says
-            // why the reader fails.
-            WorkCard::Unread(face) => match self.reader.read(&riemann_vision::ocr_input(&face.title)) {
-                Ok(text) => (text, false, face.color),
-                Err(
-                    SourceError::Unavailable(_)
-                    | SourceError::Timeout
-                    | SourceError::Status(_)
-                    | SourceError::Invalid(_),
-                ) => {
-                    return Resolved { text: None, outcome: Ok(Outcome::Title(None)) };
-                }
-            },
-        };
-        let text: String = text.trim().chars().take(MAX_TITLE_CHARS).collect();
-        if text.is_empty() {
-            return Resolved { text: None, outcome: Ok(Outcome::Title(None)) };
-        }
-        let outcome = match self.lookup(&text, typed, color) {
-            Ok(title) => Ok(Outcome::Title(title)),
-            Err(AnalysisError::Source(error)) => Ok(Outcome::Failed(BackendFailure::of(&error))),
-            Err(error) => Err(error),
-        };
-        Resolved { text: Some(text), outcome }
-    }
-
-    fn lookup(
-        self,
-        text: &str,
-        typed: bool,
-        color: Option<riemann_vision::FrameColor>,
-    ) -> Result<CardTitle, AnalysisError> {
-        let text = text.to_owned();
-        // The screen shows the game's language; the player may type in their own.
-        let reading = self.work.reading.backend();
-        let player = self.work.locale.backend();
-        // Picked from the list of all of them.
-        if typed && self.mapping.augment_names.contains_key(&text) {
-            let name = self.mapping.augment_name(&text, player);
-            return Ok(Some((text, name)));
-        }
-        let languages: &[&str] = if typed && player != reading { &[reading, player] } else { &[reading] };
-        if let Some(exact) = languages.iter().find_map(|locale| self.mapping.augment_titled(locale, &text, color)) {
-            return Ok(Some(exact));
-        }
-        self.current.check()?;
-        // The backend matches an augment in every language at once.
-        self.ask(if typed { "auto" } else { self.mapping.language(self.work.reading) }, &text)
-    }
-
-    /// The backend's fuzzy match, for a read with a typo or a lost accent.
-    fn ask(self, locale: &str, text: &str) -> Result<CardTitle, AnalysisError> {
-        let request = ResolveRequest { mode: self.work.game.mode, locale, text };
-        let resolved = self.backend.resolve_augment(&request)?;
-        let snapshot = resolved.snapshot_id.as_deref().ok_or_else(|| contract("a resolve names no snapshot"))?;
-        same_snapshot(&self.mapping.snapshot_id, snapshot)?;
-        Ok(resolved.into_match())
-    }
-}
-
 fn contract(message: &str) -> AnalysisError {
     AnalysisError::Source(SourceError::Invalid(message.to_owned()))
 }
@@ -321,22 +169,23 @@ pub(super) fn augments(
 ) -> Result<Offered, AnalysisError> {
     let snapshot = rows.mapping.snapshot_id.as_str();
     let resolver = Resolver { work, backend, reader, mapping: rows.mapping, current };
-    let settled = Settled::of(resolver.each(&offer.cards))?;
+    let settled = Settled::of(resolver.each(&offer.cards), &work.chosen, rows.mapping)?;
     current.check()?;
     let ids = settled.ids();
     let doubts = settled.doubts(&work.chosen);
     let valid = ids.len() >= 2 && doubts.is_empty();
-    let partial = ids.len() < settled.cards.len();
+    let partial = settled.unread() > 0;
     let status = match (valid, partial) {
+        (false, false) if ids.is_empty() && !settled.shards.is_empty() => OfferStatus::NoAugments,
         (false, _) => OfferStatus::CheckTitles,
         (true, false) => OfferStatus::Ready,
         (true, true) => OfferStatus::SomeUnreadable,
     };
     let mut offered = settled.offered(partial, status, doubts);
-    if !valid || work.chosen.len() >= MAX_AUGMENTS {
+    if !valid || work.chosen.len() >= MAX_CHOSEN {
         return Ok(offered);
     }
-    let slot_index = u32::try_from(work.chosen.len() + 1).unwrap_or(u32::MAX);
+    let slot_index = u32::try_from((work.chosen.len() + 1).min(LAST_SLOT)).unwrap_or(u32::MAX);
     let request = AugmentsRequest { context, slot_index, offered_augments: &ids, top_item_pivots_k: ITEMS_AFTER };
     let ranked = backend.augments(&request)?;
     current.check()?;
@@ -387,11 +236,6 @@ fn badge(index: usize, ranked: &[AugmentRecommendation], position: usize, partia
             games: trio.games,
         }),
     }
-}
-
-/// A retry may also mend what broke.
-fn worst(seen: Option<BackendFailure>, failure: BackendFailure) -> Option<BackendFailure> {
-    Some(if seen == Some(BackendFailure::Retry) { BackendFailure::Retry } else { failure })
 }
 
 /// Each resolved id's card. The caller checked that the ranking returned exactly these ids.

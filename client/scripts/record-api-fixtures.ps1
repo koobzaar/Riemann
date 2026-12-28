@@ -51,6 +51,8 @@ $arena | Add-Member NoteProperty removal $true
 Save "arena_removal" POST "/v1/arena/recommend" $arena
 Save "resolve_augment" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Inventor Apex" }
 Save "resolve_augment_unresolved" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Cora sem do" }
+# Two augments are called "Ataque Duplo": the text, here with a typo, cannot say which.
+Save "resolve_augment_ambiguous" POST "/v1/resolve/augment" @{ mode = "aram_mayhem"; locale = "pt_br"; text = "Ataque Dupio" }
 Save "items_opening" POST "/v1/recommend/items" @{
     mode = "aram_mayhem"; champion_id = "ryze"; current_items = @(); item_pool = "shop"; plan_depth = 3
     top_k = 5; locale = "pt_br"; chosen_augments = @("apex_inventor"); enemies = $enemies; player_stats = $stats

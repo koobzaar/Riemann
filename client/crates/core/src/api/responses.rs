@@ -53,15 +53,40 @@ pub struct Resolved {
     pub resolved: bool,
     pub canonical_id: Option<String>,
     pub display_name: Option<String>,
+    /// Why, as the backend words it.
+    #[serde(default, deserialize_with = "lenient")]
+    pub reason: String,
+    /// The names closest to the text, the closest first. An older backend sends none.
+    #[serde(default, deserialize_with = "lenient")]
+    pub candidates: Vec<Candidate>,
+}
+
+/// A name close to a text, and how close.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Candidate {
+    pub canonical_id: String,
+    pub display_name: String,
+    pub confidence: f64,
 }
 
 impl Resolved {
-    /// `(canonical id, display name)` when the text matched.
-    pub fn into_match(self) -> Option<(String, String)> {
-        match (self.resolved, self.canonical_id, self.display_name) {
-            (true, Some(id), Some(name)) if !id.is_empty() && !name.is_empty() => Some((id, name)),
-            _ => None,
+    /// Every `(canonical id, display name)` the text may be: the one it matched, or, when the
+    /// backend could not tell which, the ones exactly as close to it as each other. Two augments
+    /// of one name are so to any reading of it; what else the card shows tells them apart. A text
+    /// only nearly as close to two names is close to neither.
+    pub fn into_matches(self) -> Vec<(String, String)> {
+        let named = |id: &str, name: &str| !id.is_empty() && !name.is_empty();
+        if self.resolved {
+            let one = self.canonical_id.zip(self.display_name).filter(|(id, name)| named(id, name));
+            return one.into_iter().collect();
         }
+        let closest = self.candidates.first().map_or(0.0, |first| first.confidence);
+        let tied: Vec<_> = (self.candidates.into_iter())
+            .take_while(|candidate| (candidate.confidence - closest).abs() < 1e-9)
+            .filter(|candidate| named(&candidate.canonical_id, &candidate.display_name))
+            .map(|candidate| (candidate.canonical_id, candidate.display_name))
+            .collect();
+        if self.reason == "ambiguous_match" && tied.len() > 1 { tied } else { Vec::new() }
     }
 }
 

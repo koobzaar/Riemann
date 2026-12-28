@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::{AugmentsResponse, Health, ItemsResponse, LiveMapping};
+use super::{AugmentsResponse, Health, ItemsResponse, LiveMapping, Resolved};
 use crate::{arena::Decision, testing::fixture};
 
 /// Whether the client still reads the answer recorded as `name`, changed to `answer`.
@@ -12,6 +12,7 @@ fn reads(name: &str, answer: Value) -> bool {
         "live_mapping_aram_mayhem" => serde_json::from_value::<LiveMapping>(answer).is_ok(),
         "arena_preparation" => serde_json::from_value::<Decision>(answer).is_ok(),
         "augments" => serde_json::from_value::<AugmentsResponse>(answer).is_ok(),
+        "resolve_augment_ambiguous" => serde_json::from_value::<Resolved>(answer).is_ok(),
         _ => serde_json::from_value::<ItemsResponse>(answer).is_ok(),
     }
 }
@@ -31,6 +32,9 @@ fn a_detail_missing_or_in_another_shape_never_costs_the_whole_answer() {
         ("items_post_core", "/defense/enemies/0", "champion_id"),
         ("items_post_core", "/defense/enemies/0", "damage_type"),
         ("items_post_core", "/sell_suggestions/0", "replacement_score"),
+        ("resolve_augment_ambiguous", "", "reason"),
+        ("resolve_augment_ambiguous", "", "candidates"),
+        ("resolve_augment_ambiguous", "/candidates/0", "confidence"),
         ("augments", "/recommendations/0", "physical_metrics"),
         ("augments", "/recommendations/0/top_item_pivots/0", "composite_score"),
         ("augments", "/recommendations/0/trio_matches/0", "missing_augment_ids"),
@@ -74,4 +78,22 @@ fn a_huge_number_breaks_the_answer_only_where_the_client_needs_it() {
     assert!(reads(answer.clone()), "fields of a newer backend");
     answer["recommendations"][0]["composite_score"] = json!(1e12);
     assert!(!reads(answer), "the score itself");
+}
+
+/// The backend cannot tell two augments of one name apart by the text: it names both, as close to
+/// the text as each other, and the client tells them apart by what else the card shows.
+#[test]
+fn a_text_the_backend_cannot_settle_names_the_augments_that_it_may_be() {
+    let matches = |name: &str| {
+        let ids = fixture::<Resolved>(name).into_matches().into_iter().map(|(id, _)| id);
+        ids.collect::<Vec<_>>()
+    };
+    assert_eq!(matches("resolve_augment"), ["apex_inventor"]);
+    assert_eq!(matches("resolve_augment_ambiguous"), ["double_strike", "dual_wield"], "read with a typo");
+    assert!(matches("resolve_augment_unresolved").is_empty(), "close to nothing");
+
+    let mut near: Value = fixture("resolve_augment_ambiguous");
+    near["candidates"][1]["confidence"] = json!(0.9);
+    let near: Resolved = serde_json::from_value(near).expect("matches the contract");
+    assert!(near.into_matches().is_empty(), "nearly as close to two names is close to neither");
 }

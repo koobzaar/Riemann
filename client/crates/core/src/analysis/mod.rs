@@ -3,6 +3,7 @@
 //! thread; `Current::check` stops it as soon as the engine has moved on.
 
 mod arena;
+mod cards;
 mod catalog;
 mod items;
 mod offer;
@@ -20,9 +21,10 @@ use std::{
 };
 
 pub use arena::LastDecision;
+pub use cards::CardTitle;
 pub use catalog::Catalog;
 pub use items::{BuildOption, Items, LastItems, MAX_ITEMS, Matchup, TearOffer};
-pub use offer::{BackendFailure, Badge, CardTitle, Doubt, OfferStatus, Offered, Pivot, Trio};
+pub use offer::{BackendFailure, Badge, Doubt, MAX_CHOSEN, OfferStatus, Offered, Pivot, Trio};
 pub use rows::{ItemRow, TEAR_ID, TearState};
 pub(crate) use rows::{grown_from, stacking};
 pub use sales::Sale;
@@ -58,6 +60,9 @@ impl Face {
 pub enum WorkCard {
     /// Resolved by an earlier analysis of the same card: `(id, name)`, not read again.
     Known(String, String),
+    /// Found to be a stat shard by an earlier analysis, by the name read on it: not read again
+    /// either.
+    Shard(String),
     /// The same for an Arena card: its text, which the evaluator resolves.
     Read(crate::arena::Card),
     /// The title the player typed, used instead of the image.
