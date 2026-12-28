@@ -95,13 +95,13 @@ impl Sampler {
         }
         let client = Size::new(width, height);
         if profiles == ARENA
-            && client.is_supported()
+            && client.has_measured_hud()
             && let Some(open) = self.scoreboard(screen, frames, now, bounds, client)
         {
             return open;
         }
         let seen = self.panel(screen, frames, profiles, now, bounds, client);
-        if profiles != ARENA || !client.is_supported() || now < self.hud_after {
+        if profiles != ARENA || !client.has_measured_hud() || now < self.hud_after {
             return seen;
         }
         let Capture::Seen { panel, .. } = seen else {

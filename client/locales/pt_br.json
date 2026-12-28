@@ -434,7 +434,7 @@
   "status.unsupported_mode": "Este modo não tem dicas: só ARAM: Caos e Arena",
   "status.backend_unavailable": "O servidor do Riemann não responde. Tentando de novo.",
   "status.live_unavailable": "A partida não responde. Tentando de novo.",
-  "status.unsupported_layout": "O League precisa estar sem bordas em 1920×1080 ou 2560×1440",
+  "status.unsupported_layout": "O League precisa estar sem bordas, em 1024×768 ou mais",
   "status.invalid_match": "O jogo mandou algo que o Riemann não entende",
   "status.catalog_missing": "Campeão ou item fora do catálogo do servidor",
   "status.no_augment": "Augment não encontrado: {text}",

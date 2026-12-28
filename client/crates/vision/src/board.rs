@@ -203,7 +203,7 @@ impl Place {
 }
 
 pub fn inspect(frame: &Frame<'_>, icons: &[Icon], cursor: Option<(i32, i32)>) -> Option<Board> {
-    if !frame.client().is_supported() {
+    if !frame.client().has_measured_hud() {
         return None;
     }
     let scale = f64::from(frame.client().height) / MEASURED_HEIGHT;

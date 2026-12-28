@@ -434,7 +434,7 @@
   "status.unsupported_mode": "此模式没有推荐：仅支持海克斯大乱斗和斗魂竞技场",
   "status.backend_unavailable": "Riemann 服务器没有响应。正在重试。",
   "status.live_unavailable": "对局没有响应。正在重试。",
-  "status.unsupported_layout": "英雄联盟需要设为无边框模式，分辨率 1920×1080 或 2560×1440",
+  "status.unsupported_layout": "英雄联盟需要设为无边框模式，分辨率不低于 1024×768",
   "status.invalid_match": "游戏返回了 Riemann 无法读取的内容",
   "status.catalog_missing": "服务器目录中缺少该英雄或装备",
   "status.no_augment": "没有这个强化符文：{text}",

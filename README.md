@@ -115,7 +115,7 @@ On that scale, +5.4 is 55.4%. The odds of a real match also depend on the player
 
 ## Install
 
-You need **Windows 10 or 11** and League in **Borderless** mode at **1920×1080** or **2560×1440**.
+You need **Windows 10 or 11** and League in **Borderless** mode, at **1024×768** or larger. Riemann is measured at **1920×1080** and **2560×1440**. At any other size or shape it finds the cards where the game's own layout puts them, and in Arena it does not read the round, team health or scoreboard.
 
 1. [Download the installer](https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe) and run it. It installs for your user account. Windows may show a SmartScreen warning because the installer has no Windows publisher certificate.
 2. Open Riemann. Its window says whether the overlay is on, and it stays in the system tray after you close it. Language, theme and the size of the overlay are there too.

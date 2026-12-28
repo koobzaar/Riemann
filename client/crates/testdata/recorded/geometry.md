@@ -9,6 +9,31 @@ The frame sources are local Outplayed recordings.
 | Mayhem, 2026-11-23, match beginning around 20:34 | 00:19 open, 00:32 first card rerolled, 00:45 shop | (82,64,190,241), (205,64,313,241), (328,64,436,241), (451,64,559,241) | (91,134,181,155), (214,134,304,155), (337,134,427,155), (460,134,550,155) |
 | Mayhem three-card, 2026-11-29, 2560×1440, panels at 05:29, 08:48 and 13:45 | the crops in this folder | `MAYHEM_THREE` = (143,64,251,241), (266,64,374,241), (389,64,497,241) | (152,134,242,155), (275,134,365,155), (398,134,488,155) |
 
+## Clients of other sizes and shapes
+
+Every rectangle above was measured in 16:9, at 1920×1080 and 2560×1440. For any other client the
+cards are placed as the game's own layout says (`riemann_vision::Placement`), read from the game
+files of patch 16.24, not measured on a frame:
+
+- `game/clientstates/gameplay/ux/lol/kiwi/kiwiaugmentselection/uibase` (Mayhem) and
+  `.../cherry/augmentselection/uibase` (Arena) give every element of the panel
+  `SourceResolutionWidth` 1600, `SourceResolutionHeight` 1200, the anchor `[0.5, 1.0]` and
+  `IgnoreGlobalScale`: a 4:3 canvas as tall as the client, hung from the middle of its bottom
+  edge, that the HUD scale of the options does not change.
+- The 640×360 frame of this file is that canvas at 0.3 with 80 more on each side. The four cards
+  of Mayhem reach from 82 to 559: the canvas, 80 to 560, to within 2.
+- So a wider or a narrower client moves the cards sideways and never stretches them, and a
+  larger or a smaller one scales them by its height. At 16:9 this is the scaling that was measured.
+- A client narrower than 4:3 (1280×1024) is taken to fit the canvas to its width. Nothing in the
+  files says so, and no such frame was recorded.
+
+Text is read at the size of the two measured clients: a title from a smaller or a larger client
+is resized to the nearest of them first (`crates/vision/src/text.rs`). The recorded frames
+resized to other clients are what the tests read (`a_client_of_another_size_or_shape...` in
+`crates/vision/tests/recorded.rs`), and `cargo run -p riemann-sources --example read_sizes` shows
+how Windows OCR reads them. The HUD and the scoreboard of Arena are read only at the two measured
+sizes: their place in another shape is not known, and their small numbers do not survive a resizing.
+
 ## What the game draws around the overlay (1080p pixels)
 
 `app/ui/src/overlay/layout.ts` places the overlay clear of these, and `layout.test.ts` checks it.
