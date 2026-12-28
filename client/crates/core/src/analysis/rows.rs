@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::{price::left_to_pay, scored::Scored};
+use super::scored::Scored;
 use crate::{
     api::{ItemRecommendation, LiveMapping},
     i18n::Locale,
@@ -76,8 +76,8 @@ pub struct ItemRow {
     pub owned: bool,
     /// For an item built from a Tear that has not transformed, where the mode sells the Tear.
     pub tear: Option<TearState>,
-    /// The gold left to pay with the components in the bag. `None`: the price is not known.
-    pub cost: Option<u32>,
+    /// The whole price, components included. `None`: not known.
+    pub price: Option<u32>,
     /// Only a variant of the core, not a step of it.
     pub variant_only: bool,
     /// The chosen augment that lifts this item most.
@@ -94,14 +94,12 @@ pub struct ItemRow {
 pub(super) struct RowMaker<'a> {
     pub(super) mapping: &'a LiveMapping,
     pub(super) locale: Locale,
-    /// The canonical items in the bag, components included.
-    inventory: &'a [String],
     sells_tear: bool,
 }
 
 impl<'a> RowMaker<'a> {
-    pub(super) fn new(mapping: &'a LiveMapping, locale: Locale, inventory: &'a [String]) -> Self {
-        Self { mapping, locale, inventory, sells_tear: mapping.item_names.contains_key(TEAR_ID) }
+    pub(super) fn new(mapping: &'a LiveMapping, locale: Locale) -> Self {
+        Self { mapping, locale, sells_tear: mapping.item_names.contains_key(TEAR_ID) }
     }
 
     pub(super) fn names(&self) -> Names<'a> {
@@ -119,7 +117,7 @@ impl<'a> RowMaker<'a> {
             icon: self.mapping.icon(id).map(str::to_owned),
             owned: false,
             tear: (self.sells_tear && built_from_tear(id)).then_some(TearState::Buy),
-            cost: left_to_pay(id, self.inventory, self.mapping),
+            price: self.mapping.item_prices.get(id).copied(),
             variant_only: false,
             augment: None,
             required: false,
@@ -180,7 +178,7 @@ mod tests {
         let mapping: LiveMapping = fixture("live_mapping_aram_mayhem");
         let states = |inventory: &[&str], path: &[(&str, bool)]| -> Vec<Option<TearState>> {
             let inventory: Vec<String> = inventory.iter().map(|id| (*id).to_owned()).collect();
-            let maker = RowMaker::new(&mapping, Locale::get("en_us"), &inventory);
+            let maker = RowMaker::new(&mapping, Locale::get("en_us"));
             let mut rows: Vec<ItemRow> =
                 path.iter().map(|(id, owned)| ItemRow { owned: *owned, ..maker.item(id) }).collect();
             follow_tears(&mut rows, &inventory);
@@ -209,7 +207,7 @@ mod tests {
         set(&mut recorded["recommendations"][0], 0.0, 0.0, -0.4);
         set(&mut recorded["recommendations"][1], 0.0, 0.2, 0.2);
         let response: ItemsResponse = serde_json::from_value(recorded).expect("still the contract");
-        let rows = RowMaker::new(&mapping, Locale::get("pt_br"), &[]).ranked(&response.recommendations);
+        let rows = RowMaker::new(&mapping, Locale::get("pt_br")).ranked(&response.recommendations);
         assert_eq!(rows[0].scored, None, "the floor of a slot nobody bought it in");
         let by_effects = rows[1].scored.as_ref().expect("its effects back it");
         assert_eq!((&by_effects.games, by_effects.range), (&None, None));

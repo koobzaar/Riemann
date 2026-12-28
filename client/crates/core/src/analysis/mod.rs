@@ -6,7 +6,6 @@ mod arena;
 mod catalog;
 mod items;
 mod offer;
-mod price;
 mod rows;
 mod sales;
 mod scored;
@@ -240,7 +239,7 @@ impl Analyzer {
             }
             context => context.map_err(|error| AnalysisError::Match(error, Arc::clone(mapping)))?,
         };
-        let rows = rows::RowMaker::new(mapping, work.locale, &context.current_items);
+        let rows = rows::RowMaker::new(mapping, work.locale);
         let backend = self.backend.as_ref();
         let reader = self.reader.as_ref();
         let wants_items = work.display != DisplayState::Hidden;

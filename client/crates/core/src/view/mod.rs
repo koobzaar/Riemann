@@ -9,6 +9,7 @@ mod gold;
 mod offer;
 mod panel;
 mod piece;
+mod price;
 #[cfg(test)]
 mod tests;
 mod why;
@@ -142,12 +143,14 @@ pub struct Lead<'a> {
 }
 
 /// The overlay for `analysis`. `cards`: the offered cards, left to right, each with whether the
-/// analysis is about it. Written in the analysis' language, so a view never mixes two.
+/// analysis is about it. `bag`: the numbers of the items held now, which the analysis may not have
+/// seen yet, as `around` has the gold. Written in the analysis' language, so a view never mixes two.
 pub fn compose(
     analysis: Option<&Analysis>,
     cards: &[(DesignRect, bool)],
     lead: Lead<'_>,
     around: Around,
+    bag: &[u32],
     locale: Locale,
 ) -> View {
     let locale = analysis.map_or(locale, |analysis| analysis.locale);
@@ -159,7 +162,7 @@ pub fn compose(
         ..View::default()
     };
     let Some(analysis) = analysis else { return view };
-    let pen = Pen::new(&analysis.catalog, locale).calling(&analysis.champions);
+    let pen = Pen::new(&analysis.catalog, locale).calling(&analysis.champions).holding(bag);
     let badged: Vec<Option<DesignRect>> = cards.iter().map(|(card, ranked)| ranked.then_some(*card)).collect();
     if let Some(result) = &analysis.arena {
         arena::compose(result, &badged, around, pen, &mut view);

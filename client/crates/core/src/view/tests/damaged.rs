@@ -120,7 +120,7 @@ fn mayhem(seed: u64, locale: Locale) -> Option<View> {
         revision: Arc::new(AtomicU64::new(1)),
     };
     let analysis = analyzer.run(&work).ok()?;
-    Some(compose(Some(&analysis), &on_screen, lead, around, locale))
+    Some(compose(Some(&analysis), &on_screen, lead, around, bag, locale))
 }
 
 fn arena_round(seed: u64, locale: Locale) -> Option<View> {

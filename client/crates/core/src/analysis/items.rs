@@ -99,7 +99,7 @@ impl Items {
 
     /// This panel with `id` as the next to buy, as the player wants it.
     pub(crate) fn leading_with(&self, id: &str, mapping: &LiveMapping, locale: Locale) -> Self {
-        let rows = RowMaker::new(mapping, locale, &self.bag);
+        let rows = RowMaker::new(mapping, locale);
         let known = self.shop.iter().chain(&self.path).find(|row| row.id == id && !row.owned);
         let first = known.cloned().unwrap_or_else(|| rows.item(id));
         let rest = self.shop.iter().filter(|row| row.id != id).cloned();
@@ -133,7 +133,7 @@ impl Items {
 
     /// This panel with the build `ids` picked, for the moment until its analysis arrives.
     pub(crate) fn following(&self, ids: &[String], mapping: &LiveMapping, locale: Locale) -> Self {
-        let rows = RowMaker::new(mapping, locale, &self.bag);
+        let rows = RowMaker::new(mapping, locale);
         let left: Vec<&String> = ids.iter().filter(|id| !held(self.owned(), id)).collect();
         let mut shop = picks(self.shop.clone(), &left, &rows);
         // The backend opens a build with its first item, however the others rank.

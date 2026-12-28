@@ -100,11 +100,15 @@ pub fn cards(count: usize) -> Vec<DesignRect> {
 }
 
 impl Moment {
-    pub fn analysis(&self, locale: Locale) -> Analysis {
-        let number = |id: &str| {
-            let known = MAYHEM.items.iter().filter(|(_, item)| item.as_str() == id).map(|(number, _)| *number);
+    fn bag_numbers(&self) -> Vec<u32> {
+        let number = |id: &&str| {
+            let known = MAYHEM.items.iter().filter(|(_, item)| item.as_str() == *id).map(|(number, _)| *number);
             known.min().unwrap_or_else(|| panic!("{id} is an item of the game"))
         };
+        self.bag.iter().map(number).collect()
+    }
+
+    pub fn analysis(&self, locale: Locale) -> Analysis {
         let work = Work {
             revision: 1,
             arena: None,
@@ -114,7 +118,7 @@ impl Moment {
                 called: std::collections::BTreeMap::new(),
                 alias: self.champion.into(),
                 champion: self.champion.into(),
-                items: self.bag.iter().map(|id| number(id)).collect(),
+                items: self.bag_numbers(),
                 crit: None,
                 clock: 700.0,
                 is_dead: !self.around.minimized,
@@ -163,8 +167,13 @@ impl Moment {
     }
 
     pub fn view_with(&self, on_screen: &[(DesignRect, bool)], locale: Locale) -> View {
+        self.view_of(&self.analysis(locale), on_screen, locale)
+    }
+
+    /// With an `analysis` that may be of another moment.
+    pub fn view_of(&self, analysis: &Analysis, on_screen: &[(DesignRect, bool)], locale: Locale) -> View {
         let around = Around { gold: self.gold, ..self.around };
-        compose(Some(&self.analysis(locale)), on_screen, self.lead, around, locale)
+        compose(Some(analysis), on_screen, self.lead, around, &self.bag_numbers(), locale)
     }
 }
 

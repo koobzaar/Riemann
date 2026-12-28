@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use super::price::Price;
 use crate::{
     analysis::{ItemRow, TEAR_ID, TearState},
     api::{EntityKind, LiveMapping, readable_id},
@@ -69,7 +70,7 @@ pub enum Place {
 pub struct Slot {
     pub piece: Option<Piece>,
     pub place: Place,
-    /// The share of its price the player holds, in percent.
+    /// The share of its price the player holds in components and gold, in percent.
     pub ring: Option<u32>,
     pub coin: Option<Coin>,
 }
@@ -85,15 +86,25 @@ pub(super) struct Pen<'a> {
     pub l: Locale,
     /// What the game calls the champions of the match, by id.
     called: Option<&'a BTreeMap<String, String>>,
+    /// The numbers of the items the player holds now.
+    bag: &'a [u32],
 }
 
 impl<'a> Pen<'a> {
     pub fn new(mapping: &'a LiveMapping, locale: Locale) -> Self {
-        Self { names: Names { mapping, locale }, l: locale, called: None }
+        Self { names: Names { mapping, locale }, l: locale, called: None, bag: &[] }
     }
 
     pub fn calling(self, called: &'a BTreeMap<String, String>) -> Self {
         Self { called: Some(called), ..self }
+    }
+
+    pub fn holding(self, bag: &'a [u32]) -> Self {
+        Self { bag, ..self }
+    }
+
+    pub fn price(self, item: &str, whole: Option<u32>) -> Option<Price> {
+        Price::of(item, whole?, self.bag, self.names.mapping)
     }
 
     pub fn piece(self, id: &str, kind: EntityKind) -> Piece {

@@ -9,7 +9,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sale {
     pub sell: ItemRow,
-    /// Its `cost` is what is left to pay once the old item is sold.
+    /// Its `price` is less what the old item sells for.
     pub buy: ItemRow,
     pub trigger: SwapTrigger,
     pub net: Points,
@@ -27,7 +27,7 @@ pub(super) fn sale(suggestion: &SellSuggestion, shop: &[ItemRow], rows: &RowMake
     };
     Some(Sale {
         sell: rows.owned(&suggestion.sell_item_id),
-        buy: ItemRow { cost: Some(suggestion.net_gold_cost), ..bought },
+        buy: ItemRow { price: Some(suggestion.net_gold_cost), ..bought },
         trigger: suggestion.trigger,
         net,
         account: account.after_selling(&suggestion.sell_item_id, net),

@@ -143,6 +143,8 @@ struct ViewKey {
     /// scoreboard is not over it.
     cards: Vec<(Rect, bool)>,
     around: Around,
+    /// The items held. They change in the same reading as the gold they cost.
+    bag: Vec<u32>,
 }
 
 #[derive(Debug, Default)]
@@ -201,6 +203,7 @@ impl Engine {
                 gold: session.game.as_ref().map_or(0, Match::whole_gold),
                 silence: self.silence(now),
             },
+            bag: session.game.as_ref().map_or_else(Vec::new, |game| game.items.clone()),
         };
         let view = (self.sent.view_key.as_ref() != Some(&view_key)).then(|| self.view(&view_key));
         Outputs { view_key, view, controls: self.controls(), capture: self.capture_order(), reading: self.reading() }
@@ -228,7 +231,7 @@ impl Engine {
             replaced: self.moved().map(|(item, _)| item.as_str()),
         };
         let analysis = self.session.shown.as_ref().map(|shown| shown.analysis.as_ref());
-        compose(analysis, &cards, lead, key.around, self.locale)
+        compose(analysis, &cards, lead, key.around, &key.bag, self.locale)
     }
 
     pub fn status(&self) -> Status {

@@ -28,9 +28,9 @@ impl Panel<'_> {
             } else {
                 offer.tear.name.clone()
             },
-            text: match offer.tear.cost {
-                Some(cost) => {
-                    let price = l.tf("panel.price", &[("gold", &whole(l, cost))]);
+            text: match self.price(&offer.tear) {
+                Some(price) => {
+                    let price = l.tf("panel.price", &[("gold", &whole(l, price.left()))]);
                     format!("{price}{}{stacks}", l.t("text.next"))
                 }
                 None => stacks,

@@ -7,6 +7,7 @@ use super::{
     Around, Lead, against, gold,
     panel::{Axis, Body, Hero, Main, PanelView, Rival, Rivals, SaleView, Step, Steps, Strip, Track},
     piece::{Pen, Place, Scale, Slot, of},
+    price::Price,
     why::{self, WhyCard},
 };
 use crate::{
@@ -91,8 +92,12 @@ impl Panel<'_> {
         self.items.shop.first().filter(|_| !self.items.complete)
     }
 
+    fn price(&self, row: &ItemRow) -> Option<Price> {
+        self.pen.price(&row.id, row.price)
+    }
+
     fn slot(&self, row: &ItemRow) -> Slot {
-        self.pen.slot(row, Place::Next, gold::ring(row.cost, self.gold))
+        self.pen.slot(row, Place::Next, gold::ring(self.price(row), self.gold))
     }
 
     fn body(&self) -> Body {
@@ -122,7 +127,7 @@ impl Panel<'_> {
             return strip(Some(first.slot), first.name, first.text, cost == Some(100));
         }
         if let Some(next) = self.next() {
-            let line = gold::line(next.cost, self.gold, l);
+            let line = gold::line(self.price(next), self.gold, l);
             let ready = line.as_ref().is_some_and(|line| line.ready);
             let gain = || next.scored.as_ref().map(|scored| l.tf("panel.gain", &[("value", &scored.gain.text(l))]));
             let detail = line.map(|line| line.text).or_else(gain).unwrap_or_default();
@@ -200,7 +205,7 @@ impl Panel<'_> {
             value: scored.map(|scored| scored.gain.text(l)).unwrap_or_default(),
             tone: scored.map_or(Tone::Zero, |scored| scored.gain.tone()),
             unit: l.t("panel.unit").to_owned(),
-            gold: gold::line(row.cost, self.gold, l),
+            gold: gold::line(self.price(row), self.gold, l),
             reason: self.reason(row),
             tie: row.tied_with.as_ref().map(|other| l.tf("panel.tied_with", &[("item", other)])),
         }
@@ -303,7 +308,7 @@ impl Panel<'_> {
             tone: sale.net.tone(),
             title: l.tf("panel.sell_and_buy", &names),
             text: l.tf(text, &names),
-            gold: gold::line(sale.buy.cost, self.gold, l),
+            gold: gold::line(self.price(&sale.buy), self.gold, l),
         }
     }
 

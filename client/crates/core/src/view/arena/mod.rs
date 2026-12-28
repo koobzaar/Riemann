@@ -12,6 +12,7 @@ use super::{
     gold::whole,
     panel::Held,
     piece::{Pen, Piece, Shape, named},
+    price::Price,
 };
 use crate::{
     api::ItemClass,
@@ -109,8 +110,8 @@ impl<'a> Arena<'a> {
         route.map(String::as_str).filter(|id| !mine.contains(id)).collect()
     }
 
-    fn price(&self, id: &str) -> Option<u32> {
-        self.pen.names.mapping.item_prices.get(id).copied()
+    fn price(&self, id: &str) -> Option<Price> {
+        self.pen.price(id, self.pen.names.mapping.item_prices.get(id).copied())
     }
 
     /// An augment held: every name while several share the icon.

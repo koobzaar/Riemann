@@ -114,7 +114,7 @@ fn no_card_is_said_to_move_what_the_player_or_the_overlay_put_first() {
     assert!(held.is_some(), "a tie");
     analysis.items = held;
     let on_screen: Vec<(DesignRect, bool)> = cards(3).into_iter().map(|card| (card, true)).collect();
-    let view = compose(Some(&analysis), &on_screen, Lead::default(), Around::default(), l);
+    let view = compose(Some(&analysis), &on_screen, Lead::default(), Around::default(), &[], l);
     assert_eq!(texts(&view), same, "Infinity Edge was first without any card");
 }
 

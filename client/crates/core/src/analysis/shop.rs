@@ -318,7 +318,7 @@ mod tests {
         let mut boots: ItemsResponse = fixture("items_boots");
         boots.recommendations[0].score.effective_sample_size = f64::NAN;
         let unknown = boots.recommendations[0].item_id.clone();
-        let rows = most_played_boots(&boots, &RowMaker::new(&mapping, Locale::get("en_us"), &[]));
+        let rows = most_played_boots(&boots, &RowMaker::new(&mapping, Locale::get("en_us")));
         let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids[..2], ["sorcerer_s_shoes", "mercury_s_treads"]);
         assert_eq!(ids.last(), Some(&unknown.as_str()));

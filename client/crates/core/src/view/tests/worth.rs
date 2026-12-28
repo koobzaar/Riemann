@@ -49,7 +49,15 @@ const MAYHEM_AUGMENTS: &str =
     "https://raw.communitydragon.org/16.24/plugins/rcp-be-lol-game-data/global/default/assets/ux/kiwi/augments/icons";
 
 /// The recorded Arena catalog, the one that knows the icons of augments and champions.
-pub static ARENA: LazyLock<Arc<LiveMapping>> = LazyLock::new(|| Arc::new(fixture("live_mapping_arena")));
+pub static ARENA: LazyLock<Arc<LiveMapping>> = LazyLock::new(|| {
+    let mut catalog: LiveMapping = fixture("live_mapping_arena");
+    // The recording lacks the components of what these rounds suggest.
+    catalog.items.insert(3057, "sheen".into());
+    catalog.item_classes.insert("sheen".into(), crate::api::ItemClass::Component);
+    catalog.item_prices.insert("sheen".into(), 900);
+    catalog.item_components.insert("trinity_force".into(), vec!["sheen".into()]);
+    Arc::new(catalog)
+});
 
 pub static MAYHEM: LazyLock<LiveMapping> = LazyLock::new(|| {
     let mut catalog: LiveMapping = fixture("live_mapping_aram_mayhem");

@@ -31,6 +31,17 @@ fn the_legendary_to_save_for_leads_over_what_the_gold_already_buys() {
 }
 
 #[test]
+fn a_component_counts_in_the_arena_too() {
+    let ring = |bag, gold| {
+        let Main::Buy(hero) = track(&Moment { bag, gold, ..SAVING }).main else { panic!("something to buy") };
+        (hero.slot.ring, hero.gold.map(|line| line.text))
+    };
+    let expected = (Some(60), Some("faltam 1.000 de ouro".to_owned()));
+    assert_eq!(ring(&["guardian_s_hammer"], 1500), expected);
+    assert_eq!(ring(&["guardian_s_hammer", "sheen"], 600), expected);
+}
+
+#[test]
 fn a_sale_counts_the_gold_it_gives_back() {
     let sale = |gold| {
         let Main::Sale(sale) = track(&Moment { gold, ..moment("arena_swap") }).main else { panic!("a sale") };

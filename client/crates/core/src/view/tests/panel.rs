@@ -64,6 +64,21 @@ fn a_component_in_the_bag_is_not_paid_for_again() {
 }
 
 #[test]
+fn buying_a_component_empties_no_ring_even_before_the_next_analysis() {
+    let before = Moment { gold: 2200, ..DEAD };
+    let after = Moment { bag: &["yun_tal_wildarrows", "b_f_sword"], gold: 900, ..DEAD };
+    let drawn = |view: View| {
+        let Some(Body::Track(track)) = view.panel.map(|panel| panel.body) else { panic!("the shop") };
+        let Main::Buy(hero) = track.main else { panic!("something to buy") };
+        (hero.slot.ring, hero.gold.map(|line| line.text))
+    };
+    let expected = (Some(62), Some("faltam 1.300 de ouro".to_owned()));
+    assert_eq!(drawn(before.view(pt())), expected);
+    assert_eq!(drawn(after.view_of(&before.analysis(pt()), &[], pt())), expected, "the analysis is of before");
+    assert_eq!(drawn(after.view(pt())), expected);
+}
+
+#[test]
 fn a_tear_is_a_coin_on_the_item_it_becomes_from_the_purchase_to_the_transformation() {
     let first = |name: &str| track(&moment(name)).first.map(|first| (first.name, first.slot.ring));
     let coin = |name: &str, item: &str| coin(&track(&moment(name)).slots, item);

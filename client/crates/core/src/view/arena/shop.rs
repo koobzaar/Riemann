@@ -6,6 +6,7 @@ use super::{
         gold::{self, whole},
         panel::{Anvils, Body, Hero, Main, PanelView, Rival, Rivals, SaleView, Step, Steps, Strip, Tile, Tiles, Track},
         piece::{Piece, Place, Slot},
+        price::Price,
         why::WhyCard,
     },
     Arena,
@@ -58,11 +59,15 @@ impl<'a> Arena<'a> {
     }
 
     /// What an exchange costs once the old item is sold.
-    fn after_sale(buy: &Choice) -> Option<u32> {
-        Some(buy.cost.saturating_sub(buy.refund))
+    fn after_sale(&self, buy: &Choice) -> Option<Price> {
+        self.pen.price(&buy.id, Some(buy.cost.saturating_sub(buy.refund)))
     }
 
-    fn next(&self, piece: Piece, cost: Option<u32>) -> Slot {
+    fn cost(&self, buy: &Choice) -> Option<Price> {
+        self.pen.price(&buy.id, Some(buy.cost))
+    }
+
+    fn next(&self, piece: Piece, cost: Option<Price>) -> Slot {
         Slot { piece: Some(piece), place: Place::Next, ring: gold::ring(cost, self.around.gold), coin: None }
     }
 
@@ -105,17 +110,17 @@ impl<'a> Arena<'a> {
             Lead::Anvils => (
                 None,
                 l.t("arena.anvils").to_owned(),
-                Some(decision.run.anvil_cost),
+                Some(Price::plain(decision.run.anvil_cost)),
                 Some((l.t("arena.bought").to_owned(), whole(l, decision.run.purchased_anvils))),
             ),
             Lead::Swap { buy, .. } => {
                 let piece = self.piece(buy);
-                let cost = Self::after_sale(buy);
+                let cost = self.after_sale(buy);
                 (Some(piece.clone()), piece.name, cost, None)
             }
             Lead::Buy(buy) => {
                 let piece = self.piece(buy);
-                (Some(piece.clone()), piece.name, Some(buy.cost), None)
+                (Some(piece.clone()), piece.name, self.cost(buy), None)
             }
             Lead::Route(id) => {
                 let piece = self.pen.item(id);
@@ -158,7 +163,7 @@ impl<'a> Arena<'a> {
                 coin: None,
                 detail: self
                     .price(id)
-                    .map(|price| l.tf("panel.price", &[("gold", &whole(l, price))]))
+                    .map(|price| l.tf("panel.price", &[("gold", &whole(l, price.left()))]))
                     .unwrap_or_default(),
             })
             .collect();
@@ -234,7 +239,7 @@ impl<'a> Arena<'a> {
             Lead::Swap { sell, buy } => {
                 let (value, tone) = self.value(buy);
                 let (sell, piece) = (self.pen.item(sell), self.piece(buy));
-                let cost = Self::after_sale(buy);
+                let cost = self.after_sale(buy);
                 Main::Sale(SaleView {
                     title: l.tf("panel.sell_and_buy", &[("sell", &sell.name), ("buy", &piece.name)]),
                     text: l.tf("arena.sale_text", &[("refund", &whole(l, buy.refund)), ("loss", &whole(l, buy.loss))]),
@@ -249,11 +254,11 @@ impl<'a> Arena<'a> {
                 let (value, tone) = self.value(buy);
                 let reason = self.reason(buy);
                 Main::Buy(Hero {
-                    slot: self.next(self.piece(buy), Some(buy.cost)),
+                    slot: self.next(self.piece(buy), self.cost(buy)),
                     value,
                     tone,
                     unit: l.t(if buy.top4.is_some() { "arena.unit" } else { "arena.unit_power" }).to_owned(),
-                    gold: gold::line(Some(buy.cost), gold, l),
+                    gold: gold::line(self.cost(buy), gold, l),
                     reason: match self.record(buy) {
                         Some(record) => format!("{reason}{}{record}{}", l.t("text.next"), l.t("text.end")),
                         None => format!("{reason}{}", l.t("text.end")),
@@ -287,7 +292,7 @@ impl<'a> Arena<'a> {
             .map(|id| plain(self.pen.item(id), if sold == Some(*id) { Place::Out } else { Place::Owned }))
             .collect();
         let next = match lead {
-            Lead::Buy(buy) => Some(self.next(self.piece(buy), Some(buy.cost))),
+            Lead::Buy(buy) => Some(self.next(self.piece(buy), self.cost(buy))),
             Lead::Route(id) => Some(self.next(self.pen.item(id), self.price(id))),
             Lead::Anvils | Lead::Swap { .. } | Lead::Nothing => None,
         };

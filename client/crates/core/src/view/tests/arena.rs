@@ -584,6 +584,8 @@ impl Moment {
             .map(|index| DesignRect { left: at(index), top: 180.0, right: at(index) + 320.0, bottom: 708.0 })
             .map(|card| (card, true))
             .collect();
-        compose(Some(&analysis), &cards, Lead::default(), Around { gold: self.gold, ..self.around }, locale)
+        let analysed = analysis.arena.as_ref().expect("a round of Arena");
+        let bag = &analysed.request.players[analysed.request.active_index].items;
+        compose(Some(&analysis), &cards, Lead::default(), Around { gold: self.gold, ..self.around }, bag, locale)
     }
 }
