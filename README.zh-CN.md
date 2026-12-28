@@ -9,7 +9,7 @@
 <p>英雄联盟<b>海克斯大乱斗</b>（ARAM: Mayhem）和<b>斗魂竞技场</b>（Arena）的覆盖层工具。<br />
 它读取你正在打的这一局，显示该选哪个强化符文、下一件该买什么。</p>
 
-<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><img src="assets/readme/download-zh-CN.svg" alt="下载 Windows 版" height="54" /></a></p>
+<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe"><img src="assets/readme/download-zh-CN.svg" alt="下载 Windows 版" height="54" /></a></p>
 
 <p><sub>Windows · 免费 · 无需账号 · 16.24 版本 · <a href="#安装">安装</a> · <a href="MATH.md">数学原理（英文）</a> · <a href="https://github.com/koobzaar/Riemann/releases/latest">所有版本</a></sub></p>
 
@@ -117,7 +117,7 @@ S=A+M,\qquad \Delta=100\left(\sigma(S)-\tfrac{1}{2}\right)
 
 需要 **Windows 10 或 11**，英雄联盟设为**无边框**模式，分辨率 **1920×1080** 或 **2560×1440**。
 
-1. [下载安装程序](https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe)并运行。它只为当前用户安装。安装程序没有 Windows 发布者证书，所以 Windows 可能会弹出 SmartScreen 警告。
+1. [下载安装程序](https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe)并运行。它只为当前用户安装。安装程序没有 Windows 发布者证书，所以 Windows 可能会弹出 SmartScreen 警告。
 2. 打开 Riemann。窗口会显示覆盖层是否已开启；关闭窗口后，它仍留在系统托盘中。语言、主题和覆盖层的大小也在这里设置。
 3. 进入**海克斯大乱斗**或**斗魂竞技场**。对局加载后，覆盖层就会出现。
 
@@ -177,7 +177,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.3.1_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.2_x64-setup.exe
 ```
 
 </details>

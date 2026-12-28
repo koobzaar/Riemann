@@ -9,7 +9,7 @@
 <p>Um overlay para o <b>ARAM: Caos</b> (Mayhem) e a <b>Arena</b> do League of Legends.<br />
 Ele lê a partida que você está jogando e mostra qual augment pegar e o que comprar em seguida.</p>
 
-<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><img src="assets/readme/download-pt-BR.svg" alt="Baixar para Windows" height="54" /></a></p>
+<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe"><img src="assets/readme/download-pt-BR.svg" alt="Baixar para Windows" height="54" /></a></p>
 
 <p><sub>Windows · Grátis · Sem conta · Patch 16.24 · <a href="#como-instalar">Como instalar</a> · <a href="MATH.md">Matemática (em inglês)</a> · <a href="https://github.com/koobzaar/Riemann/releases/latest">Versões</a></sub></p>
 
@@ -117,7 +117,7 @@ O resto está em [MATH.md](MATH.md), em inglês: priors de mistura para os augme
 
 Você precisa do **Windows 10 ou 11** e do League no modo **Sem Bordas**, em **1920×1080** ou **2560×1440**.
 
-1. [Baixe o instalador](https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe) e rode. Ele instala só para o seu usuário. O Windows pode mostrar um aviso do SmartScreen, porque o instalador não tem certificado de editor do Windows.
+1. [Baixe o instalador](https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe) e rode. Ele instala só para o seu usuário. O Windows pode mostrar um aviso do SmartScreen, porque o instalador não tem certificado de editor do Windows.
 2. Abra o Riemann. A janela diz se o overlay está ligado, e ele continua na bandeja do sistema depois que você fecha a janela. O idioma, o tema e o tamanho do overlay também ficam ali.
 3. Entre na fila de **ARAM: Caos** ou **Arena**. O overlay aparece quando a partida carrega.
 
@@ -170,7 +170,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.3.1_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.2_x64-setup.exe
 ```
 
 </details>

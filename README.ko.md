@@ -9,7 +9,7 @@
 <p>리그 오브 레전드 <b>ARAM: Mayhem</b>과 <b>Arena</b>용 오버레이입니다.<br />
 지금 하는 게임을 읽고, 어떤 증강을 고르고 다음에 무엇을 살지 보여 줍니다.</p>
 
-<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe"><img src="assets/readme/download-ko.svg" alt="Windows용 다운로드" height="54" /></a></p>
+<p><a href="https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe"><img src="assets/readme/download-ko.svg" alt="Windows용 다운로드" height="54" /></a></p>
 
 <p><sub>Windows · 무료 · 계정 불필요 · 16.24 패치 · <a href="#설치">설치</a> · <a href="MATH.md">계산 원리 (영어)</a> · <a href="https://github.com/koobzaar/Riemann/releases/latest">모든 버전</a></sub></p>
 
@@ -120,7 +120,7 @@ S=A+M,\qquad \Delta=100\left(\sigma(S)-\tfrac{1}{2}\right)
 
 **Windows 10 또는 11**이 필요하며, 리그 오브 레전드를 **테두리 없음** 모드, **1920×1080** 또는 **2560×1440** 해상도로 실행해야 합니다.
 
-1. [설치 프로그램을 다운로드](https://github.com/koobzaar/Riemann/releases/download/v0.3.1/Riemann_0.3.1_x64-setup.exe)해 실행하세요. 현재 사용자 계정에만 설치됩니다. 설치 프로그램에 Windows 게시자 인증서가 없어 SmartScreen 경고가 나타날 수 있습니다.
+1. [설치 프로그램을 다운로드](https://github.com/koobzaar/Riemann/releases/download/v0.3.2/Riemann_0.3.2_x64-setup.exe)해 실행하세요. 현재 사용자 계정에만 설치됩니다. 설치 프로그램에 Windows 게시자 인증서가 없어 SmartScreen 경고가 나타날 수 있습니다.
 2. Riemann을 여세요. 창에서 오버레이가 켜져 있는지 확인할 수 있고, 창을 닫아도 시스템 트레이에 남아 있습니다. 언어, 테마, 오버레이 크기도 여기서 바꿉니다.
 3. **ARAM: Mayhem** 또는 **Arena**를 시작하세요. 게임이 로드되면 오버레이가 나타납니다.
 
@@ -173,7 +173,7 @@ cd client/app
 npm ci
 $env:RIEMANN_DEFAULT_BACKEND = "https://35-211-234-65.sslip.io"
 npx tauri build
-# Output: client/target/release/bundle/nsis/Riemann_0.3.1_x64-setup.exe
+# Output: client/target/release/bundle/nsis/Riemann_0.3.2_x64-setup.exe
 ```
 
 </details>
